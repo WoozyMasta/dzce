@@ -17,7 +17,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.ErrorCodeSpec(
 			CodeParseInvalidXML,
-			StageParse,
+			ScopeParse,
+			"invalid-xml",
 			"xml decode failed",
 		),
 		"CE XML file is malformed and cannot be parsed. Check broken tags, invalid attributes, and XML syntax.",
@@ -25,7 +26,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.ErrorCodeSpec(
 			CodeParseUnknownRoot,
-			StageParse,
+			ScopeParse,
+			"unknown-root",
 			"unsupported xml root",
 		),
 		"XML is valid, but root tag is not a supported CE file model for this check set. "+
@@ -34,7 +36,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.ErrorCodeSpec(
 			CodeParseInvalidJSON,
-			StageParse,
+			ScopeParse,
+			"invalid-json",
 			"json decode failed",
 		),
 		"CE JSON file is malformed and cannot be parsed. Check JSON syntax and field values.",
@@ -42,7 +45,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.ErrorCodeSpec(
 			CodeParseInvalidContent,
-			StageParse,
+			ScopeParse,
+			"invalid-content",
 			"content decode failed",
 		),
 		"Recognized CE content is malformed and cannot be decoded.",
@@ -50,7 +54,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.ErrorCodeSpec(
 			CodeValidateMissingRequiredAttr,
-			StageValidate,
+			ScopeValidate,
+			"missing-required-attr",
 			"missing required attribute",
 		),
 		"Required XML attribute is missing. Add the attribute so CE can interpret this element deterministically.",
@@ -58,7 +63,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.ErrorCodeSpec(
 			CodeValidateEmptyRequiredAttr,
-			StageValidate,
+			ScopeValidate,
+			"empty-required-attr",
 			"empty required attribute",
 		),
 		"Required XML attribute is present but empty. Provide a non-empty value.",
@@ -66,7 +72,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.WarningCodeSpec(
 			CodeValidateInvalidBool,
-			StageValidate,
+			ScopeValidate,
+			"invalid-bool",
 			"invalid bool value",
 		),
 		"Boolean-like field uses a non-canonical value. Use 0 or 1 for CE XML boolean fields.",
@@ -74,7 +81,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.WarningCodeSpec(
 			CodeValidateInvalidIntRange,
-			StageValidate,
+			ScopeValidate,
+			"invalid-int-range",
 			"invalid integer range",
 		),
 		"Integer value is outside expected range for this field.",
@@ -82,7 +90,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.WarningCodeSpec(
 			CodeValidateUnknownEnum,
-			StageValidate,
+			ScopeValidate,
+			"unknown-enum",
 			"unknown enum value",
 		),
 		"Enum field contains unsupported token for this CE context.",
@@ -90,7 +99,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.WarningCodeSpec(
 			CodeValidateNumericRange,
-			StageValidate,
+			ScopeValidate,
+			"numeric-range",
 			"value outside allowed range",
 		),
 		"Numeric value is outside the inclusive bounds declared for this field.",
@@ -98,7 +108,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.WarningCodeSpec(
 			CodeValidateInvalidLength,
-			StageValidate,
+			ScopeValidate,
+			"invalid-length",
 			"value length is invalid",
 		),
 		"Array or string length does not match the constraint declared for its CE field.",
@@ -106,7 +117,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.WarningCodeSpec(
 			CodeTypesDuplicateName,
-			StageSemantic,
+			ScopeSemantic,
+			"types-duplicate-name",
 			"duplicate type name",
 		),
 		"`types.xml` contains multiple `<type>` entries with the same name. "+
@@ -115,7 +127,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.WarningCodeSpec(
 			CodeTypesNominalNegative,
-			StageSemantic,
+			ScopeSemantic,
+			"types-nominal-negative",
 			"type nominal is negative",
 		),
 		"`types.xml` has `<nominal>` below zero. In CE this value is usually expected to be 0 or greater.",
@@ -123,7 +136,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.NoticeCodeSpec(
 			CodeTypesMinGreaterThanNominal,
-			StageSemantic,
+			ScopeSemantic,
+			"types-min-greater-than-nominal",
 			"type min is greater than nominal",
 		),
 		"`types.xml` has `<min>` larger than `<nominal>`. "+
@@ -132,7 +146,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.NoticeCodeSpec(
 			CodeEventsInvalidLimitWindow,
-			StageSemantic,
+			ScopeSemantic,
+			"events-invalid-limit-window",
 			"event limit window looks inconsistent",
 		),
 		"`events.xml` has potentially inconsistent numeric window values (for example min > nominal or max < min). "+
@@ -141,7 +156,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.NoticeCodeSpec(
 			CodeSpawnableDuplicateChild,
-			StageSemantic,
+			ScopeSemantic,
+			"spawnable-duplicate-child",
 			"duplicate spawnable child entry",
 		),
 		"`cfgspawnabletypes.xml` contains duplicate child item names in the same parent block. "+
@@ -150,7 +166,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.ErrorCodeSpec(
 			CodeGlobalsInvalidTypeTag,
-			StageSemantic,
+			ScopeSemantic,
+			"globals-invalid-type-tag",
 			"globals var type tag is invalid",
 		),
 		"`globals.xml` var@type uses an unsupported CE type tag. Allowed values are 0, 1, 2.",
@@ -158,7 +175,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.ErrorCodeSpec(
 			CodeGlobalsValueTypeMismatch,
-			StageSemantic,
+			ScopeSemantic,
+			"globals-value-type-mismatch",
 			"globals value type mismatch",
 		),
 		"`globals.xml` var@value does not match declared var@type. "+
@@ -167,7 +185,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.WarningCodeSpec(
 			CodeGlobalsOutOfRange,
-			StageSemantic,
+			ScopeSemantic,
+			"globals-out-of-range",
 			"globals value is out of range",
 		),
 		"`globals.xml` value is outside recommended CE range for this variable. "+
@@ -176,7 +195,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.WarningCodeSpec(
 			CodeEconomyCoreDuplicateDefaultName,
-			StageSemantic,
+			ScopeSemantic,
+			"economy-core-duplicate-default-name",
 			"duplicate economycore default name",
 		),
 		"`cfgeconomycore.xml` `<defaults>` contains duplicate default@name keys. "+
@@ -185,7 +205,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.ErrorCodeSpec(
 			CodeEconomyCoreDefaultInvalidBool,
-			StageSemantic,
+			ScopeSemantic,
+			"economy-core-default-invalid-bool",
 			"economycore bool default is invalid",
 		),
 		"`cfgeconomycore.xml` bool-like default key uses non-bool value. Use true/false or 0/1.",
@@ -193,7 +214,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.WarningCodeSpec(
 			CodeEconomyCoreDefaultOutOfRange,
-			StageSemantic,
+			ScopeSemantic,
+			"economy-core-default-out-of-range",
 			"economycore default is out of range",
 		),
 		"A numeric default in `cfgeconomycore.xml` is outside expected CE limits. "+
@@ -202,7 +224,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.WarningCodeSpec(
 			CodeEconomyIncompleteSection,
-			StageSemantic,
+			ScopeSemantic,
+			"economy-incomplete-section",
 			"economy section flags are invalid",
 		),
 		"`economy.xml` section is missing required CE flags or uses invalid values. "+
@@ -211,7 +234,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.NoticeCodeSpec(
 			CodeTypesFlagsIncomplete,
-			StageSemantic,
+			ScopeSemantic,
+			"types-flags-incomplete",
 			"type flags block is incomplete",
 		),
 		"`types.xml` `<flags>` block does not define all commonly paired attributes. "+
@@ -220,7 +244,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.WarningCodeSpec(
 			CodeTypesQuantityRange,
-			StageSemantic,
+			ScopeSemantic,
+			"types-quantity-range",
 			"invalid type quantity range",
 		),
 		"`types.xml` quantity range (quantmin/quantmax) is invalid for CE. "+
@@ -229,7 +254,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.WarningCodeSpec(
 			CodeSpawnableDamageRange,
-			StageSemantic,
+			ScopeSemantic,
+			"spawnable-damage-range",
 			"invalid spawnable damage range",
 		),
 		"`cfgspawnabletypes.xml` damage range is invalid for CE spawn rules. "+
@@ -238,7 +264,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.WarningCodeSpec(
 			CodeSpawnableChanceRange,
-			StageSemantic,
+			ScopeSemantic,
+			"spawnable-chance-range",
 			"invalid spawnable chance range",
 		),
 		"`cfgspawnabletypes.xml` group chances use finite probabilities in 0..1. "+
@@ -248,7 +275,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.ErrorCodeSpec(
 			CodeEventsDuplicateName,
-			StageSemantic,
+			ScopeSemantic,
+			"events-duplicate-name",
 			"duplicate event name",
 		),
 		"`events.xml` contains duplicate `<event>` names. "+
@@ -257,7 +285,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.WarningCodeSpec(
 			CodeEventsFlagNonCanonical,
-			StageSemantic,
+			ScopeSemantic,
+			"events-flag-non-canonical",
 			"event flags are not 0/1",
 		),
 		"`events.xml` active/flag attributes use non-canonical CE values. Use 0 or 1.",
@@ -265,7 +294,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.WarningCodeSpec(
 			CodeEventsUnknownPosition,
-			StageSemantic,
+			ScopeSemantic,
+			"events-unknown-position",
 			"unsupported event position",
 		),
 		"`events.xml` position uses an unsupported CE value. Supported values: fixed, player, uniform.",
@@ -273,7 +303,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.WarningCodeSpec(
 			CodeEventsUnknownLimit,
-			StageSemantic,
+			ScopeSemantic,
+			"events-unknown-limit",
 			"unsupported event limit",
 		),
 		"`events.xml` limit uses an unsupported CE value. Supported values: child, custom, mixed, parent.",
@@ -281,7 +312,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.ErrorCodeSpec(
 			CodeRandomPresetsDuplicateName,
-			StageSemantic,
+			ScopeSemantic,
+			"random-presets-duplicate-name",
 			"duplicate random preset name",
 		),
 		"`cfgrandompresets.xml` contains duplicate preset names in one section. "+
@@ -290,7 +322,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.WarningCodeSpec(
 			CodeRandomPresetsEmptyItems,
-			StageSemantic,
+			ScopeSemantic,
+			"random-presets-empty-items",
 			"random preset has no items",
 		),
 		"`cfgrandompresets.xml` preset is declared without `<item>` entries and has no effect during generation.",
@@ -298,7 +331,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.ErrorCodeSpec(
 			CodeCrossRefMissingType,
-			StageCrossref,
+			ScopeCrossref,
+			"missing-type",
 			"missing type reference",
 		),
 		"A merged CE event child references a type missing in final merged `types.xml`. "+
@@ -307,7 +341,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.WarningCodeSpec(
 			CodeCrossRefMissingEvent,
-			StageCrossref,
+			ScopeCrossref,
+			"missing-event",
 			"missing event reference",
 		),
 		"A merged `events.xml` event.secondary references an event name missing in final merged `events.xml`.",
@@ -315,7 +350,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.ErrorCodeSpec(
 			CodeMergeIncludeCycle,
-			StageMerge,
+			ScopeMerge,
+			"include-cycle",
 			"include cycle detected",
 		),
 		"`cfgeconomycore.xml` include graph has a recursive cycle. "+
@@ -324,7 +360,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.ErrorCodeSpec(
 			CodeMergeMissingIncludeFile,
-			StageMerge,
+			ScopeMerge,
+			"missing-include-file",
 			"include file not found",
 		),
 		"`cfgeconomycore.xml` references an include file that cannot be found at resolved path. "+
@@ -333,10 +370,21 @@ var diagnosticCatalog = []lint.CodeSpec{
 	withDescription(
 		lint.NoticeCodeSpec(
 			CodeMergeDuplicateTypeOverride,
-			StageMerge,
+			ScopeMerge,
+			"duplicate-type-override",
 			"duplicate type override across includes",
 		),
 		"The same CE type name is defined in multiple included `types.xml` files. "+
 			"This can be intentional override behavior, but verify final include priority/order.",
+	),
+	withDescription(
+		lint.ErrorCodeSpec(
+			CodeMergeIncludePathEscape,
+			ScopeMerge,
+			"include-path-escape",
+			"include escapes mission root",
+		),
+		"`cfgeconomycore.xml` references an include outside the selected mission root. "+
+			"Keep economy includes within the mission directory tree.",
 	),
 }

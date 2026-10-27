@@ -1,6 +1,7 @@
 package dzce
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/woozymasta/lintkit/lint"
@@ -10,9 +11,9 @@ import (
 func TestLintRuleSpecsMatchCatalog(t *testing.T) {
 	t.Parallel()
 
-	catalog, err := getDiagnosticCodeCatalog()
+	catalog, err := lint.NewCodeCatalog(diagnosticCodeCatalogConfig, diagnosticCatalog)
 	if err != nil {
-		t.Fatalf("getDiagnosticCodeCatalog() error: %v", err)
+		t.Fatalf("NewCodeCatalog() error: %v", err)
 	}
 
 	linttest.AssertCodeCatalogContract(t, catalog)
@@ -21,9 +22,9 @@ func TestLintRuleSpecsMatchCatalog(t *testing.T) {
 func TestLintRuleIDMatchesCodeCatalog(t *testing.T) {
 	t.Parallel()
 
-	catalog, err := getDiagnosticCodeCatalog()
+	catalog, err := lint.NewCodeCatalog(diagnosticCodeCatalogConfig, diagnosticCatalog)
 	if err != nil {
-		t.Fatalf("getDiagnosticCodeCatalog() error: %v", err)
+		t.Fatalf("NewCodeCatalog() error: %v", err)
 	}
 
 	for _, spec := range DiagnosticCatalog() {
@@ -52,8 +53,8 @@ func TestDiagnosticCatalogIntegrity(t *testing.T) {
 		if spec.Code == 0 {
 			t.Fatal("diagnostic catalog contains empty code")
 		}
-		if spec.Stage == "" {
-			t.Fatalf("diagnostic %d has empty stage", spec.Code)
+		if spec.Scope == "" {
+			t.Fatalf("diagnostic %d has empty scope", spec.Code)
 		}
 		if spec.Severity == "" {
 			t.Fatalf("diagnostic %d has empty severity", spec.Code)
@@ -71,7 +72,7 @@ func TestDiagnosticCatalogIntegrity(t *testing.T) {
 		if !ok {
 			t.Fatalf("DiagnosticByCode(%d) returned not found", spec.Code)
 		}
-		if lookup != spec {
+		if !reflect.DeepEqual(lookup, spec) {
 			t.Fatalf("DiagnosticByCode(%d) returned different spec", spec.Code)
 		}
 	}

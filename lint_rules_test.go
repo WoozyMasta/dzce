@@ -1,64 +1,52 @@
 package dzce
 
 import (
+	"context"
 	"testing"
 
 	"github.com/woozymasta/lintkit/lint"
 	"github.com/woozymasta/lintkit/linting"
 )
 
-func TestRegisterLintRulesNilRegistrar(t *testing.T) {
+func TestNewLintProviderRegistersCatalog(t *testing.T) {
 	t.Parallel()
 
-	if err := RegisterLintRules(nil); err != ErrNilLintRuleRegistrar {
-		t.Fatalf(
-			"RegisterLintRules(nil) error=%v, want %v",
-			err,
-			ErrNilLintRuleRegistrar,
-		)
+	provider, err := NewLintProvider()
+	if err != nil {
+		t.Fatalf("NewLintProvider() error: %v", err)
 	}
-}
-
-func TestRegisterLintRules(t *testing.T) {
-	t.Parallel()
-
-	engine := linting.NewEngine()
-	if err := RegisterLintRules(engine); err != nil {
-		t.Fatalf("RegisterLintRules() error: %v", err)
+	engine, err := linting.NewEngine(provider)
+	if err != nil {
+		t.Fatalf("linting.NewEngine() error: %v", err)
 	}
 
 	if len(engine.Rules()) == 0 {
-		t.Fatal("RegisterLintRules() registered 0 rules, want >0")
+		t.Fatal("len(engine.Rules())=0, want >0")
 	}
 }
 
-func TestAttachLintDiagnostics(t *testing.T) {
+func TestProviderConvertsFindings(t *testing.T) {
 	t.Parallel()
 
-	engine := linting.NewEngine()
-	if err := RegisterLintRules(engine); err != nil {
-		t.Fatalf("RegisterLintRules() error: %v", err)
+	provider, err := NewProvider()
+	if err != nil {
+		t.Fatalf("NewProvider() error: %v", err)
 	}
 
-	runContext := lint.RunContext{
-		TargetPath: "globals.xml",
-		TargetKind: lint.FileKind(KindGlobals),
-	}
-	AttachLintDiagnostics(&runContext, []lint.Diagnostic{
+	got, err := provider.Convert(context.Background(), []lint.Diagnostic{
 		{
 			Code:    lint.ApplyCodePrefix("DZCE", CodeGlobalsInvalidTypeTag),
 			Message: "bad type",
 		},
 	})
-
-	result, err := engine.RunDefault(runContext, nil)
 	if err != nil {
-		t.Fatalf("engine.RunDefault() error: %v", err)
+		t.Fatalf("Provider.Convert() error: %v", err)
 	}
-	if len(result.Diagnostics) != 1 {
-		t.Fatalf(
-			"engine.RunDefault() diagnostics=%d, want 1",
-			len(result.Diagnostics),
-		)
+
+	if len(got) != 1 {
+		t.Fatalf("len(got)=%d, want 1", len(got))
+	}
+	if got[0].RuleID != LintRuleID(CodeGlobalsInvalidTypeTag) {
+		t.Fatalf("RuleID=%q, want %q", got[0].RuleID, LintRuleID(CodeGlobalsInvalidTypeTag))
 	}
 }

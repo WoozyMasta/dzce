@@ -12,20 +12,20 @@ const (
 )
 
 const (
-	// StageParse marks XML/JSON parsing diagnostics.
-	StageParse lint.Stage = "parse"
+	// ScopeParse marks XML/JSON parsing diagnostics.
+	ScopeParse string = "parse"
 
-	// StageValidate marks XML shape and primitive validation diagnostics.
-	StageValidate lint.Stage = "validate"
+	// ScopeValidate marks XML shape and primitive validation diagnostics.
+	ScopeValidate string = "validate"
 
-	// StageSemantic marks CE semantic validation diagnostics.
-	StageSemantic lint.Stage = "semantic"
+	// ScopeSemantic marks CE semantic validation diagnostics.
+	ScopeSemantic string = "semantic"
 
-	// StageCrossref marks cross-file reference diagnostics.
-	StageCrossref lint.Stage = "crossref"
+	// ScopeCrossref marks cross-file reference diagnostics.
+	ScopeCrossref string = "crossref"
 
-	// StageMerge marks include graph and merge diagnostics.
-	StageMerge lint.Stage = "merge"
+	// ScopeMerge marks include graph and merge diagnostics.
+	ScopeMerge string = "merge"
 )
 
 const (
@@ -149,4 +149,7 @@ const (
 
 	// CodeMergeDuplicateTypeOverride reports duplicate type overrides.
 	CodeMergeDuplicateTypeOverride lint.Code = 4005
+
+	// CodeMergeIncludePathEscape reports an include resolving outside the mission root.
+	CodeMergeIncludePathEscape lint.Code = 4006
 )

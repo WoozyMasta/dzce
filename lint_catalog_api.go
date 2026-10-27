@@ -6,49 +6,64 @@ package dzce
 
 import "github.com/woozymasta/lintkit/lint"
 
-var diagnosticCodeCatalogHandle = lint.NewCodeCatalogHandle(
-	lint.CodeCatalogConfig{
+var (
+	// diagnosticCodeCatalogConfig describes stable dzce diagnostic identifiers.
+	diagnosticCodeCatalogConfig = lint.CodeCatalogConfig{
 		Module:            LintModule,
 		CodePrefix:        "DZCE",
 		ModuleName:        "DayZ CE",
 		ModuleDescription: "Lint rules for DayZ central economy configuration files.",
-		ScopeDescriptions: map[lint.Stage]string{
-			StageParse:    "Parse diagnostics for CE input payloads.",
-			StageValidate: "Validation diagnostics for CE configuration shapes and values.",
-			StageSemantic: "Semantic validation diagnostics for decoded CE models.",
-			StageCrossref: "Cross-file reference diagnostics for merged CE trees.",
-			StageMerge:    "Include graph and merge diagnostics for economycore trees.",
+		ScopeDescriptions: map[string]string{
+			ScopeParse:    "Parse diagnostics for CE input payloads.",
+			ScopeValidate: "Validation diagnostics for CE configuration shapes and values.",
+			ScopeSemantic: "Semantic validation diagnostics for decoded CE models.",
+			ScopeCrossref: "Cross-file reference diagnostics for merged CE trees.",
+			ScopeMerge:    "Include graph and merge diagnostics for economycore trees.",
 		},
-	},
-	diagnosticCatalog,
+	}
+	// diagnosticCodeCatalog provides validated lookup and rule metadata.
+	diagnosticCodeCatalog, diagnosticCodeCatalogErr = lint.NewCodeCatalog(
+		diagnosticCodeCatalogConfig,
+		diagnosticCatalog,
+	)
 )
-
-// getDiagnosticCodeCatalog returns lazy-initialized diagnostics catalog.
-func getDiagnosticCodeCatalog() (lint.CodeCatalog, error) {
-	return diagnosticCodeCatalogHandle.Catalog()
-}
 
 // DiagnosticRuleSpec converts one diagnostic spec into lint rule metadata.
 func DiagnosticRuleSpec(spec lint.CodeSpec) (lint.RuleSpec, error) {
-	return diagnosticCodeCatalogHandle.RuleSpec(spec)
+	if diagnosticCodeCatalogErr != nil {
+		return lint.RuleSpec{}, diagnosticCodeCatalogErr
+	}
+
+	catalog, err := lint.NewCodeCatalog(diagnosticCodeCatalogConfig, []lint.CodeSpec{spec})
+	if err != nil {
+		return lint.RuleSpec{}, err
+	}
+
+	rules := catalog.RuleSpecs()
+	return rules[0], nil
 }
 
 // LintRuleID returns lint rule ID mapped from stable dzce diagnostic code.
 func LintRuleID(code lint.Code) string {
-	return diagnosticCodeCatalogHandle.RuleIDOrUnknown(code)
+	ruleID, err := diagnosticCodeCatalog.RuleID(code)
+	if err != nil {
+		return LintModule + ".unknown"
+	}
+
+	return ruleID
 }
 
 // DiagnosticCatalog returns stable diagnostics metadata list.
 func DiagnosticCatalog() []lint.CodeSpec {
-	return diagnosticCodeCatalogHandle.CodeSpecs()
+	return diagnosticCodeCatalog.CodeSpecs()
 }
 
 // DiagnosticByCode returns diagnostic metadata for one code token.
 func DiagnosticByCode(code lint.Code) (lint.CodeSpec, bool) {
-	return diagnosticCodeCatalogHandle.ByCode(code)
+	return diagnosticCodeCatalog.ByCode(code)
 }
 
 // LintRuleSpecs returns deterministic lint rule specs from diagnostics catalog.
 func LintRuleSpecs() []lint.RuleSpec {
-	return diagnosticCodeCatalogHandle.RuleSpecs()
+	return diagnosticCodeCatalog.RuleSpecs()
 }

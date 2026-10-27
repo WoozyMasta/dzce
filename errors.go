@@ -6,8 +6,6 @@ package dzce
 
 import (
 	"errors"
-
-	"github.com/woozymasta/lintkit/lint"
 )
 
 var (
@@ -35,6 +33,9 @@ var (
 	// ErrEconomyCoreCycle reports recursive economycore include cycle.
 	ErrEconomyCoreCycle = errors.New("economycore include cycle")
 
+	// ErrEconomyCoreIncludeEscape reports an include resolving outside its mission root.
+	ErrEconomyCoreIncludeEscape = errors.New("economycore include escapes mission root")
+
 	// ErrMergeConflict reports incompatible CE include merge values.
 	ErrMergeConflict = errors.New("ce merge conflict")
 
@@ -58,7 +59,4 @@ var (
 
 	// ErrEmptyTerritoryDirPath reports an empty territory directory path.
 	ErrEmptyTerritoryDirPath = errors.New("empty territory directory path")
-
-	// ErrNilLintRuleRegistrar indicates nil lint rule registrar in registration.
-	ErrNilLintRuleRegistrar = lint.ErrNilRuleRegistrar
 )
