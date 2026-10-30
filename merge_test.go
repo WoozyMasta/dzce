@@ -98,6 +98,32 @@ func TestLoadMergedEconomyCore(t *testing.T) {
 	}
 }
 
+// TestLoadMergedEconomyCoreRejectsIncludesOutsideMissionRoot prevents traversal reads.
+func TestLoadMergedEconomyCoreRejectsIncludesOutsideMissionRoot(t *testing.T) {
+	root := t.TempDir()
+	mission := filepath.Join(root, "mission")
+	if err := os.Mkdir(mission, 0o700); err != nil {
+		t.Fatalf("create mission root: %v", err)
+	}
+	corePath := filepath.Join(mission, "cfgeconomycore.xml")
+	core := `<economycore><ce folder=".."><file name="outside.xml" type="types" /></ce></economycore>`
+	if err := os.WriteFile(corePath, []byte(core), 0o600); err != nil {
+		t.Fatalf("write economycore: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "outside.xml"), []byte(`<types/>`), 0o600); err != nil {
+		t.Fatalf("write outside include: %v", err)
+	}
+
+	if _, err := LoadMergedEconomyCore(corePath); !errors.Is(err, ErrEconomyCoreIncludeEscape) {
+		t.Fatalf("LoadMergedEconomyCore() error = %v, want include root escape", err)
+	}
+
+	diagnostics := AnalyzeLintEconomyCoreTree(corePath)
+	if !hasCode(diagnostics, CodeMergeIncludePathEscape) {
+		t.Fatalf("cross-file diagnostics = %+v, want include path escape", diagnostics)
+	}
+}
+
 func TestLoadMergedEconomyCoreIncludeOrderPriority(t *testing.T) {
 	root := t.TempDir()
 	corePath := filepath.Join(root, "cfgeconomycore.xml")

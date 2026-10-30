@@ -68,13 +68,18 @@ func LoadMergedEconomyCoreWithOptions(
 	if err != nil {
 		return nil, fmt.Errorf("resolve economycore path %q: %w", path, err)
 	}
+	absPath, err := filepath.EvalSymlinks(absolutePath)
+	if err != nil {
+		return nil, fmt.Errorf("resolve economycore path symlinks %q: %w", path, err)
+	}
 
 	result := &MergedConfig{
 		Values: make(map[Kind]any),
 	}
 
 	if err = loadEconomyCoreRecursive(
-		absolutePath,
+		absPath,
+		filepath.Dir(absPath),
 		result,
 		map[string]struct{}{},
 		options,
@@ -88,6 +93,7 @@ func LoadMergedEconomyCoreWithOptions(
 // loadEconomyCoreRecursive walks one economycore file and nested includes.
 func loadEconomyCoreRecursive(
 	path string,
+	root string,
 	result *MergedConfig,
 	stack map[string]struct{},
 	options MergeOptions,
@@ -123,6 +129,9 @@ func loadEconomyCoreRecursive(
 				strings.TrimSpace(include.Name),
 			)
 			includePath = filepath.Clean(includePath)
+			if err = ensureEconomyCoreIncludeWithinRoot(root, includePath); err != nil {
+				return fmt.Errorf("validate economycore include %q: %w", include.Name, err)
+			}
 
 			kind := resolveIncludeKind(include.Type, includePath, options)
 			if kind == KindUnknown {
@@ -138,6 +147,7 @@ func loadEconomyCoreRecursive(
 			if kind == KindEconomyCore {
 				if err = loadEconomyCoreRecursive(
 					includePath,
+					root,
 					result,
 					stack,
 					options,

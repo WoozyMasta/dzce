@@ -49,15 +49,17 @@ type includeRef struct {
 type economyCoreIncludeCollector struct {
 	visited     map[string]struct{} // visited stores already visited economycore files.
 	stack       map[string]struct{} // stack stores current recursion stack for cycle detection.
-	rootPath    string              // rootPath stores normalized root economycore path.
+	rootDir     string              // rootDir bounds all include reads to this mission tree.
 	diagnostics []lint.Diagnostic   // diagnostics stores collected include traversal diagnostics.
 	includes    []includeRef        // includes stores non-economycore include entries.
 }
 
 // newEconomyCoreIncludeCollector constructs include traversal collector.
 func newEconomyCoreIncludeCollector(rootPath string) economyCoreIncludeCollector {
+	rootDir := filepath.Dir(filepath.Clean(rootPath))
+
 	return economyCoreIncludeCollector{
-		rootPath:    filepath.Clean(rootPath),
+		rootDir:     rootDir,
 		diagnostics: make([]lint.Diagnostic, 0, 8),
 		includes:    make([]includeRef, 0, 64),
 		visited:     make(map[string]struct{}),
@@ -110,6 +112,15 @@ func (collector *economyCoreIncludeCollector) collect(path string) {
 			includePath := filepath.Clean(
 				filepath.Join(baseDir, folder, strings.TrimSpace(include.Name)),
 			)
+			if err := ensureEconomyCoreIncludeWithinRoot(collector.rootDir, includePath); err != nil {
+				collector.diagnostics = append(collector.diagnostics, newDiagnostic(
+					CodeMergeIncludePathEscape,
+					cleanPath,
+					fmt.Sprintf("include path escapes mission root: %q", includePath),
+				))
+
+				continue
+			}
 			kind := resolveIncludeKind(include.Type, includePath, MergeOptions{})
 
 			if _, err = os.Stat(includePath); err != nil {
@@ -233,6 +244,15 @@ func mapMergedLoadError(path string, err error) []lint.Diagnostic {
 		return []lint.Diagnostic{
 			newDiagnostic(
 				CodeMergeMissingIncludeFile,
+				path,
+				err.Error(),
+			),
+		}
+
+	case errors.Is(err, ErrEconomyCoreIncludeEscape):
+		return []lint.Diagnostic{
+			newDiagnostic(
+				CodeMergeIncludePathEscape,
 				path,
 				err.Error(),
 			),
