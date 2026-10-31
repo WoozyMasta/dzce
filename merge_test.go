@@ -125,7 +125,12 @@ func TestLoadMergedEconomyCoreRejectsIncludesOutsideMissionRoot(t *testing.T) {
 }
 
 func TestLoadMergedEconomyCoreIncludeOrderPriority(t *testing.T) {
-	root := t.TempDir()
+	// Match the loader's resolved root even when the temp path uses different casing or symlinks.
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatalf("resolve temporary directory: %v", err)
+	}
+
 	corePath := filepath.Join(root, "cfgeconomycore.xml")
 	firstPath := filepath.Join(root, "first_types.xml")
 	secondPath := filepath.Join(root, "second_types.xml")
@@ -173,8 +178,10 @@ func TestLoadMergedEconomyCoreIncludeOrderPriority(t *testing.T) {
 		t.Fatalf("sources count = %d, want 2", len(result.Sources))
 	}
 
-	if result.Sources[0].Path != firstPath || result.Sources[1].Path != secondPath {
-		t.Fatalf("sources order mismatch: %#v", result.Sources)
+	for i, want := range []string{firstPath, secondPath} {
+		if got := result.Sources[i].Path; got != want {
+			t.Fatalf("Sources[%d].Path = %q, want %q", i, got, want)
+		}
 	}
 
 	rawTypes, ok := result.Get(KindTypes)
