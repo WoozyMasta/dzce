@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"math"
 	"sync"
 
 	"github.com/woozymasta/tga"
@@ -285,7 +286,7 @@ func MaskFromImage(source image.Image) (*MaskImage, error) {
 		return nil, fmt.Errorf("invalid decoded image size %dx%d", width, height)
 	}
 
-	if width > int(^uint32(0)) || height > int(^uint32(0)) {
+	if uint64(width) > math.MaxUint32 || uint64(height) > math.MaxUint32 {
 		return nil, fmt.Errorf("decoded image size overflow %dx%d", width, height)
 	}
 
