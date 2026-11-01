@@ -363,7 +363,8 @@ func TestBuildAreaFlagsFromCEProjectMasks(t *testing.T) {
 	}
 }
 
-func TestBuildAreaFlagsFromCEProjectMasksSplitUsageAndValueOffsets(t *testing.T) {
+// TestAreaFlagsSeparateUsageAndValueOffsets checks both bit offsets through a mask round trip.
+func TestAreaFlagsSeparateUsageAndValueOffsets(t *testing.T) {
 	config := &CEProjectConfigFile{
 		Global: &CEProjectGlobal{
 			Layer: &CEProjectDimension{Size: "8"},
@@ -475,7 +476,8 @@ func TestBuildAreaFlagsFromCEProjectMasksSplitUsageAndValueOffsets(t *testing.T)
 	}
 }
 
-func TestExportCEProjectLayerMasksFromAreaFlagsZeroFlagsLayerIsEmpty(t *testing.T) {
+// TestAreaFlagsExportEmptyZeroFlagLayer checks map-only export when neither flag is set.
+func TestAreaFlagsExportEmptyZeroFlagLayer(t *testing.T) {
 	config := &CEProjectConfigFile{
 		Global: &CEProjectGlobal{
 			Layer: &CEProjectDimension{Size: "8"},
@@ -530,7 +532,8 @@ func TestExportCEProjectLayerMasksFromAreaFlagsZeroFlagsLayerIsEmpty(t *testing.
 	}
 }
 
-func TestBuildAreaFlagsFromCEProjectMasksMissingLayerDefaultsToEmpty(t *testing.T) {
+// TestBuildAreaFlagsMissingMaskIsEmpty checks the default for an absent in-memory mask.
+func TestBuildAreaFlagsMissingMaskIsEmpty(t *testing.T) {
 	config, err := DecodeCEProjectConfig(
 		readFixture(t, filepath.Join("positive", "ceproject-config.xml")),
 	)
@@ -564,7 +567,8 @@ func TestBuildAreaFlagsFromCEProjectMasksMissingLayerDefaultsToEmpty(t *testing.
 	}
 }
 
-func TestBuildAreaFlagsFromCEProjectLayerDirMissingLayerDefaultsToEmpty(t *testing.T) {
+// TestBuildAreaFlagsMissingLayerFileIsEmpty checks the default for a missing TGA file.
+func TestBuildAreaFlagsMissingLayerFileIsEmpty(t *testing.T) {
 	config, err := DecodeCEProjectConfig(
 		readFixture(t, filepath.Join("positive", "ceproject-config.xml")),
 	)
@@ -601,7 +605,8 @@ func TestBuildAreaFlagsFromCEProjectLayerDirMissingLayerDefaultsToEmpty(t *testi
 	}
 }
 
-func TestBuildAreaFlagsFromCEProjectLayerDirSupportsCustomMaskCodec(t *testing.T) {
+// TestBuildAreaFlagsFromLayerDirWithCustomCodec checks decoding through a registered codec.
+func TestBuildAreaFlagsFromLayerDirWithCustomCodec(t *testing.T) {
 	const codecFormat = "rawmasklayer"
 
 	err := RegisterMaskImageCodec(codecFormat, MaskImageCodec{
@@ -656,7 +661,8 @@ func TestBuildAreaFlagsFromCEProjectLayerDirSupportsCustomMaskCodec(t *testing.T
 	}
 }
 
-func TestExportCEProjectLayerMasksFromAreaFlagsWithLayerDirRestoresZeroZero(t *testing.T) {
+// TestAreaFlagsRestoreZeroFlagLayerFromDir checks recovery of pixels absent from the compiled map.
+func TestAreaFlagsRestoreZeroFlagLayerFromDir(t *testing.T) {
 	const codecFormat = "rawmaskzero"
 
 	err := RegisterMaskImageCodec(codecFormat, MaskImageCodec{
@@ -750,7 +756,8 @@ func TestExportCEProjectLayerMasksFromAreaFlagsWithLayerDirRestoresZeroZero(t *t
 	}
 }
 
-func TestExtractApplyTerritoriesFromCEProjectConfig(t *testing.T) {
+// TestCEProjectTerritoryRoundtrip checks territory names and counts after reimport.
+func TestCEProjectTerritoryRoundtrip(t *testing.T) {
 	config, err := DecodeCEProjectConfig(readFixture(t, filepath.Join("positive", "ceproject-config.xml")))
 	if err != nil {
 		t.Fatalf("DecodeCEProjectConfig() error: %v", err)
@@ -778,7 +785,8 @@ func TestExtractApplyTerritoriesFromCEProjectConfig(t *testing.T) {
 	}
 }
 
-func TestApplyTerritoryFilesToCEProjectConfigAssignsColorForEmptySource(t *testing.T) {
+// TestApplyTerritoryFilesGeneratesMissingColor checks deterministic color assignment for uncolored zones.
+func TestApplyTerritoryFilesGeneratesMissingColor(t *testing.T) {
 	target := &CEProjectConfigFile{}
 	ApplyTerritoryFilesToCEProjectConfig(target, map[string]*TerritoryFile{
 		"custom_territories": {
@@ -808,7 +816,8 @@ func TestApplyTerritoryFilesToCEProjectConfigAssignsColorForEmptySource(t *testi
 	}
 }
 
-func TestSaveCEProjectLayerMasksToDirWithOptionsReuseBlankLayerFile(t *testing.T) {
+// TestSaveLayerMasksReusesBlankFile checks that only empty layers reuse the shared mask.
+func TestSaveLayerMasksReusesBlankFile(t *testing.T) {
 	emptyA, err := NewMaskImage(4, 4)
 	if err != nil {
 		t.Fatalf("NewMaskImage(emptyA) error: %v", err)

@@ -303,7 +303,8 @@ func TestAnalyzeLintContentSpawnableChanceModes(t *testing.T) {
 	}
 }
 
-func TestAnalyzeLintContentSpawnableItemChanceRejectsNonFiniteValues(t *testing.T) {
+// TestAnalyzeLintContentSpawnableItemNaNChance checks that NaN triggers a range diagnostic.
+func TestAnalyzeLintContentSpawnableItemNaNChance(t *testing.T) {
 	t.Parallel()
 
 	content := []byte(
@@ -779,7 +780,8 @@ func TestAnalyzeLintContentSchemaConstraintsInXML(t *testing.T) {
 	}
 }
 
-func TestAnalyzeLintContentRandomPresetChanceConstraints(t *testing.T) {
+// TestAnalyzeLintContentRandomPresetChance covers nested probabilities and candidate weights.
+func TestAnalyzeLintContentRandomPresetChance(t *testing.T) {
 	t.Parallel()
 
 	invalid := analyzeLintDiagnostics(

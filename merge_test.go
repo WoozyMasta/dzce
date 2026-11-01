@@ -98,8 +98,8 @@ func TestLoadMergedEconomyCore(t *testing.T) {
 	}
 }
 
-// TestLoadMergedEconomyCoreRejectsIncludesOutsideMissionRoot prevents traversal reads.
-func TestLoadMergedEconomyCoreRejectsIncludesOutsideMissionRoot(t *testing.T) {
+// TestLoadMergedEconomyCoreRejectsIncludeEscape checks both loading and cross-file diagnostics.
+func TestLoadMergedEconomyCoreRejectsIncludeEscape(t *testing.T) {
 	root := t.TempDir()
 	mission := filepath.Join(root, "mission")
 	if err := os.Mkdir(mission, 0o700); err != nil {
@@ -225,7 +225,8 @@ func TestLoadMergedEconomyCoreUnknownType(t *testing.T) {
 	}
 }
 
-func TestLoadMergedEconomyCoreUnknownTypeRelaxedByKind(t *testing.T) {
+// TestLoadMergedEconomyCoreRelaxedByKind checks direct kind lookup for nonstandard include types.
+func TestLoadMergedEconomyCoreRelaxedByKind(t *testing.T) {
 	root := t.TempDir()
 	corePath := filepath.Join(root, "cfgeconomycore.xml")
 	payloadPath := filepath.Join(root, "my_spawn_data.json")
@@ -285,7 +286,8 @@ func TestLoadMergedEconomyCoreUnknownTypeRelaxedByKind(t *testing.T) {
 	}
 }
 
-func TestLoadMergedEconomyCoreUnknownTypeRelaxedByFilename(t *testing.T) {
+// TestLoadMergedEconomyCoreRelaxedByFilename checks fallback to the file name for unknown types.
+func TestLoadMergedEconomyCoreRelaxedByFilename(t *testing.T) {
 	root := t.TempDir()
 	corePath := filepath.Join(root, "cfgeconomycore.xml")
 	payloadPath := filepath.Join(root, "cfgundergroundtriggers.json")

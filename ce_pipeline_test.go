@@ -284,7 +284,8 @@ func TestCEPipelineRestoreWithTemplate(t *testing.T) {
 	}
 }
 
-func TestCEPipelineRestoreWithoutTemplateBuildsSyntheticConfig(t *testing.T) {
+// TestCEPipelineRestoreSyntheticConfig checks reconstruction without a template.
+func TestCEPipelineRestoreSyntheticConfig(t *testing.T) {
 	file := &AreaFlagsMapFile{
 		Header: AreaFlagsHeader{
 			LayerWidth:  8,

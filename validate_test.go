@@ -68,7 +68,8 @@ func TestValidateContentReportsDecodeFailures(t *testing.T) {
 	}
 }
 
-func TestValidateContentReturnsExistingFindingsAfterDecode(t *testing.T) {
+// TestValidateContentInvalidGlobalsType checks semantic diagnostics after successful XML decoding.
+func TestValidateContentInvalidGlobalsType(t *testing.T) {
 	content := []byte(
 		`<?xml version="1.0"?><variables>` +
 			`<var name="RespawnLimit" type="8" value="10"/>` +
