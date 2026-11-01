@@ -45,8 +45,9 @@ CEProjectConfigFile is a CEProject workspace file (`mapname.xml`).
 
 Key: `areas`
 
-Areas declares the usage and value labels available in the editor. Their order
-maps labels to bit positions in layer masks.
+Areas declares the usage and value labels available in the editor. Each list
+determines its section width by rounding its length up to a power of two. An
+empty list produces a zero-width section.
 
 | Attribute | Value |
 | --- | --- |
@@ -57,7 +58,7 @@ maps labels to bit positions in layer masks.
 
 Key: `brush`
 
-Brush stores editor painting defaults; it is not an area-flags layer.
+Brush stores the editor's painting settings.
 
 | Attribute | Value |
 | --- | --- |
@@ -92,7 +93,8 @@ properties.
 
 Key: `selected`
 
-Selected stores editor selection state and does not describe map data.
+Selected identifies the active layer. CE Editor omits this element when no layer
+is selected.
 
 | Attribute | Value |
 | --- | --- |
@@ -246,6 +248,7 @@ Color is the packed fill color used to preview the brush.
 | --- | --- |
 | Type | `string` |
 | Required | no |
+| Default | `3` |
 
 ### CEProjectBrush.outline
 
@@ -259,6 +262,7 @@ Outline controls whether the brush preview draws an outline.
 | --- | --- |
 | Type | `string` |
 | Required | no |
+| Default | `0` |
 
 ### CEProjectBrush.outline_color
 
@@ -272,6 +276,7 @@ OutlineColor is the packed color used for the brush preview outline.
 | --- | --- |
 | Type | `string` |
 | Required | no |
+| Default | `2` |
 
 ### CEProjectBrush.outline_width
 
@@ -285,6 +290,7 @@ OutlineWidth is the brush preview outline width.
 | --- | --- |
 | Type | `string` |
 | Required | no |
+| Default | `1` |
 
 ### CEProjectBrush.size
 
@@ -292,12 +298,14 @@ Key: `size`
 
 Path: [`brush`](#ceprojectconfigfileceprojectbrush).`size`
 
-Size is the brush size used when painting source masks.
+Size is the brush diameter in raster pixels. The editor rounds half the diameter
+down for the radius.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `string` |
 | Required | no |
+| Default | `32` |
 
 ## CEProjectGlobal
 
@@ -328,7 +336,8 @@ Key: `layer`
 
 Path: [`global`](#ceprojectconfigfileceprojectglobal).`layer`
 
-Layer defines the width and height of the square area-flags raster in pixels.
+Layer gives the square raster's side in pixels. An empty size attribute selects
+2048 pixels.
 
 | Attribute | Value |
 | --- | --- |
@@ -341,8 +350,8 @@ Key: `world`
 
 Path: [`global`](#ceprojectconfigfileceprojectglobal).`world`
 
-World defines the terrain extent used to convert raster cells to world
-coordinates.
+World gives the terrain side in meters. An empty size attribute selects 15360
+meters.
 
 | Attribute | Value |
 | --- | --- |
@@ -378,12 +387,14 @@ Key: `rgba`
 
 Path: [`global`](#ceprojectconfigfileceprojectglobal).[`background`](#ceprojectglobalceprojectbackground).`rgba`
 
-RGBA is the packed color tint applied to the preview image.
+RGBA is the decimal ARGB overlay color. Alpha controls its opacity over the map
+image.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `string` |
 | Required | no |
+| Default | `2` |
 
 ## CEProjectDimension
 
@@ -404,7 +415,7 @@ Paths:
 * [`global`](#ceprojectconfigfileceprojectglobal).[`layer`](#ceprojectglobalceprojectdimension).`size`
 * [`global`](#ceprojectconfigfileceprojectglobal).[`world`](#ceprojectglobalceprojectdimension).`size`
 
-Size is the raster or world dimension, depending on its parent element.
+Size is the side length in pixels for layer or meters for world.
 
 | Attribute | Value |
 | --- | --- |
@@ -458,6 +469,7 @@ Color is the packed color used to display this layer in the editor.
 | --- | --- |
 | Type | `string` |
 | Required | no |
+| Default | `4294967295` |
 
 ### CEProjectLayer.name
 
@@ -465,7 +477,7 @@ Key: `name`
 
 Path: [`layers`](#ceprojectconfigfileceprojectlayers).[`layer`](#ceprojectlayerslayer).`[]`.`name`
 
-Name identifies the layer and provides the base name for its source mask.
+Name identifies the layer and its TGA file in the project's layers directory.
 
 | Attribute | Value |
 | --- | --- |
@@ -478,7 +490,8 @@ Key: `usage_flags`
 
 Path: [`layers`](#ceprojectconfigfileceprojectlayers).[`layer`](#ceprojectlayerslayer).`[]`.`usage_flags`
 
-UsageFlags is the decimal bitmask of usage flags written by this layer.
+UsageFlags is the signed 32-bit decimal bitmask of usage flags written by this
+layer.
 
 | Attribute | Value |
 | --- | --- |
@@ -491,7 +504,8 @@ Key: `value_flags`
 
 Path: [`layers`](#ceprojectconfigfileceprojectlayers).[`layer`](#ceprojectlayerslayer).`[]`.`value_flags`
 
-ValueFlags is the decimal bitmask of value flags written by this layer.
+ValueFlags is the signed 32-bit decimal bitmask of value flags written by this
+layer.
 
 | Attribute | Value |
 | --- | --- |
@@ -504,13 +518,14 @@ Key: `visible`
 
 Path: [`layers`](#ceprojectconfigfileceprojectlayers).[`layer`](#ceprojectlayerslayer).`[]`.`visible`
 
-Visible controls editor visibility only; it does not change the compiled
-area-flags data.
+Visible shows the layer when positive. Hidden layers still contribute to the
+compiled map.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `string` |
 | Required | no |
+| Default | `0` |
 
 ## CEProjectSelected
 
@@ -528,7 +543,7 @@ Key: `row`
 
 Path: [`selected`](#ceprojectconfigfileceprojectselected).`row`
 
-Row is the selected row value persisted by the editor.
+Row is the zero-based index of the selected layer in the editor's layer list.
 
 | Attribute | Value |
 | --- | --- |
@@ -679,8 +694,8 @@ Key: `d`
 
 Path: [`territory-type-list`](#ceprojectconfigfileceprojectterritorytypelist).[`territory-type`](#ceprojectterritorytypelistterritory-type).`[]`.[`territory`](#ceprojectterritorytypeterritory).`[]`.[`zone`](#ceprojectterritoryzone).`[]`.`d`
 
-D sets the zone's stacking order in CE Editor. Higher values bring the zone/
-forward and brighten its outline. The editor clamps the value to 2–255/ on load
+D sets the zone's stacking order in CE Editor. Higher values bring the zone
+forward and brighten its outline. The editor clamps the value to 2–255 on load
 and omits it from exported territory XML.
 
 | Attribute | Value |
@@ -734,7 +749,7 @@ Key: `r`
 
 Path: [`territory-type-list`](#ceprojectconfigfileceprojectterritorytypelist).[`territory-type`](#ceprojectterritorytypelistterritory-type).`[]`.[`territory`](#ceprojectterritorytypeterritory).`[]`.[`zone`](#ceprojectterritoryzone).`[]`.`r`
 
-R is the zone radius in world units.
+R is the zone radius in meters.
 
 | Attribute | Value |
 | --- | --- |
@@ -773,7 +788,7 @@ Key: `x`
 
 Path: [`territory-type-list`](#ceprojectconfigfileceprojectterritorytypelist).[`territory-type`](#ceprojectterritorytypelistterritory-type).`[]`.[`territory`](#ceprojectterritorytypeterritory).`[]`.[`zone`](#ceprojectterritoryzone).`[]`.`x`
 
-X is the zone center's world X coordinate.
+X is the zone center's world X coordinate in meters.
 
 | Attribute | Value |
 | --- | --- |
@@ -786,7 +801,8 @@ Key: `z`
 
 Path: [`territory-type-list`](#ceprojectconfigfileceprojectterritorytypelist).[`territory-type`](#ceprojectterritorytypelistterritory-type).`[]`.[`territory`](#ceprojectterritorytypeterritory).`[]`.[`zone`](#ceprojectterritoryzone).`[]`.`z`
 
-Z is the zone center's world Z coordinate.
+Z is the zone center's world Z coordinate in meters, increasing toward the top
+of the raster.
 
 | Attribute | Value |
 | --- | --- |

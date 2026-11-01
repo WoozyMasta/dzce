@@ -52,7 +52,8 @@
           "type": "string"
         },
         "rgba": {
-          "description": "RGBA is the packed color tint applied to the preview image.",
+          "default": "2",
+          "description": "RGBA is the decimal ARGB overlay color. Alpha controls its opacity over the map image.",
           "type": "string"
         }
       },
@@ -63,23 +64,28 @@
       "description": "CEProjectBrush stores the editor's current painting tool settings.",
       "properties": {
         "color": {
+          "default": "3",
           "description": "Color is the packed fill color used to preview the brush.",
           "type": "string"
         },
         "outline": {
+          "default": "0",
           "description": "Outline controls whether the brush preview draws an outline.",
           "type": "string"
         },
         "outline_color": {
+          "default": "2",
           "description": "OutlineColor is the packed color used for the brush preview outline.",
           "type": "string"
         },
         "outline_width": {
+          "default": "1",
           "description": "OutlineWidth is the brush preview outline width.",
           "type": "string"
         },
         "size": {
-          "description": "Size is the brush size used when painting source masks.",
+          "default": "32",
+          "description": "Size is the brush diameter in raster pixels. The editor rounds half the diameter down for the radius.",
           "type": "string"
         }
       },
@@ -91,11 +97,11 @@
       "properties": {
         "areas": {
           "$ref": "#/$defs/CEProjectAreas",
-          "description": "Areas declares the usage and value labels available in the editor. Their order maps labels to bit positions in layer masks."
+          "description": "Areas declares the usage and value labels available in the editor. Each list determines its section width by rounding its length up to a power of two. An empty list produces a zero-width section."
         },
         "brush": {
           "$ref": "#/$defs/CEProjectBrush",
-          "description": "Brush stores editor painting defaults; it is not an area-flags layer."
+          "description": "Brush stores the editor's painting settings."
         },
         "global": {
           "$ref": "#/$defs/CEProjectGlobal",
@@ -107,7 +113,7 @@
         },
         "selected": {
           "$ref": "#/$defs/CEProjectSelected",
-          "description": "Selected stores editor selection state and does not describe map data."
+          "description": "Selected identifies the active layer. CE Editor omits this element when no layer is selected."
         },
         "territory-type-list": {
           "$ref": "#/$defs/CEProjectTerritoryTypeList",
@@ -121,7 +127,7 @@
       "description": "CEProjectDimension stores a dimension value from a CEProject `size` attribute.",
       "properties": {
         "size": {
-          "description": "Size is the raster or world dimension, depending on its parent element.",
+          "description": "Size is the side length in pixels for layer or meters for world.",
           "type": "string"
         }
       },
@@ -137,11 +143,11 @@
         },
         "layer": {
           "$ref": "#/$defs/CEProjectDimension",
-          "description": "Layer defines the width and height of the square area-flags raster in pixels."
+          "description": "Layer gives the square raster's side in pixels. An empty size attribute selects 2048 pixels."
         },
         "world": {
           "$ref": "#/$defs/CEProjectDimension",
-          "description": "World defines the terrain extent used to convert raster cells to world coordinates."
+          "description": "World gives the terrain side in meters. An empty size attribute selects 15360 meters."
         }
       },
       "type": "object"
@@ -151,23 +157,25 @@
       "description": "CEProjectLayer describes one source mask and how its painted cells contribute to the compiled area-flags map.",
       "properties": {
         "color": {
+          "default": "4294967295",
           "description": "Color is the packed color used to display this layer in the editor.",
           "type": "string"
         },
         "name": {
-          "description": "Name identifies the layer and provides the base name for its source mask.",
+          "description": "Name identifies the layer and its TGA file in the project's layers directory.",
           "type": "string"
         },
         "usage_flags": {
-          "description": "UsageFlags is the decimal bitmask of usage flags written by this layer.",
+          "description": "UsageFlags is the signed 32-bit decimal bitmask of usage flags written by this layer.",
           "type": "string"
         },
         "value_flags": {
-          "description": "ValueFlags is the decimal bitmask of value flags written by this layer.",
+          "description": "ValueFlags is the signed 32-bit decimal bitmask of value flags written by this layer.",
           "type": "string"
         },
         "visible": {
-          "description": "Visible controls editor visibility only; it does not change the compiled area-flags data.",
+          "default": "0",
+          "description": "Visible shows the layer when positive. Hidden layers still contribute to the compiled map.",
           "type": "string"
         }
       },
@@ -192,7 +200,7 @@
       "description": "CEProjectSelected stores the editor's current row selection.",
       "properties": {
         "row": {
-          "description": "Row is the selected row value persisted by the editor.",
+          "description": "Row is the zero-based index of the selected layer in the editor's layer list.",
           "type": "string"
         }
       },
@@ -261,7 +269,7 @@
       "description": "CEProjectTerritoryZone stores one circular spawn area in a territory.",
       "properties": {
         "d": {
-          "description": "D sets the zone's stacking order in CE Editor. Higher values bring the zone/ forward and brighten its outline. The editor clamps the value to 2–255/ on load and omits it from exported territory XML.",
+          "description": "D sets the zone's stacking order in CE Editor. Higher values bring the zone forward and brighten its outline. The editor clamps the value to 2–255 on load and omits it from exported territory XML.",
           "type": "string"
         },
         "dmax": {
@@ -277,7 +285,7 @@
           "type": "string"
         },
         "r": {
-          "description": "R is the zone radius in world units.",
+          "description": "R is the zone radius in meters.",
           "type": "string"
         },
         "smax": {
@@ -289,11 +297,11 @@
           "type": "string"
         },
         "x": {
-          "description": "X is the zone center's world X coordinate.",
+          "description": "X is the zone center's world X coordinate in meters.",
           "type": "string"
         },
         "z": {
-          "description": "Z is the zone center's world Z coordinate.",
+          "description": "Z is the zone center's world Z coordinate in meters, increasing toward the top of the raster.",
           "type": "string"
         }
       },

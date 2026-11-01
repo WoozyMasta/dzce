@@ -36,7 +36,12 @@ func newAreaFlagsWordLayout(
 	bitsPerPixel uint32,
 ) (areaFlagsWordLayout, error) {
 	layout := areaFlagsWordLayout{}
-	if bitsPerPixel == 0 || bitsPerPixel > 32 {
+	if bitsPerPixel == 0 {
+		// An empty dictionary has a marker but no packed words.
+		return layout, nil
+	}
+
+	if bitsPerPixel > 32 {
 		return layout, fmt.Errorf("unsupported packed bit count: %d", bitsPerPixel)
 	}
 

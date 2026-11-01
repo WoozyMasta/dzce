@@ -7,11 +7,10 @@ package dzce
 import (
 	"errors"
 	"fmt"
-	"math/bits"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
-	"strconv"
 	"strings"
 )
 
@@ -66,26 +65,19 @@ func BuildAreaFlagsFromCEProjectMasks(
 		return nil, ErrNilCEProjectConfig
 	}
 
-	if config.Global == nil || config.Global.Layer == nil || config.Global.World == nil {
-		return nil, errors.New("missing CEProject global settings")
-	}
-
 	if config.Layers == nil {
 		return nil, ErrMissingCEProjectLayers
 	}
 
-	layerSize, err := parseUint32Text(config.Global.Layer.Size)
+	layerSize, worldSize, err := projectDimensions(config)
 	if err != nil {
-		return nil, fmt.Errorf("parse global layer size: %w", err)
+		return nil, err
 	}
 
-	worldSize, err := parseUint32Text(config.Global.World.Size)
+	usageBits, valueBits, err := projectDepths(config.Areas)
 	if err != nil {
-		return nil, fmt.Errorf("parse global world size: %w", err)
+		return nil, err
 	}
-
-	usageBits := inferUsageBitCount(config)
-	valueBits := inferValueBitCount(config)
 
 	layerByteSize, err := (AreaFlagsHeader{
 		LayerWidth:  layerSize,
@@ -115,23 +107,9 @@ func BuildAreaFlagsFromCEProjectMasks(
 	for _, layer := range config.Layers.Layers {
 		name := strings.TrimSpace(layer.Name)
 
-		usageFlags, parseErr := parseUint32Text(layer.UsageFlags)
+		usageFlags, valueFlags, parseErr := projectLayerFlags(layer, usageBits, valueBits)
 		if parseErr != nil {
-			return nil, fmt.Errorf("parse usage_flags for layer %q: %w", name, parseErr)
-		}
-
-		valueFlags, parseErr := parseUint32Text(layer.ValueFlags)
-		if parseErr != nil {
-			return nil, fmt.Errorf("parse value_flags for layer %q: %w", name, parseErr)
-		}
-
-		if usageBits < 32 && usageFlags>>usageBits != 0 {
-			return nil, fmt.Errorf(
-				"usage_flags %d exceed usage bit count %d for layer %q",
-				usageFlags,
-				usageBits,
-				name,
-			)
+			return nil, parseErr
 		}
 
 		mask, ok := masks[name]
@@ -151,15 +129,6 @@ func BuildAreaFlagsFromCEProjectMasks(
 				mask.Height,
 				layerSize,
 				layerSize,
-			)
-		}
-
-		if valueBits < 32 && valueFlags>>valueBits != 0 {
-			return nil, fmt.Errorf(
-				"value_flags %d exceed value bit count %d for layer %q",
-				valueFlags,
-				valueBits,
-				name,
 			)
 		}
 
@@ -302,6 +271,10 @@ func ExportCEProjectLayerMasksFromAreaFlags(
 		return nil, err
 	}
 
+	if err := validateProjectTemplate(config, file.Header, valueBits); err != nil {
+		return nil, err
+	}
+
 	output := make(map[string]*MaskImage, len(config.Layers.Layers))
 	for _, layer := range config.Layers.Layers {
 		name := strings.TrimSpace(layer.Name)
@@ -309,14 +282,9 @@ func ExportCEProjectLayerMasksFromAreaFlags(
 			return nil, ErrEmptyLayerName
 		}
 
-		usageFlags, parseErr := parseUint32Text(layer.UsageFlags)
+		usageFlags, valueFlags, parseErr := projectLayerFlags(layer, file.Header.UsageBits, valueBits)
 		if parseErr != nil {
-			return nil, fmt.Errorf("parse usage_flags for layer %q: %w", name, parseErr)
-		}
-
-		valueFlags, parseErr := parseUint32Text(layer.ValueFlags)
-		if parseErr != nil {
-			return nil, fmt.Errorf("parse value_flags for layer %q: %w", name, parseErr)
+			return nil, parseErr
 		}
 
 		mask, maskErr := NewMaskImage(file.Header.LayerWidth, file.Header.LayerHeight)
@@ -444,34 +412,31 @@ func ExportCEProjectLayerMasksFromAreaFlagsWithLayerDir(
 		return output, nil
 	}
 
-	maskByLayer, err := loadCEProjectLayerMasksFromDir(config, layerDir)
+	paths, err := indexMaskFilesByBaseName(layerDir)
 	if err != nil {
 		return nil, err
 	}
 
 	for _, layer := range config.Layers.Layers {
+		usage, value, parseErr := projectLayerFlags(layer, 32, 32)
+		if parseErr != nil {
+			return nil, parseErr
+		}
+
+		if usage != 0 || value != 0 {
+			continue
+		}
+
 		name := strings.TrimSpace(layer.Name)
-		if name == "" {
-			return nil, ErrEmptyLayerName
-		}
 
-		usageFlags, parseErr := parseUint32Text(layer.UsageFlags)
-		if parseErr != nil {
-			return nil, fmt.Errorf("parse usage_flags for layer %q: %w", name, parseErr)
-		}
-
-		valueFlags, parseErr := parseUint32Text(layer.ValueFlags)
-		if parseErr != nil {
-			return nil, fmt.Errorf("parse value_flags for layer %q: %w", name, parseErr)
-		}
-
-		if usageFlags != 0 || valueFlags != 0 {
+		path, ok := paths[strings.ToLower(name)]
+		if !ok {
 			continue
 		}
 
-		mask, ok := maskByLayer[name]
-		if !ok || mask == nil {
-			continue
+		mask, _, loadErr := LoadMaskImageFile(path)
+		if loadErr != nil {
+			return nil, fmt.Errorf("load source overlay %q: %w", path, loadErr)
 		}
 
 		if mask.Width != file.Header.LayerWidth || mask.Height != file.Header.LayerHeight {
@@ -740,10 +705,66 @@ func indexTerritoryZones(territories []CEProjectTerritory) map[territoryZoneKey]
 	return index
 }
 
+// sameTerritoryExport compares the ordered attributes that survive a territory export.
+func sameTerritoryExport(a, b CEProjectTerritory) bool {
+	if strings.TrimSpace(a.Color) != strings.TrimSpace(b.Color) || len(a.Zones) != len(b.Zones) {
+		return false
+	}
+
+	for i := range a.Zones {
+		left, right := a.Zones[i], b.Zones[i]
+		left.D, right.D = "", ""
+
+		if left != right {
+			return false
+		}
+	}
+
+	return true
+}
+
+// uniqueTerritory finds an intact block even when individual zones repeat.
+func uniqueTerritory(block CEProjectTerritory, candidates []CEProjectTerritory) *CEProjectTerritory {
+	var match *CEProjectTerritory
+
+	for i := range candidates {
+		if !sameTerritoryExport(block, candidates[i]) {
+			continue
+		}
+
+		if match != nil {
+			return nil
+		}
+
+		match = &candidates[i]
+	}
+
+	return match
+}
+
+// copyTerritoryMetadata keeps the imported zones independent of the original project.
+func copyTerritoryMetadata(dst, src *CEProjectTerritory) {
+	dst.Name = src.Name
+	dst.Visible = src.Visible
+
+	for i := range dst.Zones {
+		dst.Zones[i].D = src.Zones[i].D
+	}
+}
+
 // restoreTerritoryMetadata matches full exported tuples in both directions.
 // A reordered zone keeps D. A split or merged territory cannot inherit a label.
 func restoreTerritoryMetadata(current, template []CEProjectTerritory) {
 	if len(template) == 0 || len(current) == 0 {
+		return
+	}
+
+	// With the original order intact, even indistinguishable blocks keep their metadata.
+	if slices.EqualFunc(current, template, sameTerritoryExport) {
+		for i := range current {
+			copyTerritoryMetadata(&current[i], &template[i])
+		}
+
 		return
 	}
 
@@ -777,42 +798,16 @@ func restoreTerritoryMetadata(current, template []CEProjectTerritory) {
 		if owner != nil && matched == len(territory.Zones) && matched == len(owner.Zones) {
 			territory.Name = owner.Name
 			territory.Visible = owner.Visible
+
+			continue
+		}
+
+		// Empty territories and repeated zones cannot be identified by single zones.
+		source := uniqueTerritory(*territory, template)
+		if source != nil && uniqueTerritory(*territory, current) == territory {
+			copyTerritoryMetadata(territory, source)
 		}
 	}
-}
-
-// inferUsageBitCount infers usage bit-plane count from usages list length.
-func inferUsageBitCount(config *CEProjectConfigFile) uint32 {
-	count := 0
-	if config != nil && config.Areas != nil && config.Areas.Usages != nil {
-		count = len(config.Areas.Usages.Items)
-	}
-
-	if count > 16 {
-		return 32
-	}
-
-	return 16
-}
-
-// inferValueBitCount infers value bit-plane count from values list length.
-func inferValueBitCount(config *CEProjectConfigFile) uint32 {
-	count := 0
-	if config != nil && config.Areas != nil && config.Areas.Values != nil {
-		count = len(config.Areas.Values.Items)
-	}
-
-	if count <= 0 {
-		return 4
-	}
-
-	// value planes are grouped in nibble/power-of-two units (4, 8, 16...).
-	value := uint32(1 << bits.Len(uint(count-1)))
-	if value < 4 {
-		return 4
-	}
-
-	return value
 }
 
 // inferCEProjectTerritoryName picks a stable territory name when not preserved.
@@ -822,21 +817,6 @@ func inferCEProjectTerritoryName(block TerritoryBlock, index int) string {
 	}
 
 	return fmt.Sprintf("Territory_%02d", index+1)
-}
-
-// parseUint32Text parses uint32 text and returns zero for empty input.
-func parseUint32Text(value string) (uint32, error) {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return 0, nil
-	}
-
-	parsed, err := strconv.ParseUint(value, 10, 32)
-	if err != nil {
-		return 0, err
-	}
-
-	return uint32(parsed), nil
 }
 
 // isMaskImageBlank reports whether mask has no non-zero pixels.

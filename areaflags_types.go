@@ -49,6 +49,7 @@ type MaskImageEncodeFunc func(mask *MaskImage, options MaskImageEncodeOptions) (
 type MaskImageCodec struct {
 	// Decode decodes image bytes into a mask.
 	Decode MaskImageDecodeFunc
+
 	// Encode encodes mask payload into image bytes.
 	Encode MaskImageEncodeFunc
 }
@@ -57,15 +58,19 @@ type MaskImageCodec struct {
 type MaskImageEncodeOptions struct {
 	// CodecOptions is optional payload passed through to custom encoders.
 	CodecOptions any
+
 	// TGAOptions controls TGA-specific encode behavior.
 	// Nil value uses package defaults (RLE on).
 	TGAOptions *tga.EncodeOptions
+
 	// Format selects target format.
 	// Empty value means auto from output path extension in file helpers and TGA in byte helpers.
 	Format string
+
 	// BlankLayerFileName is optional base name (without extension)
 	// for shared blank layer file used when ReuseBlankLayerFile is enabled.
 	BlankLayerFileName string
+
 	// ReuseBlankLayerFile enables deduplicated output
 	// for fully empty masks in CEProject layer directory writers
 	// by emitting one blank file and linking empty layer files to it when possible.
@@ -76,15 +81,19 @@ type MaskImageEncodeOptions struct {
 type AreaFlagsHeader struct {
 	// LayerWidth is raster layer width in pixels.
 	LayerWidth uint32
+
 	// LayerHeight is raster layer height in pixels.
 	LayerHeight uint32
+
 	// WorldWidth is map world width.
 	WorldWidth uint32
+
 	// WorldHeight is map world height.
 	WorldHeight uint32
-	// UsageBits is per-pixel usage field width in bits (usually 16 or 32).
-	// It defines usage-section bytes per pixel and usage-layer count.
+
+	// UsageBits is the number of usage bits per pixel, zero for an empty usage section.
 	UsageBits uint32
+
 	// Reserved stores value section bit depth marker for compatibility.
 	// On disk this marker is written between usage and value sections.
 	Reserved uint32
@@ -101,6 +110,7 @@ type AreaFlagsMapFile struct {
 	// Layers stores packed bit-planes in logical usage/value bit order.
 	// Binary codec expands/collapses native per-pixel packed payload.
 	Layers []AreaFlagsLayer
+
 	// Header stores file header values.
 	Header AreaFlagsHeader
 }
@@ -109,8 +119,10 @@ type AreaFlagsMapFile struct {
 type MaskImage struct {
 	// Pixels is row-major grayscale payload.
 	Pixels []byte
+
 	// Width is image width in pixels.
 	Width uint32
+
 	// Height is image height in pixels.
 	Height uint32
 }

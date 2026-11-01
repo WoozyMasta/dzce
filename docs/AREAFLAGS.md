@@ -46,7 +46,9 @@ Important `layers/layer` attributes:
 
 ## Usage and Value Flags
 
-`usage_flags` and `value_flags` are decimal bitmasks.
+CE Editor writes `usage_flags` and `value_flags` as signed decimal integers.
+The bit patterns are 32 bits wide. Bit 31 alone is written as `-2147483648`.
+dzce also reads the unsigned form `2147483648` from older projects.
 
 Examples:
 
@@ -93,8 +95,15 @@ Layers with:
 
 are not encoded into `areaflags.map`.
 
-They can exist as editor-only/source-only layers (for example point overlays).
-Such layers require original source masks for full restoration.
+These layers can hold editor overlays. When restoring with a template,
+`CEPipeline.Restore` reads their existing masks from `LayersDir`
+and preserves the pixel values. A missing mask becomes blank.
+An unreadable mask or a size mismatch
+stops the restore before output is written.
+
+The template's raster and world sizes must match both axes of the map.
+Its dictionaries must produce the same section depths as the map.
+Each layer mask must fit its section, including when a source image is absent.
 
 ## Binary Layout: areaflags.map
 
@@ -121,13 +130,16 @@ For ChernarusPlus:
 
 ## Packed Section Rules
 
-Each section uses 32-bit words and fixed-width slots.
+Round each dictionary length up to a power of two independently.
+An empty dictionary writes a zero depth marker and no payload.
+Each nonempty section uses 32-bit words and fixed-width slots.
 
 Rules:
 
 * `bitsPerPixel` is section bit depth (`usageBits` or `valueBits`)
 * `bitsPerPixel` must be power of two and divide `32`
 * `slotsPerWord = 32 / bitsPerPixel`
+* raster width must be divisible by `slotsPerWord`
 * one word stores `slotsPerWord` neighboring X pixels
 * rows are packed in row-major order
 
@@ -152,10 +164,15 @@ These values are also absent from `areaflags.map`.
 With a project template, `CEPipeline.Restore` keeps the original territories
 when no territory files are supplied.
 Otherwise the supplied files replace the territory list.
-A zone keeps its original `d` only if its type,
-color and exported attributes match uniquely in both inputs.
-A territory keeps its name and visibility only
-when all its zones match a single complete territory.
+Within each type, an unchanged sequence of territories
+keeps its original metadata by position.
+After edits, a unique intact block retains its name, visibility and zone order
+values even if it is empty or contains repeated zones.
+For reordered zones, restore uses the territory color
+and all exported zone attributes to recover `d` from unique matches.
+Names and visibility require a complete territory match.
+Attribute comparisons use the XML text,
+so changing the spelling of a number can prevent a match.
 
 ## Practical Implications
 

@@ -8,6 +8,7 @@
     </global>
     <areas>
         <usages>
+            <usage name="Town"/>
             <usage name="Military"/>
             <usage name="Police"/>
         </usages>

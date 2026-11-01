@@ -18,11 +18,14 @@ import (
 type CEPipeline struct {
 	// ConfigPath is CEProject `zg-config` path (input for Forward, output for Restore).
 	ConfigPath string
-	// LayersDir is layer mask directory (input for Forward, output for/ Restore).
+
+	// LayersDir is layer mask directory (input for Forward, output for Restore).
 	LayersDir string
+
 	// TerritoriesDir is `*_territories.xml` directory
 	// (output for Forward, input for Restore).
 	TerritoriesDir string
+
 	// AreaFlagsMapPath is `areaflags.map` path (output for Forward, input for Restore).
 	AreaFlagsMapPath string
 }
@@ -31,8 +34,10 @@ type CEPipeline struct {
 type CEForwardResult struct {
 	// LayerMaskCount is number of CEProject layers in config.
 	LayerMaskCount int
+
 	// TerritoryFileCount is number of written `*_territories.xml` files.
 	TerritoryFileCount int
+
 	// AreaFlagsMapBytes is encoded `areaflags.map` size in bytes.
 	AreaFlagsMapBytes int
 }
@@ -44,8 +49,10 @@ type CERestoreOptions struct {
 	// If empty, Restore tries existing pipeline ConfigPath,
 	// then generates synthetic config from map bit planes.
 	TemplateConfigPath string
+
 	// LayerImageOptions controls output mask image format and options.
 	LayerImageOptions MaskImageEncodeOptions
+
 	// RequireTerritories makes restore fail when TerritoriesDir is missing.
 	RequireTerritories bool
 }
@@ -54,8 +61,10 @@ type CERestoreOptions struct {
 type CERestoreResult struct {
 	// LayerMaskCount is number of exported layer mask files.
 	LayerMaskCount int
+
 	// TerritoryFileCount is number of loaded `*_territories.xml` files.
 	TerritoryFileCount int
+
 	// AreaFlagsMapBytes is source `areaflags.map` size in bytes.
 	AreaFlagsMapBytes int
 }
@@ -155,7 +164,15 @@ func (pipeline CEPipeline) Restore(
 		ApplyTerritoryFilesToCEProjectConfig(config, territoryFiles)
 	}
 
-	masks, err := ExportCEProjectLayerMasksFromAreaFlags(config, mapFile)
+	// Only source files can supply pixels for layers with both masks clear.
+	layerDir := pipeline.LayersDir
+	if _, statErr := os.Stat(layerDir); errors.Is(statErr, os.ErrNotExist) {
+		layerDir = ""
+	} else if statErr != nil {
+		return nil, fmt.Errorf("stat layer directory %q: %w", layerDir, statErr)
+	}
+
+	masks, err := ExportCEProjectLayerMasksFromAreaFlagsWithLayerDir(config, mapFile, layerDir)
 	if err != nil {
 		return nil, err
 	}
@@ -453,7 +470,7 @@ func newSyntheticCEProjectConfigFromAreaFlags(
 		})
 		config.Layers.Layers = append(config.Layers.Layers, CEProjectLayer{
 			Name:       name,
-			UsageFlags: strconv.FormatUint(uint64(mask), 10),
+			UsageFlags: formatProjectMask(mask),
 			ValueFlags: "0",
 			Color:      syntheticLayerColor(name, mask, 0),
 			Visible:    "1",
@@ -470,7 +487,7 @@ func newSyntheticCEProjectConfigFromAreaFlags(
 		config.Layers.Layers = append(config.Layers.Layers, CEProjectLayer{
 			Name:       name,
 			UsageFlags: "0",
-			ValueFlags: strconv.FormatUint(uint64(mask), 10),
+			ValueFlags: formatProjectMask(mask),
 			Color:      syntheticLayerColor(name, 0, mask),
 			Visible:    "1",
 		})

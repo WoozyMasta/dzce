@@ -317,12 +317,12 @@ func TestBuildAreaFlagsFromCEProjectMasks(t *testing.T) {
 		t.Fatalf("BuildAreaFlagsFromCEProjectMasks() error: %v", err)
 	}
 
-	if file.Header.UsageBits != 16 {
-		t.Fatalf("UsageBits = %d, want 16", file.Header.UsageBits)
+	if file.Header.UsageBits != 4 {
+		t.Fatalf("UsageBits = %d, want 4", file.Header.UsageBits)
 	}
 
-	if len(file.Layers) != 20 {
-		t.Fatalf("layer count = %d, want 20", len(file.Layers))
+	if len(file.Layers) != 8 {
+		t.Fatalf("layer count = %d, want 8", len(file.Layers))
 	}
 
 	// CEProject mapping applies Y flip without additional X offset.
@@ -335,7 +335,7 @@ func TestBuildAreaFlagsFromCEProjectMasks(t *testing.T) {
 		t.Fatal("expected usage bit 1 to be set at (1,1)")
 	}
 
-	valueTier1, err := getPackedBit(file.Layers[16].Bits, 8, 1, 6)
+	valueTier1, err := getPackedBit(file.Layers[4].Bits, 8, 1, 6)
 	if err != nil {
 		t.Fatalf("getPackedBit() error: %v", err)
 	}
@@ -353,7 +353,7 @@ func TestBuildAreaFlagsFromCEProjectMasks(t *testing.T) {
 		t.Fatal("expected usage bit 2 to be set at (2,2)")
 	}
 
-	valueTier2, err := getPackedBit(file.Layers[17].Bits, 8, 2, 5)
+	valueTier2, err := getPackedBit(file.Layers[5].Bits, 8, 2, 5)
 	if err != nil {
 		t.Fatalf("getPackedBit() error: %v", err)
 	}
@@ -433,7 +433,7 @@ func TestAreaFlagsSeparateUsageAndValueOffsets(t *testing.T) {
 		t.Fatal("expected usage-only layer at (1,6)")
 	}
 
-	valueSet, err := getPackedBit(file.Layers[16].Bits, 8, 1, 6)
+	valueSet, err := getPackedBit(file.Layers[1].Bits, 8, 1, 6)
 	if err != nil {
 		t.Fatalf("getPackedBit() value error: %v", err)
 	}

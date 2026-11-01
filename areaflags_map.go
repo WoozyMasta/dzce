@@ -45,7 +45,7 @@ func DecodeAreaFlagsMap(data []byte) (*AreaFlagsMapFile, error) {
 		return nil, fmt.Errorf("pixel count overflow: %d", pixelCount)
 	}
 
-	if header.UsageBits == 0 || header.UsageBits > 32 {
+	if header.UsageBits > 32 {
 		return nil, fmt.Errorf("unsupported usage bit count: %d", header.UsageBits)
 	}
 
@@ -87,19 +87,11 @@ func DecodeAreaFlagsMap(data []byte) (*AreaFlagsMapFile, error) {
 		return nil, fmt.Errorf("unsupported value bit count: %d", valueBits)
 	}
 
-	var valueLayout areaFlagsWordLayout
-
 	valueDataStart := valueBitsEnd
 
-	if valueBits != 0 {
-		valueLayout, err = newAreaFlagsWordLayout(
-			header.LayerWidth,
-			header.LayerHeight,
-			valueBits,
-		)
-		if err != nil {
-			return nil, err
-		}
+	valueLayout, err := newAreaFlagsWordLayout(header.LayerWidth, header.LayerHeight, valueBits)
+	if err != nil {
+		return nil, err
 	}
 
 	if valueLayout.sectionByteSize > len(data)-valueDataStart {
@@ -133,28 +125,29 @@ func DecodeAreaFlagsMap(data []byte) (*AreaFlagsMapFile, error) {
 		layers[index].Bits = make([]byte, layerByteSize)
 	}
 
+	if layerCount == 0 {
+		return &AreaFlagsMapFile{Header: header, Layers: layers}, nil
+	}
+
 	for y := uint32(0); y < header.LayerHeight; y++ {
 		for x := uint32(0); x < header.LayerWidth; x++ {
-			usageValue, readErr := usageLayout.read(usageData, x, y)
-			if readErr != nil {
-				return nil, readErr
-			}
-
-			for usageValue != 0 {
-				bit := bits.TrailingZeros32(usageValue)
-				usageValue &= usageValue - 1
-
-				if bit >= int(header.UsageBits) {
-					continue
+			if header.UsageBits != 0 {
+				usageValue, readErr := usageLayout.read(usageData, x, y)
+				if readErr != nil {
+					return nil, readErr
 				}
 
-				if setErr := setPackedBit(
-					layers[bit].Bits,
-					header.LayerWidth,
-					x,
-					y,
-				); setErr != nil {
-					return nil, setErr
+				for usageValue != 0 {
+					bit := bits.TrailingZeros32(usageValue)
+					usageValue &= usageValue - 1
+
+					if bit >= int(header.UsageBits) {
+						continue
+					}
+
+					if setErr := setPackedBit(layers[bit].Bits, header.LayerWidth, x, y); setErr != nil {
+						return nil, setErr
+					}
 				}
 			}
 
@@ -210,7 +203,7 @@ func EncodeAreaFlagsMap(value *AreaFlagsMapFile) ([]byte, error) {
 		return nil, err
 	}
 
-	if value.Header.UsageBits == 0 || value.Header.UsageBits > 32 {
+	if value.Header.UsageBits > 32 {
 		return nil, fmt.Errorf("unsupported usage bit count: %d", value.Header.UsageBits)
 	}
 
@@ -240,17 +233,11 @@ func EncodeAreaFlagsMap(value *AreaFlagsMapFile) ([]byte, error) {
 		return nil, err
 	}
 
-	var valueLayout areaFlagsWordLayout
-
-	if valueBits != 0 {
-		valueLayout, err = newAreaFlagsWordLayout(
-			value.Header.LayerWidth,
-			value.Header.LayerHeight,
-			valueBits,
-		)
-		if err != nil {
-			return nil, err
-		}
+	valueLayout, err := newAreaFlagsWordLayout(
+		value.Header.LayerWidth, value.Header.LayerHeight, valueBits,
+	)
+	if err != nil {
+		return nil, err
 	}
 
 	usageSectionSize64 := uint64(usageLayout.wordsPerRow) *
@@ -286,6 +273,10 @@ func EncodeAreaFlagsMap(value *AreaFlagsMapFile) ([]byte, error) {
 	valueBitsEnd := valueBitsStart + areaFlagsSectionBitsSize
 	binary.LittleEndian.PutUint32(output[valueBitsStart:valueBitsEnd], valueBits)
 
+	if len(value.Layers) == 0 {
+		return output, nil
+	}
+
 	valueData := output[valueBitsEnd:]
 
 	for y := uint32(0); y < value.Header.LayerHeight; y++ {
@@ -308,8 +299,10 @@ func EncodeAreaFlagsMap(value *AreaFlagsMapFile) ([]byte, error) {
 				}
 			}
 
-			if err = usageLayout.write(usageData, x, y, usageValue); err != nil {
-				return nil, err
+			if value.Header.UsageBits != 0 {
+				if err := usageLayout.write(usageData, x, y, usageValue); err != nil {
+					return nil, err
+				}
 			}
 
 			if valueBits == 0 {
@@ -336,7 +329,7 @@ func EncodeAreaFlagsMap(value *AreaFlagsMapFile) ([]byte, error) {
 				}
 			}
 
-			if err = valueLayout.write(valueData, x, y, valueValue); err != nil {
+			if err := valueLayout.write(valueData, x, y, valueValue); err != nil {
 				return nil, err
 			}
 		}

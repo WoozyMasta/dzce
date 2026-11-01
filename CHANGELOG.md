@@ -21,10 +21,15 @@ and this project adheres to [Semantic Versioning][].
 * Preserve effect area ring, layer and modifier settings,
   restricted area polygons and 2D safe positions.
   Validate coordinate shapes and broadcast playback limits.
-* Recover editor metadata from matching CEProject template territories.
+* Recover editor metadata from matching CEProject template territories,
+  including empty territories and repeated zones.
 
 ### Changed
 
+* Match CE Editor section depths, including empty usage and value sections.
+  Write signed XML masks and accept legacy unsigned masks.
+* Preserve source overlay pixels during in-place restore and reject
+  inconsistent template dimensions, section depths and layer masks.
 * Correct field descriptions and document verified gameplay defaults.
   Allow fractional sandstorm chance multipliers.
 * Model effect area spacing, offsets and timing

@@ -98,14 +98,13 @@ if err != nil {
 Notes:
 
 * map-only restore cannot reconstruct independent `usage=0/value=0` layers
-* if those layers matter, keep source `layers/` as part of artifacts
+* restore reuses existing masks for those layers from `LayersDir`
+* a template must match the raster size, world size and section depths
 * synthetic restore (without template) uses deterministic pseudo-random colors
 * territory XML omits editor names, visibility and the zone attribute `d`.
   Restore keeps the template's territories when no files are supplied.
-  When importing files, it matches zones by territory type,
-  color and all exported zone attributes.
-  Only unambiguous matches recover `d`.
-  A complete match also recovers the territory name and visibility.
+  See [territory matching](docs/AREAFLAGS.md#restoring-territories)
+  for how restore recovers these fields from a template.
 
 ## EconomyCore Merge
 

@@ -9,17 +9,18 @@ import "encoding/xml"
 // CEProjectConfigFile is a CEProject workspace file (`mapname.xml`).
 // It stores editor settings, area-flag layer metadata, and territory data.
 type CEProjectConfigFile struct {
-	// Selected stores editor selection state and does not describe map data.
+	// Selected identifies the active layer. CE Editor omits this element when no layer is selected.
 	Selected *CEProjectSelected `json:"selected,omitempty" xml:"selected,omitempty"`
 
 	// Global defines the map preview and the raster and world dimensions used by the project.
 	Global *CEProjectGlobal `json:"global,omitempty" xml:"global,omitempty"`
 
 	// Areas declares the usage and value labels available in the editor.
-	// Their order maps labels to bit positions in layer masks.
+	// Each list determines its section width by rounding its length up to a power of two.
+	// An empty list produces a zero-width section.
 	Areas *CEProjectAreas `json:"areas,omitempty" xml:"areas,omitempty"`
 
-	// Brush stores editor painting defaults; it is not an area-flags layer.
+	// Brush stores the editor's painting settings.
 	Brush *CEProjectBrush `json:"brush,omitempty" xml:"brush,omitempty"`
 
 	// Layers maps named source masks to usage/value masks and editor display properties.
@@ -35,7 +36,7 @@ type CEProjectConfigFile struct {
 
 // CEProjectSelected stores the editor's current row selection.
 type CEProjectSelected struct {
-	// Row is the selected row value persisted by the editor.
+	// Row is the zero-based index of the selected layer in the editor's layer list.
 	Row string `json:"row,omitempty" xml:"row,attr,omitempty"`
 }
 
@@ -44,10 +45,10 @@ type CEProjectGlobal struct {
 	// Background selects and tints the map image shown in the editor.
 	Background *CEProjectBackground `json:"background,omitempty" xml:"background,omitempty"`
 
-	// Layer defines the width and height of the square area-flags raster in pixels.
+	// Layer gives the square raster's side in pixels. An empty size attribute selects 2048 pixels.
 	Layer *CEProjectDimension `json:"layer,omitempty" xml:"layer,omitempty"`
 
-	// World defines the terrain extent used to convert raster cells to world coordinates.
+	// World gives the terrain side in meters. An empty size attribute selects 15360 meters.
 	World *CEProjectDimension `json:"world,omitempty" xml:"world,omitempty"`
 }
 
@@ -56,14 +57,14 @@ type CEProjectBackground struct {
 	// File is the map image path opened for the editor preview.
 	File string `json:"file,omitempty" xml:"file,attr,omitempty"`
 
-	// RGBA is the packed color tint applied to the preview image.
-	RGBA string `json:"rgba,omitempty" xml:"rgba,attr,omitempty"`
+	// RGBA is the decimal ARGB overlay color. Alpha controls its opacity over the map image.
+	RGBA string `json:"rgba,omitempty" xml:"rgba,attr,omitempty" jsonschema:"default=2"`
 }
 
 // CEProjectDimension stores a dimension value from a CEProject `size` attribute.
 // The XML format represents it as text.
 type CEProjectDimension struct {
-	// Size is the raster or world dimension, depending on its parent element.
+	// Size is the side length in pixels for layer or meters for world.
 	Size string `json:"size,omitempty" xml:"size,attr,omitempty"`
 }
 
@@ -93,19 +94,19 @@ type CEProjectAreaValueList struct {
 // CEProjectBrush stores the editor's current painting tool settings.
 type CEProjectBrush struct {
 	// Color is the packed fill color used to preview the brush.
-	Color string `json:"color,omitempty" xml:"color,attr,omitempty"`
+	Color string `json:"color,omitempty" xml:"color,attr,omitempty" jsonschema:"default=3"`
 
 	// Outline controls whether the brush preview draws an outline.
-	Outline string `json:"outline,omitempty" xml:"outline,attr,omitempty"`
+	Outline string `json:"outline,omitempty" xml:"outline,attr,omitempty" jsonschema:"default=0"`
 
 	// OutlineColor is the packed color used for the brush preview outline.
-	OutlineColor string `json:"outline_color,omitempty" xml:"outline_color,attr,omitempty"`
+	OutlineColor string `json:"outline_color,omitempty" xml:"outline_color,attr,omitempty" jsonschema:"default=2"`
 
 	// OutlineWidth is the brush preview outline width.
-	OutlineWidth string `json:"outline_width,omitempty" xml:"outline_width,attr,omitempty"`
+	OutlineWidth string `json:"outline_width,omitempty" xml:"outline_width,attr,omitempty" jsonschema:"default=1"`
 
-	// Size is the brush size used when painting source masks.
-	Size string `json:"size,omitempty" xml:"size,attr,omitempty"`
+	// Size is the brush diameter in raster pixels. The editor rounds half the diameter down for the radius.
+	Size string `json:"size,omitempty" xml:"size,attr,omitempty" jsonschema:"default=32"`
 }
 
 // CEProjectLayers stores named source-mask layers used to paint area flags.
@@ -116,19 +117,19 @@ type CEProjectLayers struct {
 
 // CEProjectLayer describes one source mask and how its painted cells contribute to the compiled area-flags map.
 type CEProjectLayer struct {
-	// UsageFlags is the decimal bitmask of usage flags written by this layer.
+	// UsageFlags is the signed 32-bit decimal bitmask of usage flags written by this layer.
 	UsageFlags string `json:"usage_flags,omitempty" xml:"usage_flags,attr,omitempty"`
 
-	// ValueFlags is the decimal bitmask of value flags written by this layer.
+	// ValueFlags is the signed 32-bit decimal bitmask of value flags written by this layer.
 	ValueFlags string `json:"value_flags,omitempty" xml:"value_flags,attr,omitempty"`
 
 	// Color is the packed color used to display this layer in the editor.
-	Color string `json:"color,omitempty" xml:"color,attr,omitempty"`
+	Color string `json:"color,omitempty" xml:"color,attr,omitempty" jsonschema:"default=4294967295"`
 
-	// Visible controls editor visibility only; it does not change the compiled area-flags data.
-	Visible string `json:"visible,omitempty" xml:"visible,attr,omitempty"`
+	// Visible shows the layer when positive. Hidden layers still contribute to the compiled map.
+	Visible string `json:"visible,omitempty" xml:"visible,attr,omitempty" jsonschema:"default=0"`
 
-	// Name identifies the layer and provides the base name for its source mask.
+	// Name identifies the layer and its TGA file in the project's layers directory.
 	Name string `json:"name,omitempty" xml:"name,attr,omitempty"`
 }
 
@@ -182,17 +183,17 @@ type CEProjectTerritoryZone struct {
 	// DMax is the maximum number of dynamic members allowed in this zone.
 	DMax string `json:"dmax,omitempty" xml:"dmax,attr,omitempty"`
 
-	// X is the zone center's world X coordinate.
+	// X is the zone center's world X coordinate in meters.
 	X string `json:"x,omitempty" xml:"x,attr,omitempty"`
 
-	// Z is the zone center's world Z coordinate.
+	// Z is the zone center's world Z coordinate in meters, increasing toward the top of the raster.
 	Z string `json:"z,omitempty" xml:"z,attr,omitempty"`
 
-	// R is the zone radius in world units.
+	// R is the zone radius in meters.
 	R string `json:"r,omitempty" xml:"r,attr,omitempty"`
 
 	// D sets the zone's stacking order in CE Editor.
-	// Higher values bring the zone/ forward and brighten its outline.
-	// The editor clamps the value to 2–255/ on load and omits it from exported territory XML.
+	// Higher values bring the zone forward and brighten its outline.
+	// The editor clamps the value to 2–255 on load and omits it from exported territory XML.
 	D string `json:"d,omitempty" xml:"d,attr,omitempty"`
 }
