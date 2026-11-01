@@ -68,6 +68,7 @@ func (provider *Provider) Convert(
 		if ctx == nil {
 			return nil, fmt.Errorf("convert dzce diagnostics: %w", lint.ErrInvalidDiagnosticProvider)
 		}
+
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -85,6 +86,7 @@ func (provider *Provider) Convert(
 		if err != nil {
 			return nil, fmt.Errorf("convert dzce diagnostic[%d]: %w", index, err)
 		}
+
 		if diagnostics[index].Code != publicCode {
 			return nil, fmt.Errorf(
 				"convert dzce diagnostic[%d]: code %q does not match %q",

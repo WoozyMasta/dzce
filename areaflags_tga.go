@@ -58,6 +58,7 @@ func encodeTGAMaskWithOptions(
 	}
 
 	var output bytes.Buffer
+
 	if err = tga.EncodeWithOptions(&output, gray, &tgaOptions); err != nil {
 		return nil, fmt.Errorf("encode tga image: %w", err)
 	}

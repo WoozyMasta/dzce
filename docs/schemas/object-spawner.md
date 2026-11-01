@@ -58,8 +58,9 @@ Key: `customString`
 
 Path: [`Objects`](#objectspawnerfileobjects).`[]`.`customString`
 
-CustomString passes custom data to the spawned class's OnSpawnByObjectSpawner
-script callback.
+CustomString carries application-specific data in the placement record passed to
+the spawned class's OnSpawnByObjectSpawner callback. Direct P3D placements skip
+the callback.
 
 | Attribute | Value |
 | --- | --- |
@@ -72,8 +73,9 @@ Key: `enableCEPersistency`
 
 Path: [`Objects`](#objectspawnerfileobjects).`[]`.`enableCEPersistency`
 
-EnableCEPersistency spawns the object without Central Economy persistence. If a
-player takes it, persistence is enabled when the item supports it.
+EnableCEPersistency enables normal CE lifetime and persistence handling at
+creation. When disabled, eligible items can become persistent on pickup. Static
+P3D placements ignore this setting.
 
 | Attribute | Value |
 | --- | --- |
@@ -117,7 +119,8 @@ Key: `scale`
 
 Path: [`Objects`](#objectspawnerfileobjects).`[]`.`scale`
 
-Scale is the size multiplier applied to the spawned object or model.
+Scale multiplies the size of the spawned object or model. The spawner treats
+zero as unit scale.
 
 | Attribute | Value |
 | --- | --- |
@@ -130,12 +133,12 @@ Key: `ypr`
 
 Path: [`Objects`](#objectspawnerfileobjects).`[]`.`ypr`
 
-YPR is the object's rotation in yaw, pitch, and roll order, in degrees. An empty
-vector leaves rotation unspecified.
+YPR gives yaw, pitch and roll in degrees. Omit the field for the default
+orientation.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `array` |
 | Required | no |
 | Items type | `number` |
-| Constraints | `maxItems=3` |
+| Constraints | `minItems=3`; `maxItems=3` |

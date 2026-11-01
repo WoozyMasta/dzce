@@ -5,6 +5,7 @@
 package dzce
 
 import (
+	"bytes"
 	"encoding/xml"
 	"errors"
 	"os"
@@ -131,7 +132,7 @@ func TestDecodeEncodeRoundtripByKind(t *testing.T) {
 				t.Fatalf("Encode(%s) second pass error: %v", kind, err)
 			}
 
-			if string(encodedFirst) != string(encodedSecond) {
+			if !bytes.Equal(encodedFirst, encodedSecond) {
 				t.Fatalf("Encode(%s) output is not stable after roundtrip", kind)
 			}
 		})
@@ -368,31 +369,131 @@ func TestLoadSaveFile(t *testing.T) {
 		kind     Kind
 		fixture  string
 	}{
-		{fileName: "types.xml", kind: KindTypes, fixture: filepath.Join("positive", "db", "types.xml")},
-		{fileName: "events.xml", kind: KindEvents, fixture: filepath.Join("positive", "db", "events.xml")},
-		{fileName: "economy.xml", kind: KindEconomy, fixture: filepath.Join("positive", "db", "economy.xml")},
-		{fileName: "globals.xml", kind: KindGlobals, fixture: filepath.Join("positive", "db", "globals.xml")},
-		{fileName: "messages.xml", kind: KindMessages, fixture: filepath.Join("positive", "db", "messages.xml")},
-		{fileName: "cfgspawnabletypes.xml", kind: KindSpawnableTypes, fixture: filepath.Join("positive", "cfgspawnabletypes.xml")},
-		{fileName: "cfgrandompresets.xml", kind: KindRandomPresets, fixture: filepath.Join("positive", "cfgrandompresets.xml")},
-		{fileName: "cfgeconomycore.xml", kind: KindEconomyCore, fixture: filepath.Join("positive", "cfgeconomycore.xml")},
-		{fileName: "cfgenvironment.xml", kind: KindEnvironment, fixture: filepath.Join("positive", "cfgenvironment.xml")},
-		{fileName: "cfgeventspawns.xml", kind: KindEventSpawns, fixture: filepath.Join("positive", "cfgeventspawns.xml")},
-		{fileName: "cfgeventgroups.xml", kind: KindEventGroups, fixture: filepath.Join("positive", "cfgeventgroups.xml")},
-		{fileName: "cfgplayerspawnpoints.xml", kind: KindPlayerSpawnPoints, fixture: filepath.Join("positive", "cfgplayerspawnpoints.xml")},
-		{fileName: "cfgweather.xml", kind: KindWeather, fixture: filepath.Join("positive", "cfgweather.xml")},
-		{fileName: "cfglimitsdefinition.xml", kind: KindLimitsDefinition, fixture: filepath.Join("positive", "cfglimitsdefinition.xml")},
-		{fileName: "cfglimitsdefinitionuser.xml", kind: KindLimitsDefinitionUser, fixture: filepath.Join("positive", "cfglimitsdefinitionuser.xml")},
-		{fileName: "cfgignorelist.xml", kind: KindIgnoreList, fixture: filepath.Join("positive", "cfgignorelist.xml")},
-		{fileName: "hare_territories.xml", kind: KindTerritories, fixture: filepath.Join("positive", "env", "hare_territories.xml")},
-		{fileName: "cfgundergroundtriggers.json", kind: KindUndergroundTriggers, fixture: filepath.Join("positive", "cfgundergroundtriggers.json")},
-		{fileName: "cfgeffectarea.json", kind: KindEffectArea, fixture: filepath.Join("positive", "cfgeffectarea.json")},
-		{fileName: "cfggameplay.json", kind: KindGameplay, fixture: filepath.Join("positive", "cfggameplay.json")},
-		{fileName: "mapgroupproto.xml", kind: KindMapGroupProto, fixture: filepath.Join("positive", "mapgroupproto.xml")},
-		{fileName: "mapclusterproto.xml", kind: KindMapClusterProto, fixture: filepath.Join("positive", "mapclusterproto.xml")},
-		{fileName: "mapgrouppos.xml", kind: KindMapGroupPos, fixture: filepath.Join("positive", "mapgrouppos.xml")},
-		{fileName: "mapgroupdirt.xml", kind: KindMapGroupDirt, fixture: filepath.Join("positive", "mapgroupdirt.xml")},
-		{fileName: "mapgroupcluster.xml", kind: KindMapGroupCluster, fixture: filepath.Join("positive", "mapgroupcluster.xml")},
+		{
+			fileName: "types.xml",
+			kind:     KindTypes,
+			fixture:  filepath.Join("positive", "db", "types.xml"),
+		},
+		{
+			fileName: "events.xml",
+			kind:     KindEvents,
+			fixture:  filepath.Join("positive", "db", "events.xml"),
+		},
+		{
+			fileName: "economy.xml",
+			kind:     KindEconomy,
+			fixture:  filepath.Join("positive", "db", "economy.xml"),
+		},
+		{
+			fileName: "globals.xml",
+			kind:     KindGlobals,
+			fixture:  filepath.Join("positive", "db", "globals.xml"),
+		},
+		{
+			fileName: "messages.xml",
+			kind:     KindMessages,
+			fixture:  filepath.Join("positive", "db", "messages.xml"),
+		},
+		{
+			fileName: "cfgspawnabletypes.xml",
+			kind:     KindSpawnableTypes,
+			fixture:  filepath.Join("positive", "cfgspawnabletypes.xml"),
+		},
+		{
+			fileName: "cfgrandompresets.xml",
+			kind:     KindRandomPresets,
+			fixture:  filepath.Join("positive", "cfgrandompresets.xml"),
+		},
+		{
+			fileName: "cfgeconomycore.xml",
+			kind:     KindEconomyCore,
+			fixture:  filepath.Join("positive", "cfgeconomycore.xml"),
+		},
+		{
+			fileName: "cfgenvironment.xml",
+			kind:     KindEnvironment,
+			fixture:  filepath.Join("positive", "cfgenvironment.xml"),
+		},
+		{
+			fileName: "cfgeventspawns.xml",
+			kind:     KindEventSpawns,
+			fixture:  filepath.Join("positive", "cfgeventspawns.xml"),
+		},
+		{
+			fileName: "cfgeventgroups.xml",
+			kind:     KindEventGroups,
+			fixture:  filepath.Join("positive", "cfgeventgroups.xml"),
+		},
+		{
+			fileName: "cfgplayerspawnpoints.xml",
+			kind:     KindPlayerSpawnPoints,
+			fixture:  filepath.Join("positive", "cfgplayerspawnpoints.xml"),
+		},
+		{
+			fileName: "cfgweather.xml",
+			kind:     KindWeather,
+			fixture:  filepath.Join("positive", "cfgweather.xml"),
+		},
+		{
+			fileName: "cfglimitsdefinition.xml",
+			kind:     KindLimitsDefinition,
+			fixture:  filepath.Join("positive", "cfglimitsdefinition.xml"),
+		},
+		{
+			fileName: "cfglimitsdefinitionuser.xml",
+			kind:     KindLimitsDefinitionUser,
+			fixture:  filepath.Join("positive", "cfglimitsdefinitionuser.xml"),
+		},
+		{
+			fileName: "cfgignorelist.xml",
+			kind:     KindIgnoreList,
+			fixture:  filepath.Join("positive", "cfgignorelist.xml"),
+		},
+		{
+			fileName: "hare_territories.xml",
+			kind:     KindTerritories,
+			fixture:  filepath.Join("positive", "env", "hare_territories.xml"),
+		},
+		{
+			fileName: "cfgundergroundtriggers.json",
+			kind:     KindUndergroundTriggers,
+			fixture:  filepath.Join("positive", "cfgundergroundtriggers.json"),
+		},
+		{
+			fileName: "cfgeffectarea.json",
+			kind:     KindEffectArea,
+			fixture:  filepath.Join("positive", "cfgeffectarea.json"),
+		},
+		{
+			fileName: "cfggameplay.json",
+			kind:     KindGameplay,
+			fixture:  filepath.Join("positive", "cfggameplay.json"),
+		},
+		{
+			fileName: "mapgroupproto.xml",
+			kind:     KindMapGroupProto,
+			fixture:  filepath.Join("positive", "mapgroupproto.xml"),
+		},
+		{
+			fileName: "mapclusterproto.xml",
+			kind:     KindMapClusterProto,
+			fixture:  filepath.Join("positive", "mapclusterproto.xml"),
+		},
+		{
+			fileName: "mapgrouppos.xml",
+			kind:     KindMapGroupPos,
+			fixture:  filepath.Join("positive", "mapgrouppos.xml"),
+		},
+		{
+			fileName: "mapgroupdirt.xml",
+			kind:     KindMapGroupDirt,
+			fixture:  filepath.Join("positive", "mapgroupdirt.xml"),
+		},
+		{
+			fileName: "mapgroupcluster.xml",
+			kind:     KindMapGroupCluster,
+			fixture:  filepath.Join("positive", "mapgroupcluster.xml"),
+		},
 	}
 
 	rootDir := t.TempDir()
@@ -408,8 +509,6 @@ func TestLoadSaveFile(t *testing.T) {
 	}
 
 	for _, tc := range tests {
-		tc := tc
-
 		t.Run(tc.fileName, func(t *testing.T) {
 			inPath := filepath.Join(inDir, tc.fileName)
 			if err := os.WriteFile(inPath, readFixture(t, tc.fixture), 0o600); err != nil {
@@ -449,6 +548,7 @@ func TestLoadSaveFile(t *testing.T) {
 func TestLoadFileDetectCEProjectByContent(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "my-custom-map.xml")
 	data := readFixture(t, filepath.Join("positive", "ceproject-config.xml"))
+
 	if err := os.WriteFile(path, data, 0o600); err != nil {
 		t.Fatalf("WriteFile(%s) error: %v", path, err)
 	}

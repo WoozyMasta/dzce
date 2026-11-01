@@ -26,20 +26,13 @@
       "description": "TerritoryFile defines named spawn zones used by territory profiles in `cfgenvironment.xml`.",
       "properties": {
         "territory": {
-          "description": "Territories defines zone positions and static and dynamic entity count\nlimits for territory behaviors.",
+          "description": "Territories define zone positions and static and dynamic entity count limits for territory behaviors.",
           "items": {
             "$ref": "#/$defs/TerritoryBlock"
           },
           "type": "array"
-        },
-        "territory-type": {
-          "$ref": "#/$defs/xml_Name",
-          "description": "XMLName identifies the required `<territory-type>` document root."
         }
       },
-      "required": [
-        "territory-type"
-      ],
       "type": "object"
     },
     "TerritoryZone": {
@@ -47,21 +40,21 @@
       "description": "TerritoryZone defines one circular spawn area and its static and dynamic entity count limits.",
       "properties": {
         "dmax": {
-          "description": "DMax is the upper bound for the dynamic entity count in this zone.\nFor an ambient event, its global max can still cap the count across all zones.",
+          "description": "DMax is the upper bound for the dynamic entity count in this zone. For an ambient event, its global max can still cap the count across all zones.",
           "examples": [
             "0"
           ],
           "type": "string"
         },
         "dmin": {
-          "description": "DMin is the lower bound for the dynamic entity count in this zone.\nFor ambient spawners, the count is chosen from DMin through DMax, inclusive, when the zone activates.",
+          "description": "DMin is the lower bound for the dynamic entity count in this zone. For ambient spawners, the count is chosen from DMin through DMax, inclusive, when the zone activates.",
           "examples": [
             "0"
           ],
           "type": "string"
         },
         "name": {
-          "description": "Name identifies the zone for references and diagnostics.",
+          "description": "Name identifies the zone's role within its territory. Multiple zones may share the same name.",
           "examples": [
             "Graze"
           ],
@@ -103,22 +96,6 @@
           "type": "string"
         }
       },
-      "type": "object"
-    },
-    "xml_Name": {
-      "additionalProperties": false,
-      "properties": {
-        "Local": {
-          "type": "string"
-        },
-        "Space": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "Space",
-        "Local"
-      ],
       "type": "object"
     }
   },

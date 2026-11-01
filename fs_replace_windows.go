@@ -40,11 +40,11 @@ func replaceFileAtomic(tempPath, targetPath string) error {
 		return nil
 	}
 
-	if callErr == windows.ERROR_FILE_NOT_FOUND {
+	if errors.Is(callErr, windows.ERROR_FILE_NOT_FOUND) {
 		return windows.MoveFileEx(tempName, targetName, windows.MOVEFILE_WRITE_THROUGH)
 	}
 
-	if callErr == windows.ERROR_SUCCESS {
+	if errors.Is(callErr, windows.ERROR_SUCCESS) {
 		return errors.New("ReplaceFileW failed without an error code")
 	}
 

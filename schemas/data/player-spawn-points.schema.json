@@ -47,7 +47,7 @@
           "type": "string"
         },
         "max_dist_static": {
-          "description": "MaxDistStatic is the upper distance from buildings used to rate a valid candidate point, in meters.",
+          "description": "MaxDistStatic is the upper distance bound from static geometry in meters during candidate generation.",
           "examples": [
             "2"
           ],
@@ -61,7 +61,7 @@
           "type": "string"
         },
         "min_dist_static": {
-          "description": "MinDistStatic is the minimum distance from buildings required for a candidate point to be valid, in meters.",
+          "description": "MinDistStatic is the lower distance bound from static geometry in meters during candidate generation.",
           "examples": [
             "0"
           ],
@@ -103,7 +103,7 @@
           "type": "string"
         },
         "lifetime": {
-          "description": "Lifetime is how long a selected group remains active before CE rotates to another group. A value of -1 disables the timer.",
+          "description": "Lifetime sets the shared group rotation timer in seconds. A value of -1 disables the timer.",
           "examples": [
             "120"
           ],
@@ -148,56 +148,56 @@
       "description": "PlayerSpawnParams provides runtime distance bands used to rate candidate points.",
       "properties": {
         "max_dist_infected": {
-          "description": "MaxDistInfected is the distance from infected beyond which extra distance no longer improves the candidate's rating, in meters.",
+          "description": "MaxDistInfected is the upper distance bound in meters for scoring proximity to infected.",
           "examples": [
             "70"
           ],
           "type": "string"
         },
         "max_dist_player": {
-          "description": "MaxDistPlayer is the distance from other players beyond which extra distance no longer improves the candidate's rating, in meters.",
+          "description": "MaxDistPlayer is the upper distance bound in meters for scoring proximity to other players.",
           "examples": [
             "150"
           ],
           "type": "string"
         },
         "max_dist_static": {
-          "description": "MaxDistStatic is the upper end of the favorable distance band from static geometry, in meters.",
+          "description": "MaxDistStatic is the upper distance bound in meters for scoring proximity to static geometry.",
           "examples": [
             "2"
           ],
           "type": "string"
         },
         "max_dist_trigger": {
-          "description": "MaxDistTrigger is the upper end of the favorable distance band from trigger volumes, in meters.",
+          "description": "MaxDistTrigger is the upper distance bound in meters for scoring proximity to trigger volumes.",
           "examples": [
             "100"
           ],
           "type": "string"
         },
         "min_dist_infected": {
-          "description": "MinDistInfected is the minimum allowed distance from infected, in meters.",
+          "description": "MinDistInfected is the lower distance bound in meters for scoring proximity to infected.",
           "examples": [
             "30"
           ],
           "type": "string"
         },
         "min_dist_player": {
-          "description": "MinDistPlayer is the minimum allowed distance from other players, in meters.",
+          "description": "MinDistPlayer is the lower distance bound in meters for scoring proximity to other players.",
           "examples": [
             "65"
           ],
           "type": "string"
         },
         "min_dist_static": {
-          "description": "MinDistStatic is the minimum allowed distance from buildings and other static geometry, in meters.",
+          "description": "MinDistStatic is the lower distance bound in meters for scoring proximity to static geometry.",
           "examples": [
             "0"
           ],
           "type": "string"
         },
         "min_dist_trigger": {
-          "description": "MinDistTrigger is the minimum allowed distance from trigger volumes, in meters.",
+          "description": "MinDistTrigger is the lower distance bound in meters for scoring proximity to trigger volumes.",
           "examples": [
             "50"
           ],
@@ -218,20 +218,11 @@
           "$ref": "#/$defs/PlayerSpawnProfile",
           "description": "Hop configures locations and selection rules for characters returning after connecting to another server."
         },
-        "playerspawnpoints": {
-          "additionalProperties": false,
-          "description": "XMLName identifies the required `<playerspawnpoints>` document root.",
-          "properties": {},
-          "type": "object"
-        },
         "travel": {
           "$ref": "#/$defs/PlayerSpawnProfile",
           "description": "Travel configures locations and selection rules for characters moved between servers in a travel connection."
         }
       },
-      "required": [
-        "playerspawnpoints"
-      ],
       "type": "object"
     },
     "PlayerSpawnPos": {
@@ -265,7 +256,7 @@
         },
         "generator_posbubbles": {
           "$ref": "#/$defs/PlayerGeneratorBubbles",
-          "description": "GeneratorPosBubbles lists the map positions around which the generator builds candidate spawn grids.\nPositions can be grouped for group-based selection."
+          "description": "GeneratorPosBubbles list the map positions around which the generator builds candidate spawn grids. Positions can be grouped for group-based selection."
         },
         "group_params": {
           "$ref": "#/$defs/PlayerGroupParams",
@@ -273,7 +264,7 @@
         },
         "spawn_params": {
           "$ref": "#/$defs/PlayerSpawnParams",
-          "description": "SpawnParams scores candidate points by their distance from players, infected, buildings, and trigger volumes at spawn time."
+          "description": "SpawnParams controls how CE rates generated candidates at spawn time using distances to nearby entities and geometry."
         }
       },
       "type": "object"

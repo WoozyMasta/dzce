@@ -15,7 +15,6 @@ Mission files matching `mapgroupcluster*.xml`.
 ## Contents
 
 * [MapGroupClusterFile](#mapgroupclusterfile)
-  * [xml_Name](#xml_name)
   * [MapGroupInstance](#mapgroupinstance)
   * [MapGroupInclude](#mapgroupinclude)
 
@@ -27,25 +26,14 @@ additional cluster placement files.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 3 |
+| Properties | 2 |
 | Additional properties | boolean schema=false |
-
-### MapGroupClusterFile.xml_Name
-
-Key: `map`
-
-XMLName identifies the required `<map>` document root.
-
-| Attribute | Value |
-| --- | --- |
-| Required | yes |
-| Reference | [`xml_Name`](#xml_name) (`#/$defs/xml_Name`) |
 
 ### MapGroupClusterFile.group
 
 Key: `group`
 
-Groups lists cluster prototype names and their world positions and rotations.
+Groups list cluster prototype names and their world positions and rotations.
 
 | Attribute | Value |
 | --- | --- |
@@ -57,43 +45,13 @@ Groups lists cluster prototype names and their world positions and rotations.
 
 Key: `include`
 
-Includes references additional map group cluster files loaded with this file.
+Includes list additional cluster files explicitly referenced by this file.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `array` |
 | Required | no |
 | Items reference | [`MapGroupInclude`](#mapgroupinclude) (`#/$defs/MapGroupInclude`) |
-
-## xml_Name
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Properties | 2 |
-| Additional properties | boolean schema=false |
-
-### xml_Name.Space
-
-Key: `Space`
-
-Path: [`map`](#mapgroupclusterfilexml_name).`Space`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
-
-### xml_Name.Local
-
-Key: `Local`
-
-Path: [`map`](#mapgroupclusterfilexml_name).`Local`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
 
 ## MapGroupInstance
 
@@ -112,8 +70,8 @@ Key: `a`
 
 Path: [`group`](#mapgroupclusterfilegroup).`[]`.`a`
 
-A is the instance's heading angle in degrees when the placement uses a single
-yaw value.
+A records the placement heading in degrees. It may coexist with rpy and uses a
+different angle convention.
 
 | Attribute | Value |
 | --- | --- |
@@ -155,8 +113,8 @@ Key: `rpy`
 
 Path: [`group`](#mapgroupclusterfilegroup).`[]`.`rpy`
 
-RPY is the instance's roll, pitch, and yaw rotation when the placement uses all
-three angles.
+RPY records roll, pitch and yaw in degrees. In observed map exports, the heading
+a and yaw sum to 90 degrees modulo 360.
 
 | Attribute | Value |
 | --- | --- |

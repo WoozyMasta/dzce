@@ -24,15 +24,29 @@ that area.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 3 |
+| Properties | 5 |
 | Additional properties | boolean schema=false |
 
 ### PlayerRestrictedAreaFile.PRABoxes
 
 Key: `PRABoxes`
 
-PRABoxes defines rotated 3D boxes. Each box contains three XYZ vectors in order:
+PRABoxes define rotated 3D boxes. Each box contains three XYZ vectors in order:
 size, rotation, and world position.
+
+| Attribute | Value |
+| --- | --- |
+| Type | `array` |
+| Required | no |
+| Items type | `array` |
+| Items constraints | `minItems=3`; `maxItems=3` |
+
+### PlayerRestrictedAreaFile.PRAPolygons
+
+Key: `PRAPolygons`
+
+PRAPolygons define horizontal boundaries with at least three ordered world X/Z
+points per polygon.
 
 | Attribute | Value |
 | --- | --- |
@@ -52,11 +66,25 @@ AreaName is an optional label used to identify the area in game diagnostics.
 | Required | no |
 | Examples | `RestrictedAreaWarheadStorage` |
 
+### PlayerRestrictedAreaFile.safePositions2D
+
+Key: `safePositions2D`
+
+SafePositions2D list world X/Z destinations whose height is taken from the
+terrain.
+
+| Attribute | Value |
+| --- | --- |
+| Type | `array` |
+| Required | no |
+| Items type | `array` |
+| Items constraints | `minItems=2`; `maxItems=2` |
+
 ### PlayerRestrictedAreaFile.safePositions3D
 
 Key: `safePositions3D`
 
-SafePositions3D lists explicit XYZ destinations used when selecting a safe
+SafePositions3D list explicit XYZ destinations used when selecting a safe
 position for this area.
 
 | Attribute | Value |
@@ -64,3 +92,4 @@ position for this area.
 | Type | `array` |
 | Required | no |
 | Items type | `array` |
+| Items constraints | `minItems=3`; `maxItems=3` |

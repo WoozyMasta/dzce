@@ -9,6 +9,7 @@ import "github.com/woozymasta/lintkit/lint"
 // withDescription attaches optional documentation text to one catalog spec.
 func withDescription(spec lint.CodeSpec, description string) lint.CodeSpec {
 	spec.Description = description
+
 	return spec
 }
 

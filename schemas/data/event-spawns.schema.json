@@ -5,14 +5,14 @@
       "description": "EventSpawnEntry associates an event from db/events.xml with mission-defined positions and optional settings for infected spawned around those positions.",
       "properties": {
         "name": {
-          "description": "Name matches the event identifier in db/events.xml.",
+          "description": "Name references an event in db/events.xml.",
           "examples": [
             "VehicleCivilianSedan"
           ],
           "type": "string"
         },
         "pos": {
-          "description": "Pos lists positions where this event may spawn.\nA position may reference a reusable object group from cfgeventgroups.xml.",
+          "description": "Pos lists positions where this event may spawn. A position may reference a reusable object group from cfgeventgroups.xml.",
           "items": {
             "$ref": "#/$defs/EventSpawnPos"
           },
@@ -20,7 +20,7 @@
         },
         "zone": {
           "$ref": "#/$defs/EventSpawnZone",
-          "description": "Zone sets infected-count ranges and their spawn radius for positions in this event.\nIt is used when the event has a secondary infected event."
+          "description": "Zone sets infected-count ranges and their spawn radius for positions in this event. It is used when the event has a secondary infected event."
         }
       },
       "required": [
@@ -33,14 +33,14 @@
       "description": "EventSpawnPos stores one mission-defined event position in map coordinates.",
       "properties": {
         "a": {
-          "description": "A is the event's yaw rotation in degrees. Shipped mission data also uses -1,\nso retain the supplied value instead of normalizing it.",
+          "description": "A is the event's yaw rotation in degrees. Shipped mission data also uses -1, so retain the supplied value instead of normalizing it.",
           "examples": [
             "317.953339"
           ],
           "type": "string"
         },
         "group": {
-          "description": "Group names a cfgeventgroups.xml group to create at this position.",
+          "description": "Group selects a composition from cfgeventgroups.xml for this position.",
           "examples": [
             "Train_Abandoned_Cherno"
           ],
@@ -117,36 +117,13 @@
       "description": "EventSpawnsFile is the root of `cfgeventspawns.xml`.",
       "properties": {
         "event": {
-          "description": "Events is list of event spawn definitions.",
+          "description": "Events list candidate positions for named events from db/events.xml.",
           "items": {
             "$ref": "#/$defs/EventSpawnEntry"
           },
           "type": "array"
-        },
-        "eventposdef": {
-          "$ref": "#/$defs/xml_Name",
-          "description": "XMLName is XML root marker for `<eventposdef>`."
         }
       },
-      "required": [
-        "eventposdef"
-      ],
-      "type": "object"
-    },
-    "xml_Name": {
-      "additionalProperties": false,
-      "properties": {
-        "Local": {
-          "type": "string"
-        },
-        "Space": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "Space",
-        "Local"
-      ],
       "type": "object"
     }
   },

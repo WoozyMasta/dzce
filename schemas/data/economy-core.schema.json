@@ -5,7 +5,7 @@
       "description": "EconomyCoreCE registers a folder of mission-provided Central Economy files.",
       "properties": {
         "file": {
-          "description": "Files lists the source file and CE data type to append or override.",
+          "description": "Files list the source file and CE data type to append or override.",
           "items": {
             "$ref": "#/$defs/EconomyCoreCEFile"
           },
@@ -26,11 +26,11 @@
       "description": "EconomyCoreCEFile registers one mission file in an economycore.xml <ce> block.",
       "properties": {
         "name": {
-          "description": "Name is the file name relative to the folder on the parent <ce> element.",
+          "description": "Name is the file name relative to the folder on the parent `<ce>` element.",
           "type": "string"
         },
         "type": {
-          "description": "Type selects how Central Economy interprets the registered file.\nThe game documents types, spawnabletypes, globals, economy, events, and messages;\ndzce also accepts economycore when traversing nested includes.",
+          "description": "Type selects how Central Economy interprets the registered file. The game documents types, spawnabletypes, globals, economy, events, and messages; dzce also accepts economycore when traversing nested includes.",
           "type": "string"
         }
       },
@@ -106,20 +106,13 @@
         },
         "classes": {
           "$ref": "#/$defs/EconomyCoreClasses",
-          "description": "Classes declares the game class hierarchies tracked by CE."
+          "description": "Classes declare the game class hierarchies tracked by CE."
         },
         "defaults": {
           "$ref": "#/$defs/EconomyCoreDefaults",
-          "description": "Defaults overrides built-in CE default variables for this mission."
-        },
-        "economycore": {
-          "$ref": "#/$defs/xml_Name",
-          "description": "XMLName identifies the required `<economycore>` document root."
+          "description": "Defaults overrides the mission's built-in CE settings by name."
         }
       },
-      "required": [
-        "economycore"
-      ],
       "type": "object"
     },
     "EconomyCoreRootClass": {
@@ -128,7 +121,7 @@
       "properties": {
         "act": {
           "default": "none",
-          "description": "Act tells CE how to initialize this class: `character` for players, infected, and animals;\n`car` for vehicles; or omitted/`none` for ordinary economy items.",
+          "description": "Act tells CE how to initialize this class: `character` for players, infected, and animals; `car` for vehicles; or omitted/`none` for ordinary economy items.",
           "enum": [
             "none",
             "character",
@@ -148,7 +141,7 @@
         },
         "reportMemoryLOD": {
           "default": "yes",
-          "description": "ReportMemoryLOD controls warnings for missing Memory LODs on instances of this class (`yes` or `no`). The documented default is `yes`.",
+          "description": "ReportMemoryLOD controls warnings about missing Memory LODs on instances of this class.",
           "enum": [
             "yes",
             "no"
@@ -161,22 +154,6 @@
       },
       "required": [
         "name"
-      ],
-      "type": "object"
-    },
-    "xml_Name": {
-      "additionalProperties": false,
-      "properties": {
-        "Local": {
-          "type": "string"
-        },
-        "Space": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "Space",
-        "Local"
       ],
       "type": "object"
     }

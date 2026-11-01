@@ -35,7 +35,7 @@ linters:
     - prealloc
     - predeclared
     - revive
-    - tagliatelle
+    # - tagliatelle
     - testableexamples
     - tparallel
     - unconvert
@@ -157,12 +157,6 @@ linters:
         - wsl_v5
         - funcorder
         - decorder
-
-    tagliatelle:
-      case:
-        rules:
-          json: snake
-          yaml: snake
 
     unqueryvet:
       check-n1: true

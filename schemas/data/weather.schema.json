@@ -33,7 +33,7 @@
       "description": "WeatherFile configures global weather simulation and the target ranges and transition behavior for each weather channel in `cfgweather.xml`.",
       "properties": {
         "enable": {
-          "description": "Enable determines whether the server runs the configured weather simulation.",
+          "description": "Enable determines whether the server applies the weather settings in this file.",
           "enum": [
             0,
             1
@@ -72,27 +72,20 @@
         },
         "storm": {
           "$ref": "#/$defs/WeatherStorm",
-          "description": "Storm configures when storms can occur and how long their thunder effects remain active."
-        },
-        "weather": {
-          "additionalProperties": false,
-          "description": "XMLName identifies the required `<weather>` document root.",
-          "properties": {},
-          "type": "object"
+          "description": "Storm controls lightning density, the overcast threshold and the delay between strikes."
         },
         "windDirection": {
           "$ref": "#/$defs/WeatherSection",
-          "description": "WindDirection configures wind direction behavior."
+          "description": "WindDirection controls wind direction in radians."
         },
         "windMagnitude": {
           "$ref": "#/$defs/WeatherSection",
-          "description": "WindMagnitude configures wind speed behavior."
+          "description": "WindMagnitude controls wind speed in meters per second."
         }
       },
       "required": [
         "reset",
-        "enable",
-        "weather"
+        "enable"
       ],
       "type": "object"
     },
@@ -101,14 +94,14 @@
       "description": "WeatherMinMax stores lower and upper numeric bounds for a weather setting.",
       "properties": {
         "max": {
-          "description": "Max is the upper bound or maximum transition value.",
+          "description": "Max sets the upper bound for the channel value, transition time or change, according to the parent element.",
           "examples": [
             "1.0"
           ],
           "type": "string"
         },
         "min": {
-          "description": "Min is the lower bound or minimum transition value.",
+          "description": "Min sets the lower bound for the channel value, transition time or change, according to the parent element.",
           "examples": [
             "0.0"
           ],
@@ -135,11 +128,11 @@
         },
         "thresholds": {
           "$ref": "#/$defs/WeatherThresholds",
-          "description": "Thresholds gates a dependent channel on the value of its controlling channel.\nFor rain and snowfall, the controlling channel is overcast."
+          "description": "Thresholds gates a dependent channel on the value of its controlling channel. For rain and snowfall, the controlling channel is overcast."
         },
         "timelimits": {
           "$ref": "#/$defs/WeatherMinMax",
-          "description": "TimeLimits sets the minimum and maximum duration, in seconds, between transitions to new channel targets."
+          "description": "TimeLimits bounds the duration of weather transitions in seconds."
         }
       },
       "type": "object"

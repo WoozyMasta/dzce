@@ -31,6 +31,7 @@ func AnalyzeLintEconomyCoreTree(path string) []lint.Diagnostic {
 	merged, err := LoadMergedEconomyCore(rootPath)
 	if err != nil {
 		diagnostics = append(diagnostics, mapMergedLoadError(rootPath, err)...)
+
 		return diagnostics
 	}
 
@@ -76,6 +77,7 @@ func (collector *economyCoreIncludeCollector) collect(path string) {
 			cleanPath,
 			fmt.Sprintf("include cycle detected at %q", cleanPath),
 		))
+
 		return
 	}
 
@@ -92,6 +94,7 @@ func (collector *economyCoreIncludeCollector) collect(path string) {
 				fmt.Sprintf("include file not found: %q", cleanPath),
 			))
 		}
+
 		return
 	}
 
@@ -102,9 +105,11 @@ func (collector *economyCoreIncludeCollector) collect(path string) {
 
 	collector.visited[cleanPath] = struct{}{}
 	collector.stack[cleanPath] = struct{}{}
+
 	defer delete(collector.stack, cleanPath)
 
 	baseDir := filepath.Dir(cleanPath)
+
 	for index := range core.CE {
 		folder := strings.TrimSpace(core.CE[index].Folder)
 		for includeIndex := range core.CE[index].Files {
@@ -112,6 +117,7 @@ func (collector *economyCoreIncludeCollector) collect(path string) {
 			includePath := filepath.Clean(
 				filepath.Join(baseDir, folder, strings.TrimSpace(include.Name)),
 			)
+
 			if err := ensureEconomyCoreIncludeWithinRoot(collector.rootDir, includePath); err != nil {
 				collector.diagnostics = append(collector.diagnostics, newDiagnostic(
 					CodeMergeIncludePathEscape,
@@ -121,6 +127,7 @@ func (collector *economyCoreIncludeCollector) collect(path string) {
 
 				continue
 			}
+
 			kind := resolveIncludeKind(include.Type, includePath, MergeOptions{})
 
 			if _, err = os.Stat(includePath); err != nil {
@@ -135,11 +142,13 @@ func (collector *economyCoreIncludeCollector) collect(path string) {
 						),
 					))
 				}
+
 				continue
 			}
 
 			if kind == KindEconomyCore {
 				collector.collect(includePath)
+
 				continue
 			}
 
@@ -166,6 +175,7 @@ func analyzeTypeOverrideIncludes(includes []includeRef) []lint.Diagnostic {
 	}
 
 	typeSources := make([]typeSource, 0, 256)
+
 	for index := range includes {
 		if includes[index].kind != KindTypes {
 			continue
@@ -201,10 +211,12 @@ func analyzeTypeOverrideIncludes(includes []includeRef) []lint.Diagnostic {
 			sources = make(map[string]struct{})
 			byName[typeSources[index].name] = sources
 		}
+
 		sources[typeSources[index].source] = struct{}{}
 	}
 
 	diagnostics := make([]lint.Diagnostic, 0, 8)
+
 	for name, sources := range byName {
 		if len(sources) <= 1 {
 			continue
@@ -273,6 +285,7 @@ func analyzeMergedCrossRefs(path string, merged *MergedConfig) []lint.Diagnostic
 
 	typesValue, okTypes := merged.Get(KindTypes)
 	eventsValue, okEvents := merged.Get(KindEvents)
+
 	if !okTypes || !okEvents {
 		return diagnostics
 	}
@@ -293,6 +306,7 @@ func analyzeMergedCrossRefs(path string, merged *MergedConfig) []lint.Diagnostic
 		if nameKey == "" {
 			continue
 		}
+
 		typeSet[nameKey] = struct{}{}
 	}
 
@@ -302,6 +316,7 @@ func analyzeMergedCrossRefs(path string, merged *MergedConfig) []lint.Diagnostic
 		if nameKey == "" {
 			continue
 		}
+
 		eventSet[nameKey] = struct{}{}
 	}
 
@@ -333,6 +348,7 @@ func analyzeMergedCrossRefs(path string, merged *MergedConfig) []lint.Diagnostic
 			if childType == "" {
 				continue
 			}
+
 			if _, ok = typeSet[childType]; ok {
 				continue
 			}

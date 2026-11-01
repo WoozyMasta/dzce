@@ -16,6 +16,7 @@ func TestAnalyzeLintContentUnknownRoot(t *testing.T) {
 
 	content := []byte(`<?xml version="1.0"?><config></config>`)
 	diagnostics := analyzeLintDiagnostics("unknown.xml", content)
+
 	if !hasCode(diagnostics, CodeParseUnknownRoot) {
 		t.Fatalf("expected %s code in diagnostics", codeToken(CodeParseUnknownRoot))
 	}
@@ -45,6 +46,7 @@ func TestAnalyzeLintContentGlobalsTypeAndRange(t *testing.T) {
 	if !hasCode(diagnostics, CodeGlobalsOutOfRange) {
 		t.Fatalf("expected %s code in diagnostics", codeToken(CodeGlobalsOutOfRange))
 	}
+
 	if !hasCode(diagnostics, CodeGlobalsInvalidTypeTag) {
 		t.Fatalf(
 			"expected %s code in diagnostics",
@@ -121,6 +123,7 @@ func TestAnalyzeLintContentEconomySectionFlags(t *testing.T) {
 			codeToken(CodeEconomyIncompleteSection),
 		)
 	}
+
 	if hasCode(diagnostics, CodeValidateInvalidBool) {
 		t.Fatalf("economy flag diagnostic must not be duplicated by generic bool code: %#v", diagnostics)
 	}
@@ -149,12 +152,15 @@ func TestAnalyzeLintContentTypesRules(t *testing.T) {
 	if !hasCode(diagnostics, CodeTypesDuplicateName) {
 		t.Fatalf("expected %s code in diagnostics", codeToken(CodeTypesDuplicateName))
 	}
+
 	if !hasCode(diagnostics, CodeTypesNominalNegative) {
 		t.Fatalf("expected %s code in diagnostics", codeToken(CodeTypesNominalNegative))
 	}
+
 	if !hasCode(diagnostics, CodeTypesQuantityRange) {
 		t.Fatalf("expected %s code in diagnostics", codeToken(CodeTypesQuantityRange))
 	}
+
 	if hasCode(diagnostics, CodeValidateInvalidIntRange) {
 		t.Fatalf("quantity diagnostics must not be duplicated by generic range code: %#v", diagnostics)
 	}
@@ -179,12 +185,15 @@ func TestAnalyzeLintContentEventsRules(t *testing.T) {
 	if !hasCode(diagnostics, CodeEventsDuplicateName) {
 		t.Fatalf("expected %s code in diagnostics", codeToken(CodeEventsDuplicateName))
 	}
+
 	if !hasCode(diagnostics, CodeEventsFlagNonCanonical) {
 		t.Fatalf("expected %s code in diagnostics", codeToken(CodeEventsFlagNonCanonical))
 	}
+
 	if !hasCode(diagnostics, CodeEventsUnknownPosition) {
 		t.Fatalf("expected %s code in diagnostics", codeToken(CodeEventsUnknownPosition))
 	}
+
 	if !hasCode(diagnostics, CodeEventsUnknownLimit) {
 		t.Fatalf("expected %s code in diagnostics", codeToken(CodeEventsUnknownLimit))
 	}
@@ -209,6 +218,7 @@ func TestAnalyzeLintContentSpawnableRules(t *testing.T) {
 	if !hasCode(diagnostics, CodeSpawnableDamageRange) {
 		t.Fatalf("expected %s code in diagnostics", codeToken(CodeSpawnableDamageRange))
 	}
+
 	if !hasCode(diagnostics, CodeSpawnableChanceRange) {
 		t.Fatalf("expected %s code in diagnostics", codeToken(CodeSpawnableChanceRange))
 	}
@@ -329,11 +339,14 @@ func TestAnalyzeLintContentNonFiniteFloatValues(t *testing.T) {
 
 	spawnable := analyzeLintDiagnostics(
 		"cfgspawnabletypes.xml",
-		[]byte(`<spawnabletypes><type name="T1"><damage min="NaN" max="1"/><cargo chance="NaN"/></type></spawnabletypes>`),
+		[]byte(
+			`<spawnabletypes><type name="T1"><damage min="NaN" max="1"/><cargo chance="NaN"/></type></spawnabletypes>`,
+		),
 	)
 	if !hasCode(spawnable, CodeSpawnableDamageRange) {
 		t.Fatalf("expected non-finite damage diagnostic, got %#v", spawnable)
 	}
+
 	if !hasCode(spawnable, CodeSpawnableChanceRange) {
 		t.Fatalf("expected non-finite chance diagnostic, got %#v", spawnable)
 	}
@@ -397,6 +410,7 @@ func TestAnalyzeLintContentNewSemanticRules(t *testing.T) {
 			codeToken(CodeTypesMinGreaterThanNominal),
 		)
 	}
+
 	if !hasCode(diagnostics, CodeTypesFlagsIncomplete) {
 		t.Fatalf(
 			"expected %s code in diagnostics",
@@ -531,24 +545,28 @@ func TestAnalyzeLintContentValidateCodes(t *testing.T) {
 </events>`,
 	)
 	eventsDiagnostics := analyzeLintDiagnostics("db/events.xml", eventsContent)
+
 	if !hasCode(eventsDiagnostics, CodeValidateEmptyRequiredAttr) {
 		t.Fatalf(
 			"expected %s code in diagnostics",
 			codeToken(CodeValidateEmptyRequiredAttr),
 		)
 	}
+
 	if !hasCode(eventsDiagnostics, CodeEventsFlagNonCanonical) {
 		t.Fatalf(
 			"expected %s code in diagnostics",
 			codeToken(CodeEventsFlagNonCanonical),
 		)
 	}
+
 	if !hasCode(eventsDiagnostics, CodeEventsUnknownPosition) ||
 		!hasCode(eventsDiagnostics, CodeEventsUnknownLimit) {
 		t.Fatalf(
 			"expected specialized enum diagnostics in diagnostics",
 		)
 	}
+
 	if hasCode(eventsDiagnostics, CodeValidateInvalidBool) ||
 		hasCode(eventsDiagnostics, CodeValidateUnknownEnum) {
 		t.Fatalf("specific event diagnostics must not be duplicated by generic codes: %#v", eventsDiagnostics)
@@ -563,12 +581,14 @@ func TestAnalyzeLintContentValidateCodes(t *testing.T) {
 </types>`,
 	)
 	typesDiagnostics := analyzeLintDiagnostics("db/types.xml", typesContent)
+
 	if !hasCode(typesDiagnostics, CodeTypesNominalNegative) {
 		t.Fatalf(
 			"expected %s code in diagnostics",
 			codeToken(CodeTypesNominalNegative),
 		)
 	}
+
 	if hasCode(typesDiagnostics, CodeValidateInvalidIntRange) {
 		t.Fatalf("nominal diagnostic must not be duplicated by generic range code: %#v", typesDiagnostics)
 	}
@@ -603,6 +623,7 @@ func TestAnalyzeLintContentRandomPresetsRules(t *testing.T) {
 			codeToken(CodeRandomPresetsDuplicateName),
 		)
 	}
+
 	if !hasCode(diagnostics, CodeRandomPresetsEmptyItems) {
 		t.Fatalf(
 			"expected %s code in diagnostics",
@@ -697,7 +718,9 @@ func TestAnalyzeLintContentEconomyCoreStringEnums(t *testing.T) {
 
 	diagnostics := analyzeLintDiagnostics(
 		"cfgeconomycore.xml",
-		[]byte(`<economycore><classes><rootclass name="ItemBase" reportMemoryLOD="sometimes" act="zombie"/></classes></economycore>`),
+		[]byte(
+			`<economycore><classes><rootclass name="ItemBase" reportMemoryLOD="sometimes" act="zombie"/></classes></economycore>`,
+		),
 	)
 	if got := countCode(diagnostics, CodeValidateUnknownEnum); got != 2 {
 		t.Fatalf("economycore enum diagnostics = %d, want 2; diagnostics: %#v", got, diagnostics)
@@ -767,6 +790,7 @@ func TestAnalyzeLintContentSchemaConstraintsInXML(t *testing.T) {
 	if got := countCode(messages, CodeValidateInvalidIntRange); got != 3 {
 		t.Fatalf("message range diagnostics = %d, want 3; diagnostics: %#v", got, messages)
 	}
+
 	if got := countCode(messages, CodeValidateUnknownEnum); got != 2 {
 		t.Fatalf("message enum diagnostics = %d, want 2; diagnostics: %#v", got, messages)
 	}
@@ -803,7 +827,15 @@ func TestAnalyzeLintContentRandomPresetChance(t *testing.T) {
 	nested := analyzeLintDiagnostics(
 		"cfgspawnabletypes.xml",
 		[]byte(`<spawnabletypes>
-	<type name="T"><cargo chance="0.5"><item name="A" chance="0.5"><cargo chance="1.1"><item name="B" chance="-0.1"/></cargo></item></cargo></type>
+	<type name="T">
+		<cargo chance="0.5">
+			<item name="A" chance="0.5">
+				<cargo chance="1.1">
+					<item name="B" chance="-0.1"/>
+				</cargo>
+			</item>
+		</cargo>
+	</type>
 </spawnabletypes>`),
 	)
 	if got := countCode(nested, CodeSpawnableChanceRange); got != 2 {
@@ -827,6 +859,7 @@ func hasCode(diagnostics []lint.Diagnostic, code lint.Code) bool {
 func countCode(diagnostics []lint.Diagnostic, code lint.Code) int {
 	needle := codeToken(code)
 	count := 0
+
 	for index := range diagnostics {
 		if diagnostics[index].Code == needle {
 			count++

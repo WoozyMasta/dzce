@@ -5,15 +5,15 @@
       "description": "ObjectSpawnerEntry defines one object placement created by the mission object spawner.",
       "properties": {
         "customString": {
-          "description": "CustomString passes custom data to the spawned class's OnSpawnByObjectSpawner script callback.",
+          "description": "CustomString carries application-specific data in the placement record passed to the spawned class's OnSpawnByObjectSpawner callback. Direct P3D placements skip the callback.",
           "type": "string"
         },
         "enableCEPersistency": {
-          "description": "EnableCEPersistency spawns the object without Central Economy persistence.\nIf a player takes it, persistence is enabled when the item supports it.",
+          "description": "EnableCEPersistency enables normal CE lifetime and persistence handling at creation. When disabled, eligible items can become persistent on pickup. Static P3D placements ignore this setting.",
           "type": "boolean"
         },
         "name": {
-          "description": "Name is either a game config class name or a P3D model path.\nP3D spawning is limited to DZ/plants, DZ/plants_bliss, DZ/plants_sakhal, DZ/rocks, DZ/rocks_bliss, and DZ/rocks_sakhal.",
+          "description": "Name is either a game config class name or a P3D model path. P3D spawning is limited to DZ/plants, DZ/plants_bliss, DZ/plants_sakhal, DZ/rocks, DZ/rocks_bliss, and DZ/rocks_sakhal.",
           "type": "string"
         },
         "pos": {
@@ -26,15 +26,16 @@
           "type": "array"
         },
         "scale": {
-          "description": "Scale is the size multiplier applied to the spawned object or model.",
+          "description": "Scale multiplies the size of the spawned object or model. The spawner treats zero as unit scale.",
           "type": "number"
         },
         "ypr": {
-          "description": "YPR is the object's rotation in yaw, pitch, and roll order, in degrees. An empty vector leaves rotation unspecified.",
+          "description": "YPR gives yaw, pitch and roll in degrees. Omit the field for the default orientation.",
           "items": {
             "type": "number"
           },
           "maxItems": 3,
+          "minItems": 3,
           "type": "array"
         }
       },

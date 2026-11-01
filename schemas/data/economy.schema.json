@@ -20,10 +20,6 @@
           "$ref": "#/$defs/EconomySection",
           "description": "Dynamic controls CE initialization, persistence, and respawning for dynamic economy entities such as world loot."
         },
-        "economy": {
-          "$ref": "#/$defs/xml_Name",
-          "description": "XMLName identifies the required `<economy>` document root."
-        },
         "player": {
           "$ref": "#/$defs/EconomySection",
           "description": "Player controls initialization and persistence of player CE state."
@@ -41,9 +37,6 @@
           "description": "Zombies controls initialization and persistence of infected entities."
         }
       },
-      "required": [
-        "economy"
-      ],
       "type": "object"
     },
     "EconomySection": {
@@ -95,22 +88,6 @@
           "type": "integer"
         }
       },
-      "type": "object"
-    },
-    "xml_Name": {
-      "additionalProperties": false,
-      "properties": {
-        "Local": {
-          "type": "string"
-        },
-        "Space": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "Space",
-        "Local"
-      ],
       "type": "object"
     }
   },

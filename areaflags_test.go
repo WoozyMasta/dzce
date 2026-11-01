@@ -765,6 +765,7 @@ func TestCEProjectTerritoryRoundtrip(t *testing.T) {
 
 	files := ExtractTerritoryFilesFromCEProjectConfig(config)
 	territory, ok := files["zombie_territories"]
+
 	if !ok {
 		t.Fatal("zombie_territories file missing")
 	}
@@ -838,6 +839,7 @@ func TestSaveLayerMasksReusesBlankFile(t *testing.T) {
 	}
 
 	dir := t.TempDir()
+
 	err = SaveCEProjectLayerMasksToDirWithOptions(
 		map[string]*MaskImage{
 			"LayerA": emptyA,
@@ -960,6 +962,7 @@ func encodeRawMaskCodec(mask *MaskImage, _ MaskImageEncodeOptions) ([]byte, erro
 	binary.LittleEndian.PutUint32(data[4:8], mask.Width)
 	binary.LittleEndian.PutUint32(data[8:12], mask.Height)
 	copy(data[12:], mask.Pixels)
+
 	return data, nil
 }
 
@@ -974,6 +977,7 @@ func decodeRawMaskCodec(data []byte) (*MaskImage, error) {
 
 	width := binary.LittleEndian.Uint32(data[4:8])
 	height := binary.LittleEndian.Uint32(data[8:12])
+
 	mask, err := NewMaskImage(width, height)
 	if err != nil {
 		return nil, err
@@ -984,5 +988,6 @@ func decodeRawMaskCodec(data []byte) (*MaskImage, error) {
 	}
 
 	copy(mask.Pixels, data[12:])
+
 	return mask, nil
 }

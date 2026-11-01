@@ -48,31 +48,8 @@
             "$ref": "#/$defs/GlobalVar"
           },
           "type": "array"
-        },
-        "variables": {
-          "$ref": "#/$defs/xml_Name",
-          "description": "XMLName identifies the required `<variables>` document root."
         }
       },
-      "required": [
-        "variables"
-      ],
-      "type": "object"
-    },
-    "xml_Name": {
-      "additionalProperties": false,
-      "properties": {
-        "Local": {
-          "type": "string"
-        },
-        "Space": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "Space",
-        "Local"
-      ],
       "type": "object"
     }
   },

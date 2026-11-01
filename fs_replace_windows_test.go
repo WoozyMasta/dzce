@@ -26,6 +26,7 @@ func TestReplaceExistingFileWindows(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile() error: %v", err)
 	}
+
 	if string(data) != "after" {
 		t.Fatalf("file content = %q, want %q", data, "after")
 	}

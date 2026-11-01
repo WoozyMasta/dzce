@@ -15,7 +15,6 @@ Mission file: `mapgrouppos.xml`.
 ## Contents
 
 * [MapGroupPosFile](#mapgroupposfile)
-  * [xml_Name](#xml_name)
   * [MapGroupInstance](#mapgroupinstance)
 
 ## MapGroupPosFile
@@ -26,61 +25,20 @@ other terrain objects in `mapgrouppos.xml`.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 2 |
+| Properties | 1 |
 | Additional properties | boolean schema=false |
-
-### MapGroupPosFile.xml_Name
-
-Key: `map`
-
-XMLName identifies the required `<map>` document root.
-
-| Attribute | Value |
-| --- | --- |
-| Required | yes |
-| Reference | [`xml_Name`](#xml_name) (`#/$defs/xml_Name`) |
 
 ### MapGroupPosFile.group
 
 Key: `group`
 
-Groups lists prototype names and their world positions and rotations.
+Groups list prototype names and their world positions and rotations.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `array` |
 | Required | no |
 | Items reference | [`MapGroupInstance`](#mapgroupinstance) (`#/$defs/MapGroupInstance`) |
-
-## xml_Name
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Properties | 2 |
-| Additional properties | boolean schema=false |
-
-### xml_Name.Space
-
-Key: `Space`
-
-Path: [`map`](#mapgroupposfilexml_name).`Space`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
-
-### xml_Name.Local
-
-Key: `Local`
-
-Path: [`map`](#mapgroupposfilexml_name).`Local`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
 
 ## MapGroupInstance
 
@@ -99,8 +57,8 @@ Key: `a`
 
 Path: [`group`](#mapgroupposfilegroup).`[]`.`a`
 
-A is the instance's heading angle in degrees when the placement uses a single
-yaw value.
+A records the placement heading in degrees. It may coexist with rpy and uses a
+different angle convention.
 
 | Attribute | Value |
 | --- | --- |
@@ -142,8 +100,8 @@ Key: `rpy`
 
 Path: [`group`](#mapgroupposfilegroup).`[]`.`rpy`
 
-RPY is the instance's roll, pitch, and yaw rotation when the placement uses all
-three angles.
+RPY records roll, pitch and yaw in degrees. In observed map exports, the heading
+a and yaw sum to 90 degrees modulo 360.
 
 | Attribute | Value |
 | --- | --- |

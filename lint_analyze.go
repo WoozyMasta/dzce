@@ -168,8 +168,10 @@ type AnalysisStatus string
 const (
 	// AnalysisStatusOK means the content was checked without error-severity findings.
 	AnalysisStatusOK AnalysisStatus = "ok"
+
 	// AnalysisStatusInvalid means parsing or checks produced an error-severity finding.
 	AnalysisStatusInvalid AnalysisStatus = "invalid"
+
 	// AnalysisStatusUnsupported means the content kind could not be identified.
 	AnalysisStatusUnsupported AnalysisStatus = "unsupported"
 )
@@ -177,11 +179,13 @@ const (
 // AnalysisResult contains the status, error count, and diagnostics for CE content.
 type AnalysisResult struct {
 	// Status reports whether the content was recognized and passed checks.
-	Status AnalysisStatus `json:"status" yaml:"status"`
+	Status AnalysisStatus `json:"status"`
+
 	// Diagnostics contains parse, structural, and semantic findings.
-	Diagnostics []lint.Diagnostic `json:"diagnostics" yaml:"diagnostics"`
+	Diagnostics []lint.Diagnostic `json:"diagnostics"`
+
 	// ErrorCount is the number of diagnostics with error severity.
-	ErrorCount int `json:"errorCount" yaml:"errorCount"`
+	ErrorCount int `json:"errorCount"`
 }
 
 // ValidateContent decodes one CE file and runs its structural and semantic checks.
@@ -192,6 +196,7 @@ type AnalysisResult struct {
 func ValidateContent(path string, data []byte) AnalysisResult {
 	normalizedPath := strings.TrimSpace(path)
 	kind := DetectKind(normalizedPath)
+
 	if kind == KindUnknown {
 		kind = detectKindByContent(normalizedPath, data)
 	}
@@ -199,19 +204,23 @@ func ValidateContent(path string, data []byte) AnalysisResult {
 	if kind == KindUnknown {
 		diagnostics := analyzeUnknownKindXML(normalizedPath, data)
 		result := makeAnalysisResult(diagnostics)
+
 		for _, diagnostic := range diagnostics {
 			if diagnostic.Code == lint.ApplyCodePrefix("DZCE", CodeParseInvalidXML) {
 				return result
 			}
 		}
+
 		result.Status = AnalysisStatusUnsupported
 
 		return result
 	}
 
 	diagnostics := make([]lint.Diagnostic, 0, 16)
+
 	if isXMLKind(kind) {
 		var err error
+
 		diagnostics, err = checkRequiredAttributes(normalizedPath, kind, data)
 		if err != nil {
 			diagnostics = append(diagnostics, newDiagnostic(
@@ -219,6 +228,7 @@ func ValidateContent(path string, data []byte) AnalysisResult {
 				normalizedPath,
 				fmt.Sprintf("failed to decode XML kind %s: %v", kind, err),
 			))
+
 			return makeAnalysisResult(diagnostics)
 		}
 	}
@@ -232,12 +242,14 @@ func ValidateContent(path string, data []byte) AnalysisResult {
 				normalizedPath,
 				fmt.Sprintf("failed to decode JSON kind %s: %v", kind, err),
 			))
+
 		case isXMLKind(kind):
 			diagnostics = append(diagnostics, newDiagnostic(
 				CodeParseInvalidXML,
 				normalizedPath,
 				fmt.Sprintf("failed to decode XML kind %s: %v", kind, err),
 			))
+
 		default:
 			diagnostics = append(diagnostics, newDiagnostic(
 				CodeParseInvalidContent,
@@ -328,6 +340,9 @@ func analyzeDecodedValue(path string, value any) []lint.Diagnostic {
 	case *EffectAreaFile:
 		diagnostics = append(diagnostics, analyzeEffectAreaFile(path, typed)...)
 
+	case *PlayerRestrictedAreaFile:
+		diagnostics = append(diagnostics, analyzePlayerRestrictedAreaFile(path, typed)...)
+
 	case *UndergroundTriggersFile:
 		diagnostics = append(diagnostics, analyzeUndergroundTriggersFile(path, typed)...)
 
@@ -386,6 +401,7 @@ func analyzeTypesFile(path string, file *TypesFile) []lint.Diagnostic {
 	for index := range file.Types {
 		item := file.Types[index]
 		nameKey := strings.ToLower(strings.TrimSpace(item.Name))
+
 		if nameKey != "" {
 			if _, exists := seen[nameKey]; exists {
 				diagnostics = append(diagnostics, newDiagnostic(
@@ -529,6 +545,7 @@ func analyzeEventsFile(path string, file *EventsFile) []lint.Diagnostic {
 	for index := range file.Events {
 		item := file.Events[index]
 		nameKey := strings.ToLower(strings.TrimSpace(item.Name))
+
 		if nameKey != "" {
 			if _, exists := seen[nameKey]; exists {
 				diagnostics = append(diagnostics, newDiagnostic(
@@ -673,6 +690,7 @@ func analyzeGlobalsFile(path string, file *GlobalsFile) []lint.Diagnostic {
 						item.Value,
 					),
 				))
+
 				continue
 			}
 
@@ -693,6 +711,7 @@ func analyzeGlobalsFile(path string, file *GlobalsFile) []lint.Diagnostic {
 						item.Value,
 					),
 				))
+
 				continue
 			}
 
@@ -750,6 +769,7 @@ func analyzeSpawnableTypesFile(
 					*item.Cargo[cargoIndex].Chance,
 				)...)
 			}
+
 			diagnostics = append(
 				diagnostics,
 				checkSpawnableDuplicateItems(
@@ -784,6 +804,7 @@ func analyzeSpawnableTypesFile(
 					*item.Attachments[attachmentIndex].Chance,
 				)...)
 			}
+
 			diagnostics = append(
 				diagnostics,
 				checkSpawnableDuplicateItems(
@@ -845,6 +866,7 @@ func checkRandomPresetGroup(
 	for index := range presets {
 		preset := &presets[index]
 		nameKey := strings.ToLower(strings.TrimSpace(preset.Name))
+
 		if nameKey != "" {
 			if _, exists := seen[nameKey]; exists {
 				diagnostics = append(diagnostics, newDiagnostic(
@@ -1031,6 +1053,7 @@ func checkSpawnableItemChances(
 	sum := 0.0
 	weightCount := 0
 	fractionalCount := 0
+
 	for index := range items {
 		chance := items[index].Chance
 		if chance == nil {
@@ -1113,6 +1136,7 @@ func checkGlobalsRange(
 	if !ok {
 		return nil
 	}
+
 	if !isFiniteFloat64(value) {
 		return []lint.Diagnostic{
 			newDiagnostic(
@@ -1170,6 +1194,7 @@ func analyzeEconomyCoreFile(path string, file *EconomyCoreFile) []lint.Diagnosti
 		name := file.Defaults.Defaults[index].Name
 		value := file.Defaults.Defaults[index].Value
 		nameKey := strings.ToLower(strings.TrimSpace(name))
+
 		if nameKey == "" {
 			continue
 		}
@@ -1196,6 +1221,7 @@ func analyzeEconomyCoreFile(path string, file *EconomyCoreFile) []lint.Diagnosti
 					name,
 				),
 			))
+
 			continue
 		}
 
@@ -1214,6 +1240,7 @@ func analyzeEconomyCoreFile(path string, file *EconomyCoreFile) []lint.Diagnosti
 	}
 
 	diagnostics = append(diagnostics, checkEconomyCoreDefaultWindow(path, parsed)...)
+
 	return diagnostics
 }
 
@@ -1300,6 +1327,7 @@ func checkEconomyCoreDefaultWindow(
 	parsed map[string]float64,
 ) []lint.Diagnostic {
 	diagnostics := make([]lint.Diagnostic, 0, 2)
+
 	if minValue, okMin := parsed[economyCoreDefaultDynSMin]; okMin {
 		if maxValue, okMax := parsed[economyCoreDefaultDynSMax]; okMax && minValue > maxValue {
 			diagnostics = append(diagnostics, newDiagnostic(
@@ -1356,6 +1384,7 @@ func analyzeEconomyFile(path string, file *EconomyFile) []lint.Diagnostic {
 	}
 
 	diagnostics := make([]lint.Diagnostic, 0, 8)
+
 	for index := range sections {
 		section := sections[index]
 		if section.item == nil {
@@ -1364,6 +1393,7 @@ func analyzeEconomyFile(path string, file *EconomyFile) []lint.Diagnostic {
 				path,
 				fmt.Sprintf("economy section <%s> is missing", section.name),
 			))
+
 			continue
 		}
 
@@ -1397,6 +1427,7 @@ func checkEconomySectionFlags(
 	}
 
 	diagnostics := make([]lint.Diagnostic, 0, 4)
+
 	for index := range flags {
 		item := flags[index]
 		if item.value == nil {
@@ -1409,6 +1440,7 @@ func checkEconomySectionFlags(
 					item.name,
 				),
 			))
+
 			continue
 		}
 
@@ -1443,6 +1475,7 @@ func checkRequiredAttributes(path string, kind Kind, data []byte) ([]lint.Diagno
 		if errors.Is(err, io.EOF) {
 			break
 		}
+
 		if err != nil {
 			return diagnostics, err
 		}
@@ -1455,6 +1488,7 @@ func checkRequiredAttributes(path string, kind Kind, data []byte) ([]lint.Diagno
 					return diagnostics, ErrXMLMultipleRootElements
 				}
 			}
+
 			depth++
 
 			required := requiredAttrsForElement(kind, strings.ToLower(element.Name.Local))
@@ -1464,7 +1498,9 @@ func checkRequiredAttributes(path string, kind Kind, data []byte) ([]lint.Diagno
 
 			attributes := make(map[string]string, len(element.Attr))
 			for index := range element.Attr {
-				attributes[strings.ToLower(element.Attr[index].Name.Local)] = strings.TrimSpace(element.Attr[index].Value)
+				attributes[strings.ToLower(element.Attr[index].Name.Local)] = strings.TrimSpace(
+					element.Attr[index].Value,
+				)
 			}
 
 			for index := range required {
@@ -1620,6 +1656,7 @@ func checkSpawnableDuplicateItems(
 					items[index].Name,
 				),
 			))
+
 			continue
 		}
 
@@ -1700,6 +1737,7 @@ func fileExt(path string) string {
 		if char == '.' {
 			return path[index:]
 		}
+
 		if char == '\\' || char == '/' {
 			break
 		}

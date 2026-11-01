@@ -15,7 +15,6 @@ Mission file: `cfgrandompresets.xml`.
 ## Contents
 
 * [RandomPresetsFile](#randompresetsfile)
-  * [xml_Name](#xml_name)
   * [RandomPreset](#randompreset)
     * [SpawnableItem](#spawnableitem)
       * [SpawnableAttachment](#spawnableattachment)
@@ -30,19 +29,8 @@ RandomPresetsFile defines reusable cargo and attachment candidate lists for
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 3 |
+| Properties | 2 |
 | Additional properties | boolean schema=false |
-
-### RandomPresetsFile.xml_Name
-
-Key: `randompresets`
-
-XMLName identifies the required `<randompresets>` document root.
-
-| Attribute | Value |
-| --- | --- |
-| Required | yes |
-| Reference | [`xml_Name`](#xml_name) (`#/$defs/xml_Name`) |
 
 ### RandomPresetsFile.attachments
 
@@ -67,36 +55,6 @@ Cargo contains presets referenced by cargo rules.
 | Type | `array` |
 | Required | no |
 | Items reference | [`RandomPreset`](#randompreset) (`#/$defs/RandomPreset`) |
-
-## xml_Name
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Properties | 2 |
-| Additional properties | boolean schema=false |
-
-### xml_Name.Space
-
-Key: `Space`
-
-Path: [`randompresets`](#randompresetsfilexml_name).`Space`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
-
-### xml_Name.Local
-
-Key: `Local`
-
-Path: [`randompresets`](#randompresetsfilexml_name).`Local`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
 
 ## RandomPreset
 
@@ -135,8 +93,8 @@ Paths:
 * [`attachments`](#randompresetsfileattachments).`[]`.`chance`
 * [`cargo`](#randompresetsfilecargo).`[]`.`chance`
 
-Chance is the probability, from 0 to 1, that this preset is selected when it is
-one of the candidates.
+Chance controls whether the preset is applied before its item candidates are
+selected.
 
 | Attribute | Value |
 | --- | --- |
@@ -199,7 +157,7 @@ Paths:
 * [`attachments`](#randompresetsfileattachments).`[]`.[`item`](#randompresetitem).`[]`.`attachments`
 * [`cargo`](#randompresetsfilecargo).`[]`.[`item`](#randompresetitem).`[]`.`attachments`
 
-Attachments defines items that may be attached to this item.
+Attachments define items that may be attached to this item.
 
 | Attribute | Value |
 | --- | --- |
@@ -233,8 +191,9 @@ Paths:
 * [`attachments`](#randompresetsfileattachments).`[]`.[`item`](#randompresetitem).`[]`.`chance`
 * [`cargo`](#randompresetsfilecargo).`[]`.[`item`](#randompresetitem).`[]`.`chance`
 
-Chance is a probability from 0 to 1, or a percentage weight when the explicit
-chance values in its parent group use the 0 to 100 scale.
+Chance controls selection within the parent group. When a sibling value exceeds
+one, dzce checks the group as percentage weights. Engine normalization is
+unconfirmed.
 
 | Attribute | Value |
 | --- | --- |
@@ -252,7 +211,7 @@ Paths:
 * [`attachments`](#randompresetsfileattachments).`[]`.[`item`](#randompresetitem).`[]`.`damage`
 * [`cargo`](#randompresetsfilecargo).`[]`.[`item`](#randompresetitem).`[]`.`damage`
 
-Damage sets the health range for this item when it is spawned.
+Damage defines the damage range for this candidate when spawned.
 
 | Attribute | Value |
 | --- | --- |
@@ -278,7 +237,7 @@ Paths:
 * [`attachments`](#randompresetsfileattachments).`[]`.[`item`](#randompresetitem).`[]`.[`attachments`](#spawnableitemattachments).`[]`.`chance`
 * [`cargo`](#randompresetsfilecargo).`[]`.[`item`](#randompresetitem).`[]`.[`attachments`](#spawnableitemattachments).`[]`.`chance`
 
-Chance is the probability, from 0 to 1, that this attachment rule is selected.
+Chance is the probability of applying this attachment rule.
 
 | Attribute | Value |
 | --- | --- |
@@ -341,7 +300,7 @@ Paths:
 * [`attachments`](#randompresetsfileattachments).`[]`.[`item`](#randompresetitem).`[]`.[`cargo`](#spawnableitemcargo).`[]`.`chance`
 * [`cargo`](#randompresetsfilecargo).`[]`.[`item`](#randompresetitem).`[]`.[`cargo`](#spawnableitemcargo).`[]`.`chance`
 
-Chance is the probability, from 0 to 1, that this cargo rule is selected.
+Chance is the probability of applying this cargo rule.
 
 | Attribute | Value |
 | --- | --- |
@@ -387,8 +346,7 @@ provides the candidate items for this cargo rule.
 
 ## SpawnableMinMax
 
-SpawnableMinMax stores a lower and upper bound used to randomize a numeric
-property when an item is created.
+SpawnableMinMax defines the damage range supplied for a spawned item.
 
 | Attribute | Value |
 | --- | --- |
@@ -405,7 +363,7 @@ Paths:
 * [`attachments`](#randompresetsfileattachments).`[]`.[`item`](#randompresetitem).`[]`.[`damage`](#spawnableitemspawnableminmax).`max`
 * [`cargo`](#randompresetsfilecargo).`[]`.[`item`](#randompresetitem).`[]`.[`damage`](#spawnableitemspawnableminmax).`max`
 
-Max is the inclusive upper bound for the generated property.
+Max is the upper damage bound supplied for the spawned item.
 
 | Attribute | Value |
 | --- | --- |
@@ -422,7 +380,7 @@ Paths:
 * [`attachments`](#randompresetsfileattachments).`[]`.[`item`](#randompresetitem).`[]`.[`damage`](#spawnableitemspawnableminmax).`min`
 * [`cargo`](#randompresetsfilecargo).`[]`.[`item`](#randompresetitem).`[]`.[`damage`](#spawnableitemspawnableminmax).`min`
 
-Min is the inclusive lower bound for the generated property.
+Min is the lower damage bound supplied for the spawned item.
 
 | Attribute | Value |
 | --- | --- |

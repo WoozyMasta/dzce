@@ -51,6 +51,7 @@ func writeFileAtomic(path string, data []byte) error {
 	}
 
 	mode := os.FileMode(0o600)
+
 	info, err := os.Stat(cleanPath)
 	if err == nil {
 		mode = info.Mode().Perm()
@@ -65,6 +66,7 @@ func writeFileAtomic(path string, data []byte) error {
 
 	tempPath := temp.Name()
 	closed := false
+
 	defer func() {
 		if !closed {
 			_ = temp.Close()
@@ -77,6 +79,7 @@ func writeFileAtomic(path string, data []byte) error {
 	if err != nil {
 		return fmt.Errorf("write temporary file: %w", err)
 	}
+
 	if n != len(data) {
 		return fmt.Errorf("write temporary file: %w", io.ErrShortWrite)
 	}
@@ -84,14 +87,17 @@ func writeFileAtomic(path string, data []byte) error {
 	if err = temp.Sync(); err != nil {
 		return fmt.Errorf("sync temporary file: %w", err)
 	}
+
 	if err = temp.Chmod(mode); err != nil {
 		return fmt.Errorf("set temporary file permissions: %w", err)
 	}
+
 	if err = temp.Close(); err != nil {
 		return fmt.Errorf("close temporary file: %w", err)
 	}
 
 	closed = true
+
 	if err = replaceFileAtomic(tempPath, cleanPath); err != nil {
 		return fmt.Errorf("replace destination: %w", err)
 	}
@@ -117,6 +123,7 @@ func resolveAtomicPath(path string) (string, error) {
 			}
 
 			cleanPath = filepath.Clean(linkTarget)
+
 			continue
 		}
 

@@ -15,7 +15,6 @@ Mission file: `db/economy.xml`.
 ## Contents
 
 * [EconomyFile](#economyfile)
-  * [xml_Name](#xml_name)
   * [EconomySection](#economysection)
 
 ## EconomyFile
@@ -26,19 +25,8 @@ Economy subsystems in `db/economy.xml`.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 9 |
+| Properties | 8 |
 | Additional properties | boolean schema=false |
-
-### EconomyFile.xml_Name
-
-Key: `economy`
-
-XMLName identifies the required `<economy>` document root.
-
-| Attribute | Value |
-| --- | --- |
-| Required | yes |
-| Reference | [`xml_Name`](#xml_name) (`#/$defs/xml_Name`) |
 
 ### EconomyFile.EconomySection
 
@@ -129,36 +117,6 @@ Zombies controls initialization and persistence of infected entities.
 | --- | --- |
 | Required | no |
 | Reference | [`EconomySection`](#economysection) (`#/$defs/EconomySection`) |
-
-## xml_Name
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Properties | 2 |
-| Additional properties | boolean schema=false |
-
-### xml_Name.Space
-
-Key: `Space`
-
-Path: [`economy`](#economyfilexml_name).`Space`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
-
-### xml_Name.Local
-
-Key: `Local`
-
-Path: [`economy`](#economyfilexml_name).`Local`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
 
 ## EconomySection
 

@@ -86,6 +86,7 @@ func NewRegistry(formats ...Format) *MapRegistry {
 // Get returns a registered format by CE kind.
 func (r *MapRegistry) Get(kind Kind) (Format, bool) {
 	format, ok := r.formats[kind]
+
 	return format, ok
 }
 
@@ -227,15 +228,30 @@ func SaveFile(path string, value any) error {
 func detectKindByContent(path string, data []byte) Kind {
 	result := bimime.Analyze(path, data, bimime.ProfileNormal)
 	kind := kindFromTypeID(string(result.Type))
+
 	if kind != KindUnknown {
 		return kind
 	}
 
-	if strings.ToLower(filepath.Ext(path)) != ".xml" {
-		return KindUnknown
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".json":
+		// Gameplay references can give restricted areas arbitrary filenames.
+		// Only top-level shape keys distinguish them from other mission data.
+		if bytes.Contains(data, []byte(`"PRABoxes"`)) ||
+			bytes.Contains(data, []byte(`"PRAPolygons"`)) {
+			var fields map[string]json.RawMessage
+
+			if json.Unmarshal(data, &fields) == nil &&
+				(fields["PRABoxes"] != nil || fields["PRAPolygons"] != nil) {
+				return KindPlayerRestrictedArea
+			}
+		}
+
+	case ".xml":
+		return detectKindByXMLRoot(data)
 	}
 
-	return detectKindByXMLRoot(data)
+	return KindUnknown
 }
 
 // detectKindByValue detects known dynamic-name CE formats by value type.
@@ -275,40 +291,58 @@ func detectKindByXMLRoot(data []byte) Kind {
 	switch strings.ToLower(strings.TrimSpace(root.XMLName.Local)) {
 	case "types":
 		return KindTypes
+
 	case "events":
 		return KindEvents
+
 	case "economy":
 		return KindEconomy
+
 	case "variables":
 		return KindGlobals
+
 	case "messages":
 		return KindMessages
+
 	case "spawnabletypes":
 		return KindSpawnableTypes
+
 	case "randompresets":
 		return KindRandomPresets
+
 	case "economycore":
 		return KindEconomyCore
+
 	case "env":
 		return KindEnvironment
+
 	case "eventposdef":
 		return KindEventSpawns
+
 	case "eventgroupdef":
 		return KindEventGroups
+
 	case "playerspawnpoints":
 		return KindPlayerSpawnPoints
+
 	case "weather":
 		return KindWeather
+
 	case "lists":
 		return KindLimitsDefinition
+
 	case "user_lists":
 		return KindLimitsDefinitionUser
+
 	case "ignore":
 		return KindIgnoreList
+
 	case "territory-type":
 		return KindTerritories
+
 	case "zg-config":
 		return KindCEProjectConfig
+
 	default:
 		return KindUnknown
 	}

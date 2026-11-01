@@ -12,6 +12,7 @@ import (
 // syntheticLayerColor returns deterministic pseudo-random ARGB color for layer.
 func syntheticLayerColor(name string, usageMask uint32, valueMask uint32) string {
 	seed := hashSeed32(name) ^ usageMask ^ (valueMask << 1)
+
 	return syntheticColorFromSeed(seed)
 }
 
@@ -19,6 +20,7 @@ func syntheticLayerColor(name string, usageMask uint32, valueMask uint32) string
 func syntheticTerritoryColor(typeName string, territoryIndex int) string {
 	indexKey := strconv.Itoa(territoryIndex + 1)
 	seed := hashSeed32(typeName + ":" + indexKey)
+
 	return syntheticColorFromSeed(seed)
 }
 
@@ -37,5 +39,6 @@ func syntheticColorFromSeed(seed uint32) string {
 func hashSeed32(text string) uint32 {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(text))
+
 	return h.Sum32()
 }

@@ -65,9 +65,11 @@ func newAreaFlagsWordLayout(
 	wordsPerRow := width / slotsPerWord
 	wordCount := uint64(wordsPerRow) * uint64(height)
 	maxInt := uint64(^uint(0) >> 1)
+
 	if wordCount > maxInt/4 {
 		return layout, errors.New("packed section size overflow")
 	}
+
 	byteSize64 := wordCount * 4
 	if byteSize64 > maxInt {
 		return layout, errors.New("packed section size overflow")
@@ -107,12 +109,14 @@ func (layout areaFlagsWordLayout) read(
 
 	wordIndex := uint64(layout.wordsPerRow)*uint64(y) + uint64(x/layout.slotsPerWord)
 	byteOffset := wordIndex * 4
+
 	if byteOffset+4 > uint64(len(section)) {
 		return 0, io.ErrUnexpectedEOF
 	}
 
 	word := binary.LittleEndian.Uint32(section[byteOffset : byteOffset+4])
 	shift := ((layout.slotsPerWord - (x % layout.slotsPerWord) - 1) * layout.bitsPerPixel) & 0x1f
+
 	return (word >> shift) & layout.mask, nil
 }
 
@@ -135,6 +139,7 @@ func (layout areaFlagsWordLayout) write(
 
 	wordIndex := uint64(layout.wordsPerRow)*uint64(y) + uint64(x/layout.slotsPerWord)
 	byteOffset := wordIndex * 4
+
 	if byteOffset+4 > uint64(len(section)) {
 		return io.ErrUnexpectedEOF
 	}
@@ -160,6 +165,7 @@ func getPackedBitByIndex(bits []byte, index int) (bool, error) {
 	}
 
 	mask := byte(1 << (index % 8))
+
 	return bits[byteIndex]&mask != 0, nil
 }
 

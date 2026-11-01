@@ -24,9 +24,11 @@ type MergeOptions struct {
 	// RelaxedIncludeTypes allows include `type` values outside strict wiki set.
 	//
 	// When enabled, include kind resolution fallback order is:
-	// 	1. strict wiki mapping (`types`, `spawnabletypes`, `globals`, `economy`, `events`, `messages`, plus `economycore`)
-	// 	2. direct kind names known to registry (`undergroundtriggers`, `gameplay`, `effectarea`, and so on)
-	// 	3. kind detection from include file name/path (`DetectKind`)
+	//  1. strict wiki mapping
+	//     (`types`, `spawnabletypes`, `globals`, `economy`, `events`, `messages`, plus `economycore`)
+	//  2. direct kind names known to registry
+	//     (`undergroundtriggers`, `gameplay`, `effectarea`, and so on)
+	//  3. kind detection from include file name/path (`DetectKind`)
 	RelaxedIncludeTypes bool
 }
 
@@ -45,6 +47,7 @@ func (config *MergedConfig) Get(kind Kind) (any, bool) {
 	}
 
 	value, ok := config.Values[kind]
+
 	return value, ok
 }
 
@@ -68,6 +71,7 @@ func LoadMergedEconomyCoreWithOptions(
 	if err != nil {
 		return nil, fmt.Errorf("resolve economycore path %q: %w", path, err)
 	}
+
 	absPath, err := filepath.EvalSymlinks(absolutePath)
 	if err != nil {
 		return nil, fmt.Errorf("resolve economycore path symlinks %q: %w", path, err)
@@ -129,6 +133,7 @@ func loadEconomyCoreRecursive(
 				strings.TrimSpace(include.Name),
 			)
 			includePath = filepath.Clean(includePath)
+
 			if err = ensureEconomyCoreIncludeWithinRoot(root, includePath); err != nil {
 				return fmt.Errorf("validate economycore include %q: %w", include.Name, err)
 			}

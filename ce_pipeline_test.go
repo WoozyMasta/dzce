@@ -7,12 +7,14 @@ package dzce
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
 func TestCEPipelineForward(t *testing.T) {
 	configData := readFixture(t, filepath.Join("positive", "ceproject-config.xml"))
 	configPath := filepath.Join(t.TempDir(), "project.xml")
+
 	if err := os.WriteFile(configPath, configData, 0o600); err != nil {
 		t.Fatalf("WriteFile(%s) error: %v", configPath, err)
 	}
@@ -109,6 +111,7 @@ func TestCEPipelineForward(t *testing.T) {
 	}
 
 	territoryPath := filepath.Join(territoryDir, "zombie_territories.xml")
+
 	territoryData, err := os.ReadFile(territoryPath)
 	if err != nil {
 		t.Fatalf("ReadFile(%s) error: %v", territoryPath, err)
@@ -127,6 +130,7 @@ func TestCEPipelineForward(t *testing.T) {
 func TestCEPipelineRestoreWithTemplate(t *testing.T) {
 	templateData := readFixture(t, filepath.Join("positive", "ceproject-config.xml"))
 	templatePath := filepath.Join(t.TempDir(), "template.xml")
+
 	if err := os.WriteFile(templatePath, templateData, 0o600); err != nil {
 		t.Fatalf("WriteFile(%s) error: %v", templatePath, err)
 	}
@@ -281,6 +285,26 @@ func TestCEPipelineRestoreWithTemplate(t *testing.T) {
 
 	if value == 0 {
 		t.Fatal("restored Police mask pixel (5,2) is empty")
+	}
+
+	// A mask-only restore has no territory data to replace the template with.
+	pipeline.TerritoriesDir = ""
+	if _, err = pipeline.Restore(CERestoreOptions{TemplateConfigPath: templatePath}); err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := os.ReadFile(outConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	maskOnly, err := DecodeCEProjectConfig(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !reflect.DeepEqual(maskOnly.TerritoryTypeList, templateConfig.TerritoryTypeList) {
+		t.Fatal("mask-only restore changed template territories")
 	}
 }
 

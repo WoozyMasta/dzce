@@ -45,21 +45,29 @@
           "examples": [
             180
           ],
-          "type": "number"
+          "type": "integer"
         },
         "EffectInterval": {
           "description": "EffectInterval is the delay, in seconds, between recurring effects for area types that implement timed effects.",
           "examples": [
             7200
           ],
-          "type": "number"
+          "type": "integer"
+        },
+        "EffectModifier": {
+          "description": "EffectModifier enables the behavior variant defined by the area's effect class.",
+          "type": "boolean"
         },
         "InnerPartDist": {
-          "description": "InnerPartDist controls particle size when filling the area with emitters.\nThe 1.28 configuration describes this setting as partSize.",
+          "description": "InnerPartDist sets emitter spacing in meters. Static contaminated areas use it to calculate how many rings and emitters fit inside the area.",
           "examples": [
             80
           ],
-          "type": "number"
+          "type": "integer"
+        },
+        "InnerRingCount": {
+          "description": "InnerRingCount sets the number of inner emitter rings for effects using ring placement.",
+          "type": "integer"
         },
         "NegHeight": {
           "description": "NegHeight is the distance in meters that the area extends below Pos.",
@@ -69,11 +77,19 @@
           "type": "number"
         },
         "OuterOffset": {
-          "description": "OuterOffset extends visible particles beyond the configured area radius, in meters.",
+          "description": "OuterOffset adjusts the outer edge of the particle layout in meters. Static fill extends coverage outward. Ring placement subtracts the offset from the radius.",
           "examples": [
             30
           ],
-          "type": "number"
+          "type": "integer"
+        },
+        "OuterPartDist": {
+          "description": "OuterPartDist sets the spacing in meters between emitters on the outer ring.",
+          "type": "integer"
+        },
+        "OuterRingToggle": {
+          "description": "OuterRingToggle enables a separate outer ring of emitters for ring-based effects.",
+          "type": "boolean"
         },
         "ParticleName": {
           "description": "ParticleName is the resource path for particles emitted by the area.",
@@ -99,11 +115,19 @@
           "type": "number"
         },
         "Radius": {
-          "description": "Radius is the horizontal radius of the area in meters.\nThe game skips the area when this value is zero or negative.",
+          "description": "Radius is the horizontal radius of the area in meters. The game skips the area when this value is zero or negative.",
           "examples": [
             75
           ],
           "type": "number"
+        },
+        "VerticalLayers": {
+          "description": "VerticalLayers sets the number of additional vertical emitter layers. Zero disables stacking.",
+          "type": "integer"
+        },
+        "VerticalOffset": {
+          "description": "VerticalOffset sets the vertical separation between emitter layers in meters.",
+          "type": "integer"
         }
       },
       "type": "object"
@@ -113,18 +137,20 @@
       "description": "EffectAreaFile configures static world effect areas and the global safe destinations used by contaminated-area recovery logic.",
       "properties": {
         "Areas": {
-          "description": "Areas define the effect volumes, their script behavior, and optional visual effects shown to players.",
+          "description": "Areas define the effect volumes and the script classes that manage them.",
           "items": {
             "$ref": "#/$defs/EffectArea"
           },
           "type": "array"
         },
         "SafePositions": {
-          "description": "SafePositions are global X/Z destination candidates used when a player connects inside a contaminated area.\nThe game selects the nearest point in 2D and derives its Y coordinate from the terrain.",
+          "description": "SafePositions list world X/Z destinations for players connecting inside a contaminated area. The game selects the nearest point in the horizontal plane and derives height from the terrain.",
           "items": {
             "items": {
               "type": "number"
             },
+            "maxItems": 2,
+            "minItems": 2,
             "type": "array"
           },
           "type": "array"

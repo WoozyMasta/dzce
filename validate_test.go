@@ -58,9 +58,11 @@ func TestValidateContentReportsDecodeFailures(t *testing.T) {
 			if result.Status != AnalysisStatusInvalid {
 				t.Fatalf("ValidateContent() status = %q, want %q", result.Status, AnalysisStatusInvalid)
 			}
+
 			if result.ErrorCount == 0 {
 				t.Fatal("ValidateContent() ErrorCount = 0, want at least one error")
 			}
+
 			if !hasCode(result.Diagnostics, test.wantDiagCode) {
 				t.Fatalf("diagnostics do not contain code %s", codeToken(test.wantDiagCode))
 			}
@@ -80,6 +82,7 @@ func TestValidateContentInvalidGlobalsType(t *testing.T) {
 	if result.Status != AnalysisStatusInvalid {
 		t.Fatalf("ValidateContent() status = %q, want %q", result.Status, AnalysisStatusInvalid)
 	}
+
 	if !hasCode(result.Diagnostics, CodeGlobalsInvalidTypeTag) {
 		t.Fatalf("diagnostics do not contain %s", codeToken(CodeGlobalsInvalidTypeTag))
 	}
@@ -90,6 +93,7 @@ func TestValidateContentUnknownKind(t *testing.T) {
 	if result.Status != AnalysisStatusUnsupported {
 		t.Fatalf("ValidateContent() status = %q, want %q", result.Status, AnalysisStatusUnsupported)
 	}
+
 	if result.ErrorCount != 0 || len(result.Diagnostics) != 0 {
 		t.Fatalf("ValidateContent() result = %+v, want unsupported without findings", result)
 	}
@@ -100,6 +104,7 @@ func TestValidateContentUnknownXMLRootIsUnsupported(t *testing.T) {
 	if result.Status != AnalysisStatusUnsupported {
 		t.Fatalf("ValidateContent() status = %q, want %q", result.Status, AnalysisStatusUnsupported)
 	}
+
 	if !hasCode(result.Diagnostics, CodeParseUnknownRoot) {
 		t.Fatalf("diagnostics do not contain %s", codeToken(CodeParseUnknownRoot))
 	}
@@ -110,6 +115,7 @@ func TestAnalyzeLintContentReturnsAnalysisResult(t *testing.T) {
 	if result.Status != AnalysisStatusInvalid || result.ErrorCount != 1 {
 		t.Fatalf("AnalyzeLintContent() = %+v, want invalid with one error", result)
 	}
+
 	if !hasCode(result.Diagnostics, CodeParseInvalidJSON) {
 		t.Fatalf("diagnostics do not contain %s", codeToken(CodeParseInvalidJSON))
 	}
@@ -146,6 +152,7 @@ func TestValidateFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ValidateFile() error: %v", err)
 	}
+
 	if result.Status != AnalysisStatusOK || result.ErrorCount != 0 {
 		t.Fatalf("ValidateFile() result = %+v, want ok", result)
 	}

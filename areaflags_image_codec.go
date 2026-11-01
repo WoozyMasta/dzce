@@ -38,6 +38,7 @@ func RegisterMaskImageCodec(
 	}
 
 	maskImageCodecs[name] = codec
+
 	return nil
 }
 
@@ -52,6 +53,7 @@ func UnregisterMaskImageCodec(format string) {
 	defer maskImageCodecsMu.Unlock()
 
 	delete(maskImageCodecs, name)
+
 	for index := range maskImageCodecOrder {
 		if maskImageCodecOrder[index] != name {
 			continue
@@ -61,6 +63,7 @@ func UnregisterMaskImageCodec(format string) {
 			maskImageCodecOrder[:index],
 			maskImageCodecOrder[index+1:]...,
 		)
+
 		break
 	}
 }
@@ -73,7 +76,9 @@ func DecodeMaskImage(data []byte) (*MaskImage, string, error) {
 	}
 
 	maskImageCodecsMu.RLock()
+
 	codecNames := append([]string(nil), maskImageCodecOrder...)
+
 	maskImageCodecsMu.RUnlock()
 
 	for _, name := range codecNames {
@@ -181,6 +186,7 @@ func LoadMaskImageFile(path string) (*MaskImage, string, error) {
 // LoadMaskFile loads one image mask file from any supported format.
 func LoadMaskFile(path string) (*MaskImage, error) {
 	mask, _, err := LoadMaskImageFile(path)
+
 	return mask, err
 }
 
@@ -203,6 +209,7 @@ func SaveMaskImageFileWithOptions(
 	}
 
 	options.Format = format
+
 	data, err := EncodeMaskImageWithOptions(mask, options)
 	if err != nil {
 		return fmt.Errorf("encode image %q: %w", path, err)
@@ -247,6 +254,7 @@ func SaveTGAMaskFile(path string, mask *MaskImage) error {
 // maskImageFormatFromPath infers image format from output extension.
 func maskImageFormatFromPath(path string) string {
 	extension := strings.TrimPrefix(strings.ToLower(filepath.Ext(path)), ".")
+
 	return normalizeMaskImageFormat(extension)
 }
 
@@ -274,5 +282,6 @@ func lookupMaskImageCodec(format string) (MaskImageCodec, bool) {
 	defer maskImageCodecsMu.RUnlock()
 
 	codec, ok := maskImageCodecs[format]
+
 	return codec, ok
 }

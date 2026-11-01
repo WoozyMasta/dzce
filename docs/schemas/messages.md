@@ -15,7 +15,6 @@ Mission file: `db/messages.xml`.
 ## Contents
 
 * [MessagesFile](#messagesfile)
-  * [xml_Name](#xml_name)
   * [MessageDef](#messagedef)
 
 ## MessagesFile
@@ -25,61 +24,20 @@ MessagesFile is the root of `db/messages.xml`.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 2 |
+| Properties | 1 |
 | Additional properties | boolean schema=false |
-
-### MessagesFile.xml_Name
-
-Key: `messages`
-
-XMLName is XML root marker for `<messages>`.
-
-| Attribute | Value |
-| --- | --- |
-| Required | yes |
-| Reference | [`xml_Name`](#xml_name) (`#/$defs/xml_Name`) |
 
 ### MessagesFile.message
 
 Key: `message`
 
-Messages is server message schedule entries.
+Messages list the announcements and their delivery schedules.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `array` |
 | Required | no |
 | Items reference | [`MessageDef`](#messagedef) (`#/$defs/MessageDef`) |
-
-## xml_Name
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Properties | 2 |
-| Additional properties | boolean schema=false |
-
-### xml_Name.Space
-
-Key: `Space`
-
-Path: [`messages`](#messagesfilexml_name).`Space`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
-
-### xml_Name.Local
-
-Key: `Local`
-
-Path: [`messages`](#messagesfilexml_name).`Local`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
 
 ## MessageDef
 

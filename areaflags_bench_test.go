@@ -72,6 +72,7 @@ func BenchmarkAreaFlagsDecode(b *testing.B) {
 	b.SetBytes(int64(len(fixture.Data)))
 
 	b.ResetTimer()
+
 	for b.Loop() {
 		if _, err := DecodeAreaFlagsMap(fixture.Data); err != nil {
 			b.Fatalf("DecodeAreaFlagsMap() error: %v", err)
@@ -84,6 +85,7 @@ func BenchmarkAreaFlagsEncode(b *testing.B) {
 	b.SetBytes(int64(len(fixture.Data)))
 
 	b.ResetTimer()
+
 	for b.Loop() {
 		if _, err := EncodeAreaFlagsMap(fixture.File); err != nil {
 			b.Fatalf("EncodeAreaFlagsMap() error: %v", err)
@@ -96,6 +98,7 @@ func BenchmarkAreaFlagsDecodeEncodeRoundtrip(b *testing.B) {
 	b.SetBytes(int64(len(fixture.Data)))
 
 	b.ResetTimer()
+
 	for b.Loop() {
 		file, err := DecodeAreaFlagsMap(fixture.Data)
 		if err != nil {

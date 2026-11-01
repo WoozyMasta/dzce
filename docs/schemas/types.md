@@ -15,7 +15,6 @@ Mission file: `db/types.xml`.
 ## Contents
 
 * [TypesFile](#typesfile)
-  * [xml_Name](#xml_name)
   * [TypeDef](#typedef)
     * [NamedRef](#namedref)
     * [TypeFlags](#typeflags)
@@ -27,19 +26,8 @@ TypesFile is the Central Economy item catalog in `db/types.xml`.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 2 |
+| Properties | 1 |
 | Additional properties | boolean schema=false |
-
-### TypesFile.xml_Name
-
-Key: `types`
-
-XMLName identifies the required `<types>` document root.
-
-| Attribute | Value |
-| --- | --- |
-| Required | yes |
-| Reference | [`xml_Name`](#xml_name) (`#/$defs/xml_Name`) |
 
 ### TypesFile.type
 
@@ -52,36 +40,6 @@ Types are the item classes whose loot economy rules are defined here.
 | Type | `array` |
 | Required | no |
 | Items reference | [`TypeDef`](#typedef) (`#/$defs/TypeDef`) |
-
-## xml_Name
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Properties | 2 |
-| Additional properties | boolean schema=false |
-
-### xml_Name.Space
-
-Key: `Space`
-
-Path: [`types`](#typesfilexml_name).`Space`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
-
-### xml_Name.Local
-
-Key: `Local`
-
-Path: [`types`](#typesfilexml_name).`Local`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
 
 ## TypeDef
 
@@ -129,8 +87,8 @@ Key: `cost`
 
 Path: [`type`](#typesfiletype).`[]`.`cost`
 
-Cost is the economy cost assigned to spawning this class and is used when the CE
-schedules eligible types for replenishment.
+Cost is a scheduling input for replenishing this class. Its weighting formula is
+undocumented.
 
 | Attribute | Value |
 | --- | --- |
@@ -203,8 +161,8 @@ Key: `quantmax`
 
 Path: [`type`](#typesfiletype).`[]`.`quantmax`
 
-QuantityMax is the maximum fill percentage for items with a variable quantity,
-such as magazines, food, or liquid containers.
+QuantityMax sets the upper fill percentage for items with variable quantity. Use
+-1 to leave it unspecified.
 
 | Attribute | Value |
 | --- | --- |
@@ -218,8 +176,8 @@ Key: `quantmin`
 
 Path: [`type`](#typesfiletype).`[]`.`quantmin`
 
-QuantityMin is the minimum fill percentage for items with a variable quantity,
-such as magazines, food, or liquid containers.
+QuantityMin sets the lower fill percentage for items with variable quantity. Use
+-1 to leave it unspecified.
 
 | Attribute | Value |
 | --- | --- |
@@ -263,8 +221,9 @@ Key: `usage`
 
 Path: [`type`](#typesfiletype).`[]`.`usage`
 
-Usages identify the location contexts in which the item may spawn, such as
-military or town. Names must be defined in cfglimitsdefinition.xml.
+Usages filter spawn locations by purpose. Base names come from
+cfglimitsdefinition.xml. User-defined groups are listed separately in
+cfglimitsdefinitionuser.xml.
 
 | Attribute | Value |
 | --- | --- |
@@ -278,8 +237,9 @@ Key: `value`
 
 Path: [`type`](#typesfiletype).`[]`.`value`
 
-Values classify the item's tier or special status and can constrain its spawn
-locations. Names must be defined in cfglimitsdefinition.xml.
+Values filter spawn locations by tier or special status. Base names come from
+cfglimitsdefinition.xml. User-defined groups are listed separately in
+cfglimitsdefinitionuser.xml.
 
 | Attribute | Value |
 | --- | --- |
@@ -309,13 +269,12 @@ Paths:
 * [`type`](#typesfiletype).`[]`.[`usage`](#typedefusage).`[]`.`name`
 * [`type`](#typesfiletype).`[]`.[`value`](#typedefvalue).`[]`.`name`
 
-Name is the identifier referenced by the containing CE element.
+Name refers to an entry in the dictionary selected by the parent element.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `string` |
 | Required | yes |
-| Examples | `Bandage` |
 
 ## TypeFlags
 

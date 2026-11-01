@@ -9,8 +9,22 @@ References for the dzce package, its supported CE models, and generated schemas.
 
 ## Generated model references
 
-Each reference describes the JSON representation of a Go model. For XML-backed
-models, it does not describe the original XML wire format.
+Each reference describes the JSON representation of a Go model.
+For XML files, the XML codec handles the document root.
+For example, the JSON representation of `<types><type name="Apple"/></types>`
+is `{"type":[{"name":"Apple"}]}`.
+The root name and namespace stay in XML.
+
+Schema defaults document game settings.
+Decoding preserves omitted fields and explicit zero
+or false values where the model uses pointers.
+
+The object spawner accepts an empty `ypr` as an omitted orientation.
+Encoding drops the empty array.
+The schema describes the encoded form,
+where a supplied orientation has three components.
+For restricted areas, the schema checks coordinate dimensions
+and the validator also checks that each polygon has at least three vertices.
 
 ### Schemas
 

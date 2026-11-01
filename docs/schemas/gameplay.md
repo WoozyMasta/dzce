@@ -48,9 +48,7 @@ server-side gameplay rules.
 
 Key: `BaseBuildingData`
 
-BaseBuildingData controls checks applied when previewing and constructing
-base-building objects. Disabling a check permits placements that
-thecorresponding rule would otherwise reject.
+BaseBuildingData controls placement preview and construction checks.
 
 | Attribute | Value |
 | --- | --- |
@@ -109,8 +107,7 @@ recovery, drowning, weapon obstruction, and spawn gear presets.
 
 Key: `SandstormData`
 
-SandstormData scales how frequently sandstorms occur in worlds that use the
-sandstorm system.
+SandstormData adjusts the chance of sandstorms in worlds that support them.
 
 | Attribute | Value |
 | --- | --- |
@@ -316,9 +313,8 @@ Key: `disableColdAreaBuildingCheck`
 
 Path: [`BaseBuildingData`](#gameplayfilegameplaybasebuildingdata).[`HologramData`](#gameplaybasebuildingdatagameplayhologramdata).`disableColdAreaBuildingCheck`
 
-DisableColdAreaBuildingCheck is the legacy spelling found in some official
-mission files. The current gameplay script uses DisableColdAreaPlacementCheck
-for this rule.
+DisableColdAreaBuildingCheck is a legacy mission key. The gameplay script reads
+`disableColdAreaPlacementCheck`.
 
 | Attribute | Value |
 | --- | --- |
@@ -331,8 +327,7 @@ Key: `disableColdAreaPlacementCheck`
 
 Path: [`BaseBuildingData`](#gameplayfilegameplaybasebuildingdata).[`HologramData`](#gameplaybasebuildingdatagameplayhologramdata).`disableColdAreaPlacementCheck`
 
-DisableColdAreaPlacementCheck permits garden-plot placement on frozen ground.
-This is the key exposed by the current gameplay script.
+DisableColdAreaPlacementCheck permits garden plots on frozen ground.
 
 | Attribute | Value |
 | --- | --- |
@@ -359,8 +354,8 @@ Key: `disableIsBaseViableCheck`
 
 Path: [`BaseBuildingData`](#gameplayfilegameplaybasebuildingdata).[`HologramData`](#gameplaybasebuildingdatagameplayhologramdata).`disableIsBaseViableCheck`
 
-DisableIsBaseViableCheck permits placement on dynamic objects or other surfaces
-that the game would otherwise reject as unsuitable.
+DisableIsBaseViableCheck permits placement on dynamic objects or otherwise
+unsuitable surfaces.
 
 | Attribute | Value |
 | --- | --- |
@@ -652,6 +647,7 @@ legend, including when the player carries those items.
 | --- | --- |
 | Type | `boolean` |
 | Required | no |
+| Default | `true` |
 
 ### GameplayMapData.displayPlayerPosition
 
@@ -666,6 +662,7 @@ map.
 | --- | --- |
 | Type | `boolean` |
 | Required | no |
+| Default | `false` |
 
 ### GameplayMapData.ignoreMapOwnership
 
@@ -680,6 +677,7 @@ item.
 | --- | --- |
 | Type | `boolean` |
 | Required | no |
+| Default | `false` |
 
 ### GameplayMapData.ignoreNavItemsOwnership
 
@@ -694,6 +692,7 @@ compass or GPS receiver.
 | --- | --- |
 | Type | `boolean` |
 | Required | no |
+| Default | `false` |
 
 ## GameplayPlayerData
 
@@ -796,7 +795,7 @@ Key: `spawnGearPresetFiles`
 
 Path: [`PlayerData`](#gameplayfilegameplayplayerdata).`spawnGearPresetFiles`
 
-SpawnGearPresetFiles lists mission-relative JSON files that define server spawn
+SpawnGearPresetFiles list mission-relative JSON files that define server spawn
 gear presets. Files may be in subdirectories; when the list is non-empty, these
 presets control character equipment at spawn and replace the usual
 StartingEquipSetup behavior.
@@ -884,6 +883,7 @@ inertia.
 | --- | --- |
 | Type | `boolean` |
 | Required | no |
+| Default | `true` |
 
 ### GameplayMovementData.rotationSpeedJog
 
@@ -984,6 +984,7 @@ speed, which can change how quickly a shot player wakes up.
 | --- | --- |
 | Type | `boolean` |
 | Required | no |
+| Default | `true` |
 
 ### GameplayShockHandlingData.shockRefillSpeedConscious
 
@@ -1132,8 +1133,8 @@ Key: `staminaKgToStaminaPercentPenalty`
 
 Path: [`PlayerData`](#gameplayfilegameplayplayerdata).[`StaminaData`](#gameplayplayerdatagameplaystaminadata).`staminaKgToStaminaPercentPenalty`
 
-StaminaKgToStaminaPercentPenalty scales the reduction of maximum stamina
-calculated from the character's carried load.
+StaminaKgToStaminaPercentPenalty sets the reduction in the stamina cap per
+kilogram above the weight threshold.
 
 | Attribute | Value |
 | --- | --- |
@@ -1147,8 +1148,8 @@ Key: `staminaMax`
 
 Path: [`PlayerData`](#gameplayfilegameplayplayerdata).[`StaminaData`](#gameplayplayerdatagameplaystaminadata).`staminaMax`
 
-StaminaMax sets the maximum stamina pool. Setting it to zero may produce
-unexpected results.
+StaminaMax sets the stamina pool before load penalties. The server rejects a
+zero value.
 
 | Attribute | Value |
 | --- | --- |
@@ -1162,8 +1163,7 @@ Key: `staminaMinCap`
 
 Path: [`PlayerData`](#gameplayfilegameplayplayerdata).[`StaminaData`](#gameplayplayerdatagameplaystaminadata).`staminaMinCap`
 
-StaminaMinCap sets the minimum size of the stamina cap. Setting it to zero may
-produce unexpected results.
+StaminaMinCap is the lowest stamina cap the carried weight penalty can produce.
 
 | Attribute | Value |
 | --- | --- |
@@ -1177,8 +1177,8 @@ Key: `staminaWeightLimitThreshold`
 
 Path: [`PlayerData`](#gameplayfilegameplayplayerdata).[`StaminaData`](#gameplayplayerdatagameplaystaminadata).`staminaWeightLimitThreshold`
 
-StaminaWeightLimitThreshold is the amount of stamina points, divided by 1000,
-excluded from the load-based reduction of maximum stamina.
+StaminaWeightLimitThreshold is the carried weight in grams exempt from the
+stamina penalty. Only the excess weight reduces the stamina cap.
 
 | Attribute | Value |
 | --- | --- |
@@ -1251,18 +1251,16 @@ Key: `sandstormFrequency`
 
 Path: [`SandstormData`](#gameplayfilegameplaysandstormdata).`sandstormFrequency`
 
-SandstormFrequency sets how often sandstorms occur:
-
-* 0 disables them,
-* 1 uses the normal rate,
-* 2 makes them occur twice as often.
+SandstormFrequency multiplies the chance of a sandstorm. Zero disables storms,
+one keeps the base chance and fractional values scale it proportionally. The
+game treats negative values as zero.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `number` |
 | Required | no |
-| Enum | `0`, `1`, `2` |
-| Examples | `1` |
+| Default | `1` |
+| Examples | `0.5` |
 
 ## GameplayUIData
 
@@ -1301,6 +1299,7 @@ Use3DMap enables the 3D map and disables the default 2D map overlay.
 | --- | --- |
 | Type | `boolean` |
 | Required | no |
+| Default | `false` |
 
 ## GameplayHitIndicationData
 
@@ -1355,7 +1354,7 @@ Key: `hitDirectionIndicatorColorStr`
 Path: [`UIData`](#gameplayfilegameplayuidata).[`HitIndicationData`](#gameplayuidatagameplayhitindicationdata).`hitDirectionIndicatorColorStr`
 
 HitDirectionIndicatorColorStr sets the indicator color as a hexadecimal ARGB
-string, for example `0xFFBB0A1E`.
+string.
 
 | Attribute | Value |
 | --- | --- |
@@ -1386,12 +1385,13 @@ Key: `hitDirectionOverrideEnabled`
 Path: [`UIData`](#gameplayfilegameplayuidata).[`HitIndicationData`](#gameplayuidatagameplayhitindicationdata).`hitDirectionOverrideEnabled`
 
 HitDirectionOverrideEnabled tells the game to use the values in this section.
-Unspecified fields are treated as zero when the section is used.
+Specify the indicator appearance and timing when enabling this override.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `boolean` |
 | Required | no |
+| Default | `false` |
 
 ### GameplayHitIndicationData.hitDirectionScatter
 
@@ -1436,6 +1436,7 @@ that appears when the player is hit.
 | --- | --- |
 | Type | `boolean` |
 | Required | no |
+| Default | `false` |
 
 ## GameplayVehicleData
 
@@ -1475,6 +1476,7 @@ attached to motorcycles.
 | --- | --- |
 | Type | `boolean` |
 | Required | no |
+| Default | `true` |
 
 ### GameplayVehicleData.canDamageAttachedCarWheels
 
@@ -1489,6 +1491,7 @@ attached to cars.
 | --- | --- |
 | Type | `boolean` |
 | Required | no |
+| Default | `true` |
 
 ### GameplayVehicleData.canDetachAttachedBikeWheels
 
@@ -1502,6 +1505,7 @@ CanDetachAttachedBikeWheels allows attached motorcycle wheels to detach.
 | --- | --- |
 | Type | `boolean` |
 | Required | no |
+| Default | `true` |
 
 ### GameplayVehicleData.canDetachAttachedCarWheels
 
@@ -1515,6 +1519,7 @@ CanDetachAttachedCarWheels allows attached car wheels to detach.
 | --- | --- |
 | Type | `boolean` |
 | Required | no |
+| Default | `true` |
 
 ## GameplayWorldsData
 
@@ -1547,8 +1552,8 @@ Key: `environmentMaxTemps`
 
 Path: [`WorldsData`](#gameplayfilegameplayworldsdata).`environmentMaxTemps`
 
-EnvironmentMaxTemps sets the maximum ambient temperature for each month, ordered
-January through December. The game expects exactly 12 values.
+EnvironmentMaxTemps list the monthly maximum ambient temperatures from January
+through December.
 
 | Attribute | Value |
 | --- | --- |
@@ -1563,8 +1568,8 @@ Key: `environmentMinTemps`
 
 Path: [`WorldsData`](#gameplayfilegameplayworldsdata).`environmentMinTemps`
 
-EnvironmentMinTemps sets the minimum ambient temperature for each month, ordered
-January through December. The game expects exactly 12 values.
+EnvironmentMinTemps list the monthly minimum ambient temperatures from January
+through December.
 
 | Attribute | Value |
 | --- | --- |
@@ -1609,7 +1614,7 @@ Key: `playerRestrictedAreaFiles`
 
 Path: [`WorldsData`](#gameplayfilegameplayworldsdata).`playerRestrictedAreaFiles`
 
-PlayerRestrictedAreaFiles lists mission-relative JSON files that define areas
+PlayerRestrictedAreaFiles list mission-relative JSON files that define areas
 with player restrictions. A non-empty list enables loading them.
 
 | Attribute | Value |
@@ -1624,8 +1629,8 @@ Key: `wetnessWeightModifiers`
 
 Path: [`WorldsData`](#gameplayfilegameplayworldsdata).`wetnessWeightModifiers`
 
-WetnessWeightModifiers scales item weight at the five wetness levels, in order:
-dry, damp, wet, soaked, and drenched.
+WetnessWeightModifiers scales item weight in order of increasing wetness from
+dry through damp, wet and soaked to drenched.
 
 | Attribute | Value |
 | --- | --- |

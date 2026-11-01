@@ -15,7 +15,6 @@ Mission file: `cfgeconomycore.xml`.
 ## Contents
 
 * [EconomyCoreFile](#economycorefile)
-  * [xml_Name](#xml_name)
   * [EconomyCoreCE](#economycorece)
     * [EconomyCoreCEFile](#economycorecefile)
   * [EconomyCoreClasses](#economycoreclasses)
@@ -31,19 +30,8 @@ mission-provided CE file additions or overrides.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 4 |
+| Properties | 3 |
 | Additional properties | boolean schema=false |
-
-### EconomyCoreFile.xml_Name
-
-Key: `economycore`
-
-XMLName identifies the required `<economycore>` document root.
-
-| Attribute | Value |
-| --- | --- |
-| Required | yes |
-| Reference | [`xml_Name`](#xml_name) (`#/$defs/xml_Name`) |
 
 ### EconomyCoreFile.ce
 
@@ -62,7 +50,7 @@ overrides.
 
 Key: `classes`
 
-Classes declares the game class hierarchies tracked by CE.
+Classes declare the game class hierarchies tracked by CE.
 
 | Attribute | Value |
 | --- | --- |
@@ -73,42 +61,12 @@ Classes declares the game class hierarchies tracked by CE.
 
 Key: `defaults`
 
-Defaults overrides built-in CE default variables for this mission.
+Defaults overrides the mission's built-in CE settings by name.
 
 | Attribute | Value |
 | --- | --- |
 | Required | no |
 | Reference | [`EconomyCoreDefaults`](#economycoredefaults) (`#/$defs/EconomyCoreDefaults`) |
-
-## xml_Name
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Properties | 2 |
-| Additional properties | boolean schema=false |
-
-### xml_Name.Space
-
-Key: `Space`
-
-Path: [`economycore`](#economycorefilexml_name).`Space`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
-
-### xml_Name.Local
-
-Key: `Local`
-
-Path: [`economycore`](#economycorefilexml_name).`Local`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
 
 ## EconomyCoreCE
 
@@ -139,7 +97,7 @@ Key: `file`
 
 Path: [`ce`](#economycorefilece).`[]`.`file`
 
-Files lists the source file and CE data type to append or override.
+Files list the source file and CE data type to append or override.
 
 | Attribute | Value |
 | --- | --- |
@@ -163,7 +121,7 @@ Key: `name`
 
 Path: [`ce`](#economycorefilece).`[]`.[`file`](#economycorecefile).`[]`.`name`
 
-Name is the file name relative to the folder on the parent <ce> element.
+Name is the file name relative to the folder on the parent `<ce>` element.
 
 | Attribute | Value |
 | --- | --- |
@@ -257,8 +215,8 @@ Key: `reportMemoryLOD`
 
 Path: [`classes`](#economycorefileeconomycoreclasses).[`rootclass`](#economycoreclassesrootclass).`[]`.`reportMemoryLOD`
 
-ReportMemoryLOD controls warnings for missing Memory LODs on instances of this
-class (`yes` or `no`). The documented default is `yes`.
+ReportMemoryLOD controls warnings about missing Memory LODs on instances of this
+class.
 
 | Attribute | Value |
 | --- | --- |

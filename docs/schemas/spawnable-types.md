@@ -15,7 +15,6 @@ Mission file: `cfgspawnabletypes.xml`.
 ## Contents
 
 * [SpawnableTypesFile](#spawnabletypesfile)
-  * [xml_Name](#xml_name)
   * [SpawnableTypeDef](#spawnabletypedef)
     * [SpawnableAttachment](#spawnableattachment)
       * [SpawnableItem](#spawnableitem)
@@ -32,19 +31,8 @@ CE spawns an item, vehicle, or other configured class.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 2 |
+| Properties | 1 |
 | Additional properties | boolean schema=false |
-
-### SpawnableTypesFile.xml_Name
-
-Key: `spawnabletypes`
-
-XMLName identifies the required `<spawnabletypes>` document root.
-
-| Attribute | Value |
-| --- | --- |
-| Required | yes |
-| Reference | [`xml_Name`](#xml_name) (`#/$defs/xml_Name`) |
 
 ### SpawnableTypesFile.type
 
@@ -57,36 +45,6 @@ Types map game classes to their cargo and attachment generation rules.
 | Type | `array` |
 | Required | no |
 | Items reference | [`SpawnableTypeDef`](#spawnabletypedef) (`#/$defs/SpawnableTypeDef`) |
-
-## xml_Name
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Properties | 2 |
-| Additional properties | boolean schema=false |
-
-### xml_Name.Space
-
-Key: `Space`
-
-Path: [`spawnabletypes`](#spawnabletypesfilexml_name).`Space`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
-
-### xml_Name.Local
-
-Key: `Local`
-
-Path: [`spawnabletypes`](#spawnabletypesfilexml_name).`Local`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
 
 ## SpawnableTypeDef
 
@@ -119,7 +77,7 @@ Key: `attachments`
 
 Path: [`type`](#spawnabletypesfiletype).`[]`.`attachments`
 
-Attachments defines the items or named preset that can be attached to this item.
+Attachments define the items or named preset that can be attached to this item.
 Defining attachments in an override replaces the original attachment rules for
 this type.
 
@@ -151,8 +109,8 @@ Key: `damage`
 
 Path: [`type`](#spawnabletypesfiletype).`[]`.`damage`
 
-Damage sets the minimum and maximum health for the spawned item. In an override
-file, this setting affects only new or redefined types.
+Damage defines the damage range for new instances of this class. During a dzce
+merge, a supplied range replaces the previous range.
 
 | Attribute | Value |
 | --- | --- |
@@ -178,7 +136,7 @@ Key: `tag`
 
 Path: [`type`](#spawnabletypesfiletype).`[]`.`tag`
 
-Tags attach named filters used to select compatible spawn presets.
+Tags list the named tags attached to this class's spawn rules.
 
 | Attribute | Value |
 | --- | --- |
@@ -192,8 +150,8 @@ Key: `unique`
 
 Path: [`type`](#spawnabletypesfiletype).`[]`.`unique`
 
-Unique marks this type's spawn rules as unique. In an override file, this flag
-replaces the original type's flag set.
+Unique marks this spawn entry as unique. During a dzce merge, supplying either
+flag replaces both the hoarder and unique flags for the class.
 
 | Attribute | Value |
 | --- | --- |
@@ -219,7 +177,7 @@ Paths:
 * [`type`](#spawnabletypesfiletype).`[]`.[`attachments`](#spawnabletypedefattachments).`[]`.`chance`
 * [`type`](#spawnabletypesfiletype).`[]`.[`cargo`](#spawnabletypedefcargo).`[]`.[`item`](#spawnablecargoitem).`[]`.[`attachments`](#spawnableitemattachments).`[]`.`chance`
 
-Chance is the probability, from 0 to 1, that this attachment rule is selected.
+Chance is the probability of applying this attachment rule.
 
 | Attribute | Value |
 | --- | --- |
@@ -300,7 +258,7 @@ Paths:
 * [`type`](#spawnabletypesfiletype).`[]`.[`attachments`](#spawnabletypedefattachments).`[]`.[`item`](#spawnableattachmentitem).`[]`.`attachments`
 * [`type`](#spawnabletypesfiletype).`[]`.[`cargo`](#spawnabletypedefcargo).`[]`.[`item`](#spawnablecargoitem).`[]`.`attachments`
 
-Attachments defines items that may be attached to this item.
+Attachments define items that may be attached to this item.
 
 | Attribute | Value |
 | --- | --- |
@@ -334,8 +292,9 @@ Paths:
 * [`type`](#spawnabletypesfiletype).`[]`.[`attachments`](#spawnabletypedefattachments).`[]`.[`item`](#spawnableattachmentitem).`[]`.`chance`
 * [`type`](#spawnabletypesfiletype).`[]`.[`cargo`](#spawnabletypedefcargo).`[]`.[`item`](#spawnablecargoitem).`[]`.`chance`
 
-Chance is a probability from 0 to 1, or a percentage weight when the explicit
-chance values in its parent group use the 0 to 100 scale.
+Chance controls selection within the parent group. When a sibling value exceeds
+one, dzce checks the group as percentage weights. Engine normalization is
+unconfirmed.
 
 | Attribute | Value |
 | --- | --- |
@@ -353,7 +312,7 @@ Paths:
 * [`type`](#spawnabletypesfiletype).`[]`.[`attachments`](#spawnabletypedefattachments).`[]`.[`item`](#spawnableattachmentitem).`[]`.`damage`
 * [`type`](#spawnabletypesfiletype).`[]`.[`cargo`](#spawnabletypedefcargo).`[]`.[`item`](#spawnablecargoitem).`[]`.`damage`
 
-Damage sets the health range for this item when it is spawned.
+Damage defines the damage range for this candidate when spawned.
 
 | Attribute | Value |
 | --- | --- |
@@ -379,7 +338,7 @@ Paths:
 * [`type`](#spawnabletypesfiletype).`[]`.[`attachments`](#spawnabletypedefattachments).`[]`.[`item`](#spawnableattachmentitem).`[]`.[`cargo`](#spawnableitemcargo).`[]`.`chance`
 * [`type`](#spawnabletypesfiletype).`[]`.[`cargo`](#spawnabletypedefcargo).`[]`.`chance`
 
-Chance is the probability, from 0 to 1, that this cargo rule is selected.
+Chance is the probability of applying this cargo rule.
 
 | Attribute | Value |
 | --- | --- |
@@ -425,8 +384,7 @@ provides the candidate items for this cargo rule.
 
 ## SpawnableMinMax
 
-SpawnableMinMax stores a lower and upper bound used to randomize a numeric
-property when an item is created.
+SpawnableMinMax defines the damage range supplied for a spawned item.
 
 | Attribute | Value |
 | --- | --- |
@@ -444,7 +402,7 @@ Paths:
 * [`type`](#spawnabletypesfiletype).`[]`.[`cargo`](#spawnabletypedefcargo).`[]`.[`item`](#spawnablecargoitem).`[]`.[`damage`](#spawnableitemspawnableminmax).`max`
 * [`type`](#spawnabletypesfiletype).`[]`.[`damage`](#spawnabletypedefspawnableminmax).`max`
 
-Max is the inclusive upper bound for the generated property.
+Max is the upper damage bound supplied for the spawned item.
 
 | Attribute | Value |
 | --- | --- |
@@ -462,7 +420,7 @@ Paths:
 * [`type`](#spawnabletypesfiletype).`[]`.[`cargo`](#spawnabletypedefcargo).`[]`.[`item`](#spawnablecargoitem).`[]`.[`damage`](#spawnableitemspawnableminmax).`min`
 * [`type`](#spawnabletypesfiletype).`[]`.[`damage`](#spawnabletypedefspawnableminmax).`min`
 
-Min is the inclusive lower bound for the generated property.
+Min is the lower damage bound supplied for the spawned item.
 
 | Attribute | Value |
 | --- | --- |
@@ -499,10 +457,9 @@ Key: `name`
 
 Path: [`type`](#spawnabletypesfiletype).`[]`.[`tag`](#spawnabletypedeftag).`[]`.`name`
 
-Name is the identifier referenced by the containing CE element.
+Name refers to an entry in the dictionary selected by the parent element.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `string` |
 | Required | yes |
-| Examples | `Bandage` |

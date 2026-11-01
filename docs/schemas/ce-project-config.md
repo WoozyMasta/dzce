@@ -15,7 +15,6 @@ CEProject project file named `<mapname>.xml`.
 ## Contents
 
 * [CEProjectConfigFile](#ceprojectconfigfile)
-  * [xml_Name](#xml_name)
   * [CEProjectAreas](#ceprojectareas)
     * [CEProjectAreaUsageList](#ceprojectareausagelist)
       * [NamedRef](#namedref)
@@ -39,19 +38,8 @@ CEProjectConfigFile is a CEProject workspace file (`mapname.xml`).
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 7 |
+| Properties | 6 |
 | Additional properties | boolean schema=false |
-
-### CEProjectConfigFile.xml_Name
-
-Key: `zg-config`
-
-XMLName identifies the CEProject document root.
-
-| Attribute | Value |
-| --- | --- |
-| Required | yes |
-| Reference | [`xml_Name`](#xml_name) (`#/$defs/xml_Name`) |
 
 ### CEProjectConfigFile.CEProjectAreas
 
@@ -115,44 +103,13 @@ Selected stores editor selection state and does not describe map data.
 
 Key: `territory-type-list`
 
-TerritoryTypeList embeds territory definitions in the project file. CEProject
-may rewrite this section from the separate territory XML files when saving or
-exporting the project.
+TerritoryTypeList groups the project's territories by export file. Keep the
+project when exporting because territory XML omits editor metadata.
 
 | Attribute | Value |
 | --- | --- |
 | Required | no |
 | Reference | [`CEProjectTerritoryTypeList`](#ceprojectterritorytypelist) (`#/$defs/CEProjectTerritoryTypeList`) |
-
-## xml_Name
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Properties | 2 |
-| Additional properties | boolean schema=false |
-
-### xml_Name.Space
-
-Key: `Space`
-
-Path: [`zg-config`](#ceprojectconfigfilexml_name).`Space`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
-
-### xml_Name.Local
-
-Key: `Local`
-
-Path: [`zg-config`](#ceprojectconfigfilexml_name).`Local`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
 
 ## CEProjectAreas
 
@@ -170,7 +127,7 @@ Key: `usages`
 
 Path: [`areas`](#ceprojectconfigfileceprojectareas).`usages`
 
-Usages defines labels for area usage bits. The list order corresponds to bit
+Usages define labels for area usage bits. The list order corresponds to bit
 positions in `layers/layer@usage_flags`.
 
 | Attribute | Value |
@@ -184,8 +141,8 @@ Key: `values`
 
 Path: [`areas`](#ceprojectconfigfileceprojectareas).`values`
 
-Values defines labels for area value bits, commonly used for loot tiers. The
-list order corresponds to bit positions in `layers/layer@value_flags`.
+Values define labels for area value bits, commonly used for loot tiers. The list
+order corresponds to bit positions in `layers/layer@value_flags`.
 
 | Attribute | Value |
 | --- | --- |
@@ -236,13 +193,12 @@ Paths:
 * [`areas`](#ceprojectconfigfileceprojectareas).[`usages`](#ceprojectareasceprojectareausagelist).[`usage`](#ceprojectareausagelistusage).`[]`.`name`
 * [`areas`](#ceprojectconfigfileceprojectareas).[`values`](#ceprojectareasceprojectareavaluelist).[`value`](#ceprojectareavaluelistvalue).`[]`.`name`
 
-Name is the identifier referenced by the containing CE element.
+Name refers to an entry in the dictionary selected by the parent element.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `string` |
 | Required | yes |
-| Examples | `Bandage` |
 
 ## CEProjectAreaValueList
 
@@ -372,7 +328,7 @@ Key: `layer`
 
 Path: [`global`](#ceprojectconfigfileceprojectglobal).`layer`
 
-Layer.Size is the width and height of the square area-flags raster.
+Layer defines the width and height of the square area-flags raster in pixels.
 
 | Attribute | Value |
 | --- | --- |
@@ -385,7 +341,7 @@ Key: `world`
 
 Path: [`global`](#ceprojectconfigfileceprojectglobal).`world`
 
-World.Size is the world-map extent used to relate raster cells to map
+World defines the terrain extent used to convert raster cells to world
 coordinates.
 
 | Attribute | Value |
@@ -596,8 +552,7 @@ Key: `territory-type`
 
 Path: [`territory-type-list`](#ceprojectconfigfileceprojectterritorytypelist).`territory-type`
 
-Types stores individual `<territory-type>` entries. CEProject save/export may
-rewrite this section from `territoryTypes/*.xml`.
+Types group territories by the name of their territory XML file.
 
 | Attribute | Value |
 | --- | --- |
@@ -673,7 +628,8 @@ Key: `name`
 
 Path: [`territory-type-list`](#ceprojectconfigfileceprojectterritorytypelist).[`territory-type`](#ceprojectterritorytypelistterritory-type).`[]`.[`territory`](#ceprojectterritorytypeterritory).`[]`.`name`
 
-Name identifies this territory in the editor and exported XML.
+Name labels the territory in the editor. The exported territory XML omits this
+label.
 
 | Attribute | Value |
 | --- | --- |
@@ -686,7 +642,7 @@ Key: `visible`
 
 Path: [`territory-type-list`](#ceprojectconfigfileceprojectterritorytypelist).[`territory-type`](#ceprojectterritorytypelistterritory-type).`[]`.[`territory`](#ceprojectterritorytypeterritory).`[]`.`visible`
 
-Visible controls whether the territory is drawn in the editor.
+Visible controls whether the editor displays this territory.
 
 | Attribute | Value |
 | --- | --- |
@@ -723,8 +679,9 @@ Key: `d`
 
 Path: [`territory-type-list`](#ceprojectconfigfileceprojectterritorytypelist).[`territory-type`](#ceprojectterritorytypelistterritory-type).`[]`.[`territory`](#ceprojectterritorytypeterritory).`[]`.[`zone`](#ceprojectterritoryzone).`[]`.`d`
 
-D is an optional CEProject zone attribute. Its runtime meaning is not
-established by the available format references.
+D sets the zone's stacking order in CE Editor. Higher values bring the zone/
+forward and brighten its outline. The editor clamps the value to 2–255/ on load
+and omits it from exported territory XML.
 
 | Attribute | Value |
 | --- | --- |
@@ -763,7 +720,8 @@ Key: `name`
 
 Path: [`territory-type-list`](#ceprojectconfigfileceprojectterritorytypelist).[`territory-type`](#ceprojectterritorytypelistterritory-type).`[]`.[`territory`](#ceprojectterritorytypeterritory).`[]`.[`zone`](#ceprojectterritoryzone).`[]`.`name`
 
-Name identifies the zone's role, such as `Graze`, `Rest`, or `Water`.
+Name identifies the zone's role within the territory. Several zones can share a
+role.
 
 | Attribute | Value |
 | --- | --- |

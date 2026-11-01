@@ -16,6 +16,7 @@ func readFixture(t *testing.T, rel string) []byte {
 	t.Helper()
 
 	path := filepath.Join("testdata", rel)
+
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("ReadFile(%s) error: %v", path, err)

@@ -15,7 +15,6 @@ Mission file: `cfgeventspawns.xml`.
 ## Contents
 
 * [EventSpawnsFile](#eventspawnsfile)
-  * [xml_Name](#xml_name)
   * [EventSpawnEntry](#eventspawnentry)
     * [EventSpawnPos](#eventspawnpos)
     * [EventSpawnZone](#eventspawnzone)
@@ -27,61 +26,20 @@ EventSpawnsFile is the root of `cfgeventspawns.xml`.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 2 |
+| Properties | 1 |
 | Additional properties | boolean schema=false |
-
-### EventSpawnsFile.xml_Name
-
-Key: `eventposdef`
-
-XMLName is XML root marker for `<eventposdef>`.
-
-| Attribute | Value |
-| --- | --- |
-| Required | yes |
-| Reference | [`xml_Name`](#xml_name) (`#/$defs/xml_Name`) |
 
 ### EventSpawnsFile.event
 
 Key: `event`
 
-Events is list of event spawn definitions.
+Events list candidate positions for named events from db/events.xml.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `array` |
 | Required | no |
 | Items reference | [`EventSpawnEntry`](#eventspawnentry) (`#/$defs/EventSpawnEntry`) |
-
-## xml_Name
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Properties | 2 |
-| Additional properties | boolean schema=false |
-
-### xml_Name.Space
-
-Key: `Space`
-
-Path: [`eventposdef`](#eventspawnsfilexml_name).`Space`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
-
-### xml_Name.Local
-
-Key: `Local`
-
-Path: [`eventposdef`](#eventspawnsfilexml_name).`Local`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
 
 ## EventSpawnEntry
 
@@ -100,7 +58,7 @@ Key: `name`
 
 Path: [`event`](#eventspawnsfileevent).`[]`.`name`
 
-Name matches the event identifier in db/events.xml.
+Name references an event in db/events.xml.
 
 | Attribute | Value |
 | --- | --- |
@@ -168,7 +126,7 @@ Key: `group`
 
 Path: [`event`](#eventspawnsfileevent).`[]`.[`pos`](#eventspawnentrypos).`[]`.`group`
 
-Group names a cfgeventgroups.xml group to create at this position.
+Group selects a composition from cfgeventgroups.xml for this position.
 
 | Attribute | Value |
 | --- | --- |

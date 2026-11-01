@@ -51,7 +51,7 @@ Key: `attachmentSlotItemSets`
 
 Path: `[]`.`attachmentSlotItemSets`
 
-AttachmentSlotItemSets defines weighted equipment choices for character
+AttachmentSlotItemSets define weighted equipment choices for character
 attachment slots such as body, back, and shoulders.
 
 | Attribute | Value |
@@ -66,8 +66,8 @@ Key: `characterTypes`
 
 Path: `[]`.`characterTypes`
 
-CharacterTypes lists survivor classes eligible for this preset. When omitted or
-empty, the character type selected in the creation menu is used.
+CharacterTypes list the survivor classes the preset can select at random. An
+absent or empty list keeps the character type supplied at spawn.
 
 | Attribute | Value |
 | --- | --- |
@@ -81,7 +81,7 @@ Key: `discreteUnsortedItemSets`
 
 Path: `[]`.`discreteUnsortedItemSets`
 
-DiscreteUnsortedItemSets defines weighted cargo loadouts added to the character
+DiscreteUnsortedItemSets define weighted cargo loadouts added to the character
 independently of a specific attachment slot.
 
 | Attribute | Value |
@@ -109,8 +109,8 @@ Key: `spawnWeight`
 
 Path: `[]`.`spawnWeight`
 
-SpawnWeight is the preset's relative selection weight. It must be at least 1;
-higher values make the preset more likely to be selected.
+SpawnWeight determines the preset's selection probability relative to the other
+eligible presets.
 
 | Attribute | Value |
 | --- | --- |
@@ -244,8 +244,9 @@ Key: `simpleChildrenUseDefaultAttributes`
 
 Path: `[]`.[`attachmentSlotItemSets`](#gameplaygearpresetattachmentslotitemsets).`[]`.[`discreteItemSets`](#gameplaygearattachmentslotsetdiscreteitemsets).`[]`.`simpleChildrenUseDefaultAttributes`
 
-SimpleChildrenUseDefaultAttributes makes simple child items inherit the
-attributes from this item set instead of using configuration defaults.
+SimpleChildrenUseDefaultAttributes keeps the default attributes of simple child
+items when true. When false, the item set supplies their health and quantity
+ranges.
 
 | Attribute | Value |
 | --- | --- |
@@ -258,8 +259,8 @@ Key: `spawnWeight`
 
 Path: `[]`.[`attachmentSlotItemSets`](#gameplaygearpresetattachmentslotitemsets).`[]`.[`discreteItemSets`](#gameplaygearattachmentslotsetdiscreteitemsets).`[]`.`spawnWeight`
 
-SpawnWeight is this item's relative selection weight among alternatives for the
-slot or set. It must be at least 1.
+SpawnWeight controls how often this item is selected relative to other choices
+for the same slot.
 
 | Attribute | Value |
 | --- | --- |
@@ -289,7 +290,7 @@ Paths:
 * `[]`.[`discreteUnsortedItemSets`](#gameplaygearpresetdiscreteunsorteditemsets).`[]`.[`attributes`](#gameplaygearunsortedsetgameplaygearitemattributes).`healthMax`
 * `[]`.[`discreteUnsortedItemSets`](#gameplaygearpresetdiscreteunsorteditemsets).`[]`.[`complexChildrenTypes`](#gameplaygearunsortedsetcomplexchildrentypes).`[]`.[`attributes`](#gameplaygearcomplexchildgameplaygearitemattributes).`healthMax`
 
-HealthMax is the upper bound for the spawned item's health value.
+HealthMax is the upper endpoint of the random fraction of full health.
 
 | Attribute | Value |
 | --- | --- |
@@ -307,7 +308,7 @@ Paths:
 * `[]`.[`discreteUnsortedItemSets`](#gameplaygearpresetdiscreteunsorteditemsets).`[]`.[`attributes`](#gameplaygearunsortedsetgameplaygearitemattributes).`healthMin`
 * `[]`.[`discreteUnsortedItemSets`](#gameplaygearpresetdiscreteunsorteditemsets).`[]`.[`complexChildrenTypes`](#gameplaygearunsortedsetcomplexchildrentypes).`[]`.[`attributes`](#gameplaygearcomplexchildgameplaygearitemattributes).`healthMin`
 
-HealthMin is the lower bound for the spawned item's health value.
+HealthMin is the lower endpoint of the random fraction of full health.
 
 | Attribute | Value |
 | --- | --- |
@@ -325,7 +326,7 @@ Paths:
 * `[]`.[`discreteUnsortedItemSets`](#gameplaygearpresetdiscreteunsorteditemsets).`[]`.[`attributes`](#gameplaygearunsortedsetgameplaygearitemattributes).`quantityMax`
 * `[]`.[`discreteUnsortedItemSets`](#gameplaygearpresetdiscreteunsorteditemsets).`[]`.[`complexChildrenTypes`](#gameplaygearunsortedsetcomplexchildrentypes).`[]`.[`attributes`](#gameplaygearcomplexchildgameplaygearitemattributes).`quantityMax`
 
-QuantityMax is the upper bound for the spawned item's quantity value.
+QuantityMax is the upper fraction of the item's available quantity range.
 
 | Attribute | Value |
 | --- | --- |
@@ -343,7 +344,7 @@ Paths:
 * `[]`.[`discreteUnsortedItemSets`](#gameplaygearpresetdiscreteunsorteditemsets).`[]`.[`attributes`](#gameplaygearunsortedsetgameplaygearitemattributes).`quantityMin`
 * `[]`.[`discreteUnsortedItemSets`](#gameplaygearpresetdiscreteunsorteditemsets).`[]`.[`complexChildrenTypes`](#gameplaygearunsortedsetcomplexchildrentypes).`[]`.[`attributes`](#gameplaygearcomplexchildgameplaygearitemattributes).`quantityMin`
 
-QuantityMin is the lower bound for the spawned item's quantity value.
+QuantityMin is the lower fraction of the item's available quantity range.
 
 | Attribute | Value |
 | --- | --- |
@@ -437,8 +438,9 @@ Paths:
 * `[]`.[`attachmentSlotItemSets`](#gameplaygearpresetattachmentslotitemsets).`[]`.[`discreteItemSets`](#gameplaygearattachmentslotsetdiscreteitemsets).`[]`.[`complexChildrenTypes`](#gameplaygeardiscreteitemsetcomplexchildrentypes).`[]`.`simpleChildrenUseDefaultAttributes`
 * `[]`.[`discreteUnsortedItemSets`](#gameplaygearpresetdiscreteunsorteditemsets).`[]`.[`complexChildrenTypes`](#gameplaygearunsortedsetcomplexchildrentypes).`[]`.`simpleChildrenUseDefaultAttributes`
 
-SimpleChildrenUseDefaultAttributes makes simple child items inherit the
-attributes from this item instead of using configuration defaults.
+SimpleChildrenUseDefaultAttributes keeps the default attributes of simple child
+items when true. When false, the parent item supplies their health and quantity
+ranges.
 
 | Attribute | Value |
 | --- | --- |
@@ -462,8 +464,8 @@ Key: `attributes`
 
 Path: `[]`.[`discreteUnsortedItemSets`](#gameplaygearpresetdiscreteunsorteditemsets).`[]`.`attributes`
 
-Attributes provides default health and quantity ranges for nested items that
-inherit attributes from this set.
+Attributes supplies health and quantity ranges for children that inherit the
+cargo set's settings.
 
 | Attribute | Value |
 | --- | --- |
@@ -519,8 +521,9 @@ Key: `simpleChildrenUseDefaultAttributes`
 
 Path: `[]`.[`discreteUnsortedItemSets`](#gameplaygearpresetdiscreteunsorteditemsets).`[]`.`simpleChildrenUseDefaultAttributes`
 
-SimpleChildrenUseDefaultAttributes makes simple child items inherit the
-attributes from this cargo set instead of using configuration defaults.
+SimpleChildrenUseDefaultAttributes keeps the default attributes of simple child
+items when true. When false, the cargo set supplies their health and quantity
+ranges.
 
 | Attribute | Value |
 | --- | --- |
@@ -533,8 +536,8 @@ Key: `spawnWeight`
 
 Path: `[]`.[`discreteUnsortedItemSets`](#gameplaygearpresetdiscreteunsorteditemsets).`[]`.`spawnWeight`
 
-SpawnWeight is this cargo loadout's relative selection weight among
-alternatives. It must be at least 1.
+SpawnWeight controls how often this cargo loadout is selected relative to other
+loadouts.
 
 | Attribute | Value |
 | --- | --- |

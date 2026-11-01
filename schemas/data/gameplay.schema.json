@@ -115,7 +115,7 @@
       "properties": {
         "BaseBuildingData": {
           "$ref": "#/$defs/GameplayBaseBuildingData",
-          "description": "BaseBuildingData controls checks applied when previewing and constructing base-building objects.\nDisabling a check permits placements that thecorresponding rule would otherwise reject."
+          "description": "BaseBuildingData controls placement preview and construction checks."
         },
         "ExternalLockData": {
           "$ref": "#/$defs/GameplayExternalLockData",
@@ -135,7 +135,7 @@
         },
         "SandstormData": {
           "$ref": "#/$defs/GameplaySandstormData",
-          "description": "SandstormData scales how frequently sandstorms occur in worlds that use the sandstorm system."
+          "description": "SandstormData adjusts the chance of sandstorms in worlds that support them."
         },
         "UIData": {
           "$ref": "#/$defs/GameplayUIData",
@@ -150,7 +150,7 @@
           "description": "WorldsData controls world-level settings such as night lighting, temperature and wetness effects, object spawners, and restricted areas."
         },
         "version": {
-          "description": "Version is the game's internal version marker for this configuration format.\nIt is maintained by the game and is not a gameplay setting.",
+          "description": "Version is the game's internal version marker for this configuration format. It is maintained by the game and is not a gameplay setting.",
           "examples": [
             123
           ],
@@ -168,7 +168,7 @@
           "type": "boolean"
         },
         "disableContainerDamage": {
-          "description": "DisableContainerDamage prevents damage to storage containers such as tents and barrels.\nIt is separate from damage to base-building structures.",
+          "description": "DisableContainerDamage prevents damage to storage containers such as tents and barrels. It is separate from damage to base-building structures.",
           "type": "boolean"
         },
         "disableRespawnDialog": {
@@ -187,7 +187,7 @@
       "description": "GameplayHitIndicationData controls the directional damage indicator.",
       "properties": {
         "hitDirectionBehaviour": {
-          "description": "HitDirectionBehaviour selects indicator motion:\n  - 0 disables it,\n  - 1 keeps it static,\n  - 2 uses the moving dynamic behavior.",
+          "description": "HitDirectionBehaviour selects indicator motion:\n- 0 disables it,\n- 1 keeps it static,\n- 2 uses the moving dynamic behavior.",
           "enum": [
             0,
             1,
@@ -199,7 +199,7 @@
           "type": "integer"
         },
         "hitDirectionBreakPointRelative": {
-          "description": "HitDirectionBreakPointRelative is the fraction of the actual display duration after which the indicator starts fading.\n0 fades immediately; 1 leaves no time for fading.",
+          "description": "HitDirectionBreakPointRelative is the fraction of the actual display duration after which the indicator starts fading. 0 fades immediately; 1 leaves no time for fading.",
           "examples": [
             0.2
           ],
@@ -208,21 +208,22 @@
           "type": "number"
         },
         "hitDirectionIndicatorColorStr": {
-          "description": "HitDirectionIndicatorColorStr sets the indicator color as a hexadecimal ARGB string, for example `0xFFBB0A1E`.",
+          "description": "HitDirectionIndicatorColorStr sets the indicator color as a hexadecimal ARGB string.",
           "examples": [
             "0xffbb0a1e"
           ],
           "type": "string"
         },
         "hitDirectionMaxDuration": {
-          "description": "HitDirectionMaxDuration sets the upper bound for how long the indicator is displayed.\nActual duration varies with hit severity and is between 60% and 100% of this value.",
+          "description": "HitDirectionMaxDuration sets the upper bound for how long the indicator is displayed. Actual duration varies with hit severity and is between 60% and 100% of this value.",
           "examples": [
             2
           ],
           "type": "number"
         },
         "hitDirectionOverrideEnabled": {
-          "description": "HitDirectionOverrideEnabled tells the game to use the values in this section.\nUnspecified fields are treated as zero when the section is used.",
+          "default": false,
+          "description": "HitDirectionOverrideEnabled tells the game to use the values in this section. Specify the indicator appearance and timing when enabling this override.",
           "type": "boolean"
         },
         "hitDirectionScatter": {
@@ -245,6 +246,7 @@
           "type": "integer"
         },
         "hitIndicationPostProcessEnabled": {
+          "default": false,
           "description": "HitIndicationPostProcessEnabled controls the legacy red-flash postprocess effect that appears when the player is hit.",
           "type": "boolean"
         }
@@ -256,11 +258,11 @@
       "description": "GameplayHologramData controls validation performed while positioning a base-building hologram.",
       "properties": {
         "disableColdAreaBuildingCheck": {
-          "description": "DisableColdAreaBuildingCheck is the legacy spelling found in some official mission files.\nThe current gameplay script uses DisableColdAreaPlacementCheck for this rule.",
+          "description": "DisableColdAreaBuildingCheck is a legacy mission key. The gameplay script reads `disableColdAreaPlacementCheck`.",
           "type": "boolean"
         },
         "disableColdAreaPlacementCheck": {
-          "description": "DisableColdAreaPlacementCheck permits garden-plot placement on frozen ground.\nThis is the key exposed by the current gameplay script.",
+          "description": "DisableColdAreaPlacementCheck permits garden plots on frozen ground.",
           "type": "boolean"
         },
         "disableHeightPlacementCheck": {
@@ -268,7 +270,7 @@
           "type": "boolean"
         },
         "disableIsBaseViableCheck": {
-          "description": "DisableIsBaseViableCheck permits placement on dynamic objects or other surfaces that the game would otherwise reject as unsuitable.",
+          "description": "DisableIsBaseViableCheck permits placement on dynamic objects or otherwise unsuitable surfaces.",
           "type": "boolean"
         },
         "disableIsClippingRoofCheck": {
@@ -304,7 +306,7 @@
           "type": "boolean"
         },
         "disallowedTypesInUnderground": {
-          "description": "DisallowedTypesInUnderground lists item types that cannot be placed in underground areas.\nThe restriction also applies to inherited types.",
+          "description": "DisallowedTypesInUnderground lists item types that cannot be placed in underground areas. The restriction also applies to inherited types.",
           "items": {
             "type": "string"
           },
@@ -318,18 +320,22 @@
       "description": "GameplayMapData controls map access and the navigation information shown on the map interface.",
       "properties": {
         "displayNavInfo": {
+          "default": true,
           "description": "DisplayNavInfo controls whether compass and GPS information appears in the map legend, including when the player carries those items.",
           "type": "boolean"
         },
         "displayPlayerPosition": {
+          "default": false,
           "description": "DisplayPlayerPosition shows the player's red position marker and heading on the map.",
           "type": "boolean"
         },
         "ignoreMapOwnership": {
+          "default": false,
           "description": "IgnoreMapOwnership allows the player to open the map without carrying a map item.",
           "type": "boolean"
         },
         "ignoreNavItemsOwnership": {
+          "default": false,
           "description": "IgnoreNavItemsOwnership allows map navigation helpers without requiring a compass or GPS receiver.",
           "type": "boolean"
         }
@@ -341,6 +347,7 @@
       "description": "GameplayMovementData controls how quickly jogging and sprinting movement transitions blend and how quickly the character can rotate.",
       "properties": {
         "allowStaminaAffectInertia": {
+          "default": true,
           "description": "AllowStaminaAffectInertia lets the character's current stamina affect movement inertia.",
           "type": "boolean"
         },
@@ -416,7 +423,7 @@
           "type": "boolean"
         },
         "spawnGearPresetFiles": {
-          "description": "SpawnGearPresetFiles lists mission-relative JSON files that define server spawn gear presets.\nFiles may be in subdirectories; when the list is non-empty,\nthese presets control character equipment at spawn and replace the usual StartingEquipSetup behavior.",
+          "description": "SpawnGearPresetFiles list mission-relative JSON files that define server spawn gear presets. Files may be in subdirectories; when the list is non-empty, these presets control character equipment at spawn and replace the usual StartingEquipSetup behavior.",
           "items": {
             "type": "string"
           },
@@ -430,14 +437,10 @@
       "description": "GameplaySandstormData controls the occurrence rate of sandstorms.",
       "properties": {
         "sandstormFrequency": {
-          "description": "SandstormFrequency sets how often sandstorms occur:\n - 0 disables them,\n - 1 uses the normal rate,\n - 2 makes them occur twice as often.",
-          "enum": [
-            0,
-            1,
-            2
-          ],
+          "default": 1,
+          "description": "SandstormFrequency multiplies the chance of a sandstorm. Zero disables storms, one keeps the base chance and fractional values scale it proportionally. The game treats negative values as zero.",
           "examples": [
-            1
+            0.5
           ],
           "type": "number"
         }
@@ -449,6 +452,7 @@
       "description": "GameplayShockHandlingData controls how quickly the player's shock value recovers in each consciousness state.",
       "properties": {
         "allowRefillSpeedModifier": {
+          "default": true,
           "description": "AllowRefillSpeedModifier allows ammunition settings to modify shock recovery speed, which can change how quickly a shot player wakes up.",
           "type": "boolean"
         },
@@ -523,28 +527,28 @@
           "type": "number"
         },
         "staminaKgToStaminaPercentPenalty": {
-          "description": "StaminaKgToStaminaPercentPenalty scales the reduction of maximum stamina calculated from the character's carried load.",
+          "description": "StaminaKgToStaminaPercentPenalty sets the reduction in the stamina cap per kilogram above the weight threshold.",
           "examples": [
             1.75
           ],
           "type": "number"
         },
         "staminaMax": {
-          "description": "StaminaMax sets the maximum stamina pool. Setting it to zero may produce unexpected results.",
+          "description": "StaminaMax sets the stamina pool before load penalties. The server rejects a zero value.",
           "examples": [
             100
           ],
           "type": "number"
         },
         "staminaMinCap": {
-          "description": "StaminaMinCap sets the minimum size of the stamina cap. Setting it to zero may produce unexpected results.",
+          "description": "StaminaMinCap is the lowest stamina cap the carried weight penalty can produce.",
           "examples": [
             5
           ],
           "type": "number"
         },
         "staminaWeightLimitThreshold": {
-          "description": "StaminaWeightLimitThreshold is the amount of stamina points, divided by 1000, excluded from the load-based reduction of maximum stamina.",
+          "description": "StaminaWeightLimitThreshold is the carried weight in grams exempt from the stamina penalty. Only the excess weight reduces the stamina cap.",
           "examples": [
             6000
           ],
@@ -562,6 +566,7 @@
           "description": "HitIndicationData configures the direction marker shown when the player takes damage, including its appearance and timing."
         },
         "use3DMap": {
+          "default": false,
           "description": "Use3DMap enables the 3D map and disables the default 2D map overlay.",
           "type": "boolean"
         }
@@ -573,25 +578,29 @@
       "description": "GameplayVehicleData controls vehicle decay and wheel behavior.",
       "properties": {
         "boatDecayMultiplier": {
-          "description": "BoatDecayMultiplier scales how quickly boats decay.\nA larger multiplier makes decay faster; 1 leaves the normal rate unchanged.",
+          "description": "BoatDecayMultiplier scales how quickly boats decay. A larger multiplier makes decay faster; 1 leaves the normal rate unchanged.",
           "examples": [
             1
           ],
           "type": "number"
         },
         "canDamageAttachedBikeWheels": {
+          "default": true,
           "description": "CanDamageAttachedBikeWheels allows damage to reduce the condition of wheels attached to motorcycles.",
           "type": "boolean"
         },
         "canDamageAttachedCarWheels": {
+          "default": true,
           "description": "CanDamageAttachedCarWheels allows damage to reduce the condition of wheels attached to cars.",
           "type": "boolean"
         },
         "canDetachAttachedBikeWheels": {
+          "default": true,
           "description": "CanDetachAttachedBikeWheels allows attached motorcycle wheels to detach.",
           "type": "boolean"
         },
         "canDetachAttachedCarWheels": {
+          "default": true,
           "description": "CanDetachAttachedCarWheels allows attached car wheels to detach.",
           "type": "boolean"
         }
@@ -603,7 +612,7 @@
       "description": "GameplayWeaponObstructionData selects the response when an obstacle blocks a weapon.",
       "properties": {
         "dynamicMode": {
-          "description": "DynamicMode selects obstruction handling for dynamic objects:\n - 0 does not obstruct but still lifts the weapon,\n - 1 obstructs before lifting it,\n - 2 always obstructs without lifting.",
+          "description": "DynamicMode selects obstruction handling for dynamic objects:\n- 0 does not obstruct but still lifts the weapon,\n- 1 obstructs before lifting it,\n- 2 always obstructs without lifting.",
           "enum": [
             0,
             1,
@@ -615,7 +624,7 @@
           "type": "integer"
         },
         "staticMode": {
-          "description": "StaticMode selects obstruction handling for static objects:\n - 0 does not obstruct but still lifts the weapon,\n - 1 obstructs before lifting it,\n - 2 always obstructs without lifting.",
+          "description": "StaticMode selects obstruction handling for static objects:\n- 0 does not obstruct but still lifts the weapon,\n- 1 obstructs before lifting it,\n- 2 always obstructs without lifting.",
           "enum": [
             0,
             1,
@@ -638,7 +647,7 @@
           "type": "boolean"
         },
         "environmentMaxTemps": {
-          "description": "EnvironmentMaxTemps sets the maximum ambient temperature for each month, ordered January through December.\nThe game expects exactly 12 values.",
+          "description": "EnvironmentMaxTemps list the monthly maximum ambient temperatures from January through December.",
           "items": {
             "type": "number"
           },
@@ -647,7 +656,7 @@
           "type": "array"
         },
         "environmentMinTemps": {
-          "description": "EnvironmentMinTemps sets the minimum ambient temperature for each month, ordered January through December.\nThe game expects exactly 12 values.",
+          "description": "EnvironmentMinTemps list the monthly minimum ambient temperatures from January through December.",
           "items": {
             "type": "number"
           },
@@ -670,14 +679,14 @@
           "type": "array"
         },
         "playerRestrictedAreaFiles": {
-          "description": "PlayerRestrictedAreaFiles lists mission-relative JSON files that define areas with player restrictions.\nA non-empty list enables loading them.",
+          "description": "PlayerRestrictedAreaFiles list mission-relative JSON files that define areas with player restrictions. A non-empty list enables loading them.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "wetnessWeightModifiers": {
-          "description": "WetnessWeightModifiers scales item weight at the five wetness levels, in order: dry, damp, wet, soaked, and drenched.",
+          "description": "WetnessWeightModifiers scales item weight in order of increasing wetness from dry through damp, wet and soaked to drenched.",
           "items": {
             "type": "number"
           },

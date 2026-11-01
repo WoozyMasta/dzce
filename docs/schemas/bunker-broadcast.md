@@ -3,7 +3,7 @@
 
 # cfgbunkerbroadcast.json schema reference
 
-Mission file: `cfgbunkerbroadcast.json`; enabled by `bunkerBroadcastEnabled` in `cfggameplay.json`.
+Mission file: `cfgbunkerbroadcast.json`. Enable broadcasts with `WorldsData.bunkerBroadcastEnabled` in `cfggameplay.json`.
 
 * Source file: [`schemas/data/bunker-broadcast.schema.json`](https://github.com/woozymasta/dzce/blob/HEAD/schemas/data/bunker-broadcast.schema.json)
 * Source URL: [Raw schema URL](https://raw.githubusercontent.com/woozymasta/dzce/HEAD/schemas/data/bunker-broadcast.schema.json)
@@ -59,8 +59,7 @@ PlaybackSettings controls Morse tone lengths, pauses, and repetitions.
 
 Key: `proxies`
 
-Proxies are world-space positions associated with bunker broadcasts; each
-position contains X, Y, and Z coordinates.
+Proxies list the world positions associated with bunker broadcasts.
 
 | Attribute | Value |
 | --- | --- |
@@ -97,8 +96,7 @@ Key: `lockCodeLength`
 
 Path: [`bunkerSettings`](#bunkerbroadcastfilebunkerbroadcastbunkersettings).`lockCodeLength`
 
-LockCodeLength is the number of digits in generated access codes. The game
-accepts values from 3 through 6.
+LockCodeLength sets the number of characters in each generated code.
 
 | Attribute | Value |
 | --- | --- |
@@ -113,8 +111,7 @@ Key: `lockCodeMode`
 
 Path: [`bunkerSettings`](#bunkerbroadcastfilebunkerbroadcastbunkersettings).`lockCodeMode`
 
-LockCodeMode selects the access-code generation mode. The game accepts only 0 or
-1.
+LockCodeMode selects digits only (0) or alphanumeric characters (1).
 
 | Attribute | Value |
 | --- | --- |
@@ -129,8 +126,7 @@ Key: `numberOfActive`
 
 Path: [`bunkerSettings`](#bunkerbroadcastfilebunkerbroadcastbunkersettings).`numberOfActive`
 
-NumberOfActive is how many bunkers receive fresh codes in each batch. The game
-accepts values from 1 through 30.
+NumberOfActive sets how many bunkers receive fresh codes in each batch.
 
 | Attribute | Value |
 | --- | --- |
@@ -156,14 +152,15 @@ Key: `bunkerRepetitions`
 
 Path: [`playbackSettings`](#bunkerbroadcastfilebunkerbroadcastplaybacksettings).`bunkerRepetitions`
 
-BunkerRepetitions is the number of additional times the current bunker's Morse
-broadcast is played before playback moves to the next bunker.
+BunkerRepetitions counts additional playbacks for the current bunker before
+moving to the next.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `integer` |
 | Required | no |
 | Examples | `0` |
+| Constraints | `minimum=0`; `maximum=3` |
 
 ### BunkerBroadcastPlaybackSettings.dashDuration
 
@@ -178,6 +175,7 @@ DashDuration is the sound duration of one Morse dash, in seconds.
 | Type | `number` |
 | Required | no |
 | Examples | `1.5` |
+| Constraints | `minimum=0.1`; `maximum=5` |
 
 ### BunkerBroadcastPlaybackSettings.dotDuration
 
@@ -192,6 +190,7 @@ DotDuration is the sound duration of one Morse dot, in seconds.
 | Type | `number` |
 | Required | no |
 | Examples | `0.5` |
+| Constraints | `minimum=0.1`; `maximum=5` |
 
 ### BunkerBroadcastPlaybackSettings.messageRepetitions
 
@@ -199,13 +198,14 @@ Key: `messageRepetitions`
 
 Path: [`playbackSettings`](#bunkerbroadcastfilebunkerbroadcastplaybacksettings).`messageRepetitions`
 
-MessageRepetitions is the number of additional times a message is repeated.
+MessageRepetitions counts additional playbacks of the complete message.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `integer` |
 | Required | no |
 | Examples | `1` |
+| Constraints | `minimum=0`; `maximum=5` |
 
 ### BunkerBroadcastPlaybackSettings.pauseBetweenBunkers
 
@@ -221,6 +221,7 @@ seconds.
 | Type | `number` |
 | Required | no |
 | Examples | `6` |
+| Constraints | `minimum=0.5`; `maximum=10` |
 
 ### BunkerBroadcastPlaybackSettings.symbolGapDuration
 
@@ -236,6 +237,7 @@ seconds.
 | Type | `number` |
 | Required | no |
 | Examples | `0.4` |
+| Constraints | `minimum=0.1`; `maximum=5` |
 
 ### BunkerBroadcastPlaybackSettings.wordGapDuration
 
@@ -250,6 +252,7 @@ WordGapDuration is the pause between Morse words, in seconds.
 | Type | `number` |
 | Required | no |
 | Examples | `2.2` |
+| Constraints | `minimum=0.1`; `maximum=5` |
 
 ## BunkerBroadcastProxy
 
@@ -295,8 +298,7 @@ Key: `batchLifetimeLength`
 
 Path: [`schedulerSettings`](#bunkerbroadcastfilebunkerbroadcastschedulersettings).`batchLifetimeLength`
 
-BatchLifetimeLength is the batch lifetime in in-game minutes. Valid values are 1
-through 1000.
+BatchLifetimeLength sets how long a batch remains active in game minutes.
 
 | Attribute | Value |
 | --- | --- |
@@ -311,8 +313,7 @@ Key: `periods`
 
 Path: [`schedulerSettings`](#bunkerbroadcastfilebunkerbroadcastschedulersettings).`periods`
 
-Periods are in-game clock windows during which broadcasts may play. The start
-and end use HHMM strings, and a window may continue past midnight.
+Periods list in-game broadcast windows. A window may continue past midnight.
 
 | Attribute | Value |
 | --- | --- |
@@ -326,8 +327,7 @@ Key: `reportInterval`
 
 Path: [`schedulerSettings`](#bunkerbroadcastfilebunkerbroadcastschedulersettings).`reportInterval`
 
-ReportInterval is the scheduler report interval in in-game minutes. Valid values
-are 1 through 120.
+ReportInterval sets the time between scheduler reports in game minutes.
 
 | Attribute | Value |
 | --- | --- |
@@ -352,7 +352,8 @@ Key: `endTime`
 
 Path: [`schedulerSettings`](#bunkerbroadcastfilebunkerbroadcastschedulersettings).[`periods`](#bunkerbroadcastschedulersettingsperiods).`[]`.`endTime`
 
-EndTime is the window end as four digits in HHMM form, such as `1930`.
+EndTime closes the broadcast window at the specified in-game time in HHMM
+format.
 
 | Attribute | Value |
 | --- | --- |
@@ -367,7 +368,8 @@ Key: `startTime`
 
 Path: [`schedulerSettings`](#bunkerbroadcastfilebunkerbroadcastschedulersettings).[`periods`](#bunkerbroadcastschedulersettingsperiods).`[]`.`startTime`
 
-StartTime is the window start as four digits in HHMM form, such as `0700`.
+StartTime opens the broadcast window at the specified in-game time in HHMM
+format.
 
 | Attribute | Value |
 | --- | --- |

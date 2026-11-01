@@ -52,73 +52,95 @@ var schemaIndex struct {
 // SchemaInfo describes one embedded JSON Schema document.
 type SchemaInfo struct {
 	// Name is the schema name accepted by Read and Lookup.
-	Name string `json:"name" yaml:"name"`
+	Name string `json:"name"`
+
 	// Description describes the root configuration type represented by the schema.
-	Description string `json:"description" yaml:"description"`
+	Description string `json:"description"`
 }
 
 // SearchOptions limits schema searches and controls nested field traversal.
 type SearchOptions struct {
 	// Schema limits a search to one schema. An empty value searches all schemas.
-	Schema string `json:"schema,omitempty" yaml:"schema,omitempty"`
+	Schema string `json:"schema,omitempty"`
+
 	// IncludeNested includes fields below the root object. It defaults to false.
-	IncludeNested bool `json:"includeNested,omitempty" yaml:"includeNested,omitempty"`
+	IncludeNested bool `json:"includeNested,omitempty"`
 }
 
 // Field describes one property in an embedded JSON Schema document.
 type Field struct {
 	// Schema is the name of the schema containing this field.
-	Schema string `json:"schema" yaml:"schema"`
+	Schema string `json:"schema"`
+
 	// Name is the property name as written in the JSON document.
-	Name string `json:"name" yaml:"name"`
+	Name string `json:"name"`
+
 	// Path is the field's schema path; [] marks an array item and * a map value.
-	Path string `json:"path" yaml:"path"`
+	Path string `json:"path"`
+
 	// FieldSchema contains the property's modeled JSON Schema keywords.
 	FieldSchema
+
 	// Required reports whether the property is required by its parent object.
-	Required bool `json:"required" yaml:"required"`
+	Required bool `json:"required"`
 }
 
 // FieldSchema contains the modeled metadata and constraints for a property.
 type FieldSchema struct {
 	// Default is the schema's default value, when declared.
-	Default any `json:"default,omitempty" yaml:"default,omitempty"`
+	Default any `json:"default,omitempty"`
+
 	// Minimum is the inclusive lower bound for numeric values.
-	Minimum *float64 `json:"minimum,omitempty" yaml:"minimum,omitempty"`
+	Minimum *float64 `json:"minimum,omitempty"`
+
 	// Maximum is the inclusive upper bound for numeric values.
-	Maximum *float64 `json:"maximum,omitempty" yaml:"maximum,omitempty"`
+	Maximum *float64 `json:"maximum,omitempty"`
+
 	// MinLength is the minimum allowed string length.
-	MinLength *uint64 `json:"minLength,omitempty" yaml:"minLength,omitempty"`
+	MinLength *uint64 `json:"minLength,omitempty"`
+
 	// MaxLength is the maximum allowed string length.
-	MaxLength *uint64 `json:"maxLength,omitempty" yaml:"maxLength,omitempty"`
+	MaxLength *uint64 `json:"maxLength,omitempty"`
+
 	// MinItems is the minimum number of items allowed in an array.
-	MinItems *uint64 `json:"minItems,omitempty" yaml:"minItems,omitempty"`
+	MinItems *uint64 `json:"minItems,omitempty"`
+
 	// MaxItems is the maximum number of items allowed in an array.
-	MaxItems *uint64 `json:"maxItems,omitempty" yaml:"maxItems,omitempty"`
+	MaxItems *uint64 `json:"maxItems,omitempty"`
+
 	// AdditionalProperties declares whether an object accepts undeclared keys.
-	AdditionalProperties *bool `json:"additionalProperties,omitempty" yaml:"additionalProperties,omitempty"`
+	AdditionalProperties *bool `json:"additionalProperties,omitempty"`
+
 	// Items describes the schema applied to each array element.
-	Items *FieldSchema `json:"items,omitempty" yaml:"items,omitempty"`
+	Items *FieldSchema `json:"items,omitempty"`
+
 	// Description explains the property's purpose.
-	Description string `json:"description,omitempty" yaml:"description,omitempty"`
+	Description string `json:"description,omitempty"`
+
 	// Type is the JSON Schema type, such as object, array, or string.
-	Type string `json:"type,omitempty" yaml:"type,omitempty"`
+	Type string `json:"type,omitempty"`
+
 	// Reference is the referenced definition name, when the property uses $ref.
-	Reference string `json:"reference,omitempty" yaml:"reference,omitempty"`
+	Reference string `json:"reference,omitempty"`
+
 	// Enum lists the allowed values when the schema declares an enum.
-	Enum []any `json:"enum,omitempty" yaml:"enum,omitempty"`
+	Enum []any `json:"enum,omitempty"`
+
 	// Examples contains representative values declared by the schema.
-	Examples []any `json:"examples,omitempty" yaml:"examples,omitempty"`
+	Examples []any `json:"examples,omitempty"`
 }
 
 // schemaDocument contains document metadata and reusable type definitions.
 type schemaDocument struct {
 	// ID identifies this schema document.
 	ID string `json:"$id"`
+
 	// Schema is the JSON Schema dialect used by this document.
 	Schema string `json:"$schema"`
+
 	// Definitions contains named schema definitions from $defs.
 	Definitions map[string]schemaDefinition `json:"$defs"`
+
 	// Ref points to the definition representing the document root.
 	Ref string `json:"$ref"`
 }
@@ -127,42 +149,61 @@ type schemaDocument struct {
 type schemaDefinition struct {
 	// Description explains the configuration type or field.
 	Description string `json:"description"`
+
 	// Type retains the JSON Schema type value, including unions.
 	Type json.RawMessage `json:"type"`
+
 	// Ref points to a reusable definition when this node is a reference.
 	Ref string `json:"$ref"`
+
 	// Enum contains the values accepted by an enum constraint.
 	Enum []any `json:"enum"`
+
 	// Default is the schema's default value.
 	Default any `json:"default"`
+
 	// Examples contains representative values for this schema.
 	Examples []any `json:"examples"`
+
 	// Minimum is the inclusive lower bound for numeric values.
 	Minimum *float64 `json:"minimum"`
+
 	// Maximum is the inclusive upper bound for numeric values.
 	Maximum *float64 `json:"maximum"`
+
 	// MinLength is the minimum allowed string length.
 	MinLength *uint64 `json:"minLength"`
+
 	// MaxLength is the maximum allowed string length.
 	MaxLength *uint64 `json:"maxLength"`
+
 	// MinItems is the minimum number of items allowed in an array.
 	MinItems *uint64 `json:"minItems"`
+
 	// MaxItems is the maximum number of items allowed in an array.
 	MaxItems *uint64 `json:"maxItems"`
+
 	// Properties contains object fields keyed by their JSON names.
 	Properties map[string]schemaProperty `json:"properties"`
+
 	// Required lists properties required by this object.
 	Required []string `json:"required"`
+
 	// Items describes array elements.
 	Items *schemaProperty `json:"items"`
+
 	// PrefixItems describes schemas for tuple positions.
 	PrefixItems []schemaProperty `json:"prefixItems"`
+
 	// AnyOf contains alternative schemas accepted by anyOf.
 	AnyOf []schemaProperty `json:"anyOf"`
+
 	// OneOf contains alternative schemas accepted by oneOf.
 	OneOf []schemaProperty `json:"oneOf"`
+
 	// AllOf contains schemas whose constraints are combined.
 	AllOf []schemaProperty `json:"allOf"`
+
 	// AdditionalProperties retains the schema or boolean policy for extra keys.
 	AdditionalProperties json.RawMessage `json:"additionalProperties"`
 }
@@ -246,6 +287,7 @@ func Lookup(
 	if err != nil {
 		return Field{}, err
 	}
+
 	if settings.Schema != "" && settings.Schema != schemaName {
 		return Field{}, fmt.Errorf("%w: schema option conflicts with lookup schema", ErrInvalidSearchOptions)
 	}
@@ -256,6 +298,7 @@ func Lookup(
 	}
 
 	var found Field
+
 	for _, field := range fields {
 		if field.Name != key {
 			continue
@@ -295,7 +338,9 @@ func Search(query string, options ...SearchOptions) ([]Field, error) {
 	if query == "" {
 		return []Field{}, nil
 	}
+
 	query = strings.ToLower(query)
+
 	if err := loadSchemaIndex(); err != nil {
 		return nil, err
 	}
@@ -318,6 +363,7 @@ func Search(query string, options ...SearchOptions) ([]Field, error) {
 
 	scored := make([]scoredField, 0)
 	expansions := searchExpansionsFor(query)
+
 	for _, entry := range entries {
 		fields, fieldsErr := fieldsFromEntry(entry, settings.IncludeNested)
 		if fieldsErr != nil {
@@ -329,6 +375,7 @@ func Search(query string, options ...SearchOptions) ([]Field, error) {
 			if literalMatched {
 				score, _ = fieldMatchScore(query, field)
 				scored = append(scored, scoredField{field: field, score: score, tier: 2})
+
 				continue
 			}
 
@@ -343,8 +390,10 @@ func Search(query string, options ...SearchOptions) ([]Field, error) {
 					score = weightedScore
 				}
 			}
+
 			if score > 0 {
 				scored = append(scored, scoredField{field: field, score: score, tier: 1})
+
 				continue
 			}
 
@@ -358,9 +407,11 @@ func Search(query string, options ...SearchOptions) ([]Field, error) {
 		if scored[left].tier != scored[right].tier {
 			return scored[left].tier > scored[right].tier
 		}
+
 		if scored[left].score != scored[right].score {
 			return scored[left].score > scored[right].score
 		}
+
 		if scored[left].field.Schema != scored[right].field.Schema {
 			return scored[left].field.Schema < scored[right].field.Schema
 		}

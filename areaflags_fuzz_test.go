@@ -19,12 +19,14 @@ func FuzzDecodeTGAMask(f *testing.F) {
 	if err != nil {
 		f.Fatalf("create TGA fuzz seed: %v", err)
 	}
+
 	mask.Pixels = []byte{0, 64, 128, 255}
 
 	seed, err := EncodeTGAMask(mask)
 	if err != nil {
 		f.Fatalf("encode TGA fuzz seed: %v", err)
 	}
+
 	f.Add(seed)
 	f.Add([]byte{})
 	f.Add(make([]byte, 18))
@@ -38,6 +40,7 @@ func FuzzDecodeTGAMask(f *testing.F) {
 		if err != nil {
 			return
 		}
+
 		if err := validateMaskPixelBuffer(decoded); err != nil {
 			t.Fatalf("decoded TGA mask has invalid pixel buffer: %v", err)
 		}
@@ -51,6 +54,7 @@ func FuzzDecodeTGAMask(f *testing.F) {
 		if err != nil {
 			t.Fatalf("decode encoded TGA mask: %v", err)
 		}
+
 		if !reflect.DeepEqual(decoded, roundTripped) {
 			t.Fatal("TGA mask changed after encode/decode round trip")
 		}
@@ -77,6 +81,7 @@ func FuzzDecodeAreaFlagsMap(f *testing.F) {
 	if err != nil {
 		f.Fatalf("encode area flags fuzz seed: %v", err)
 	}
+
 	f.Add(seedData)
 	f.Add([]byte{})
 	f.Add(make([]byte, areaFlagsFixedHeaderSize+areaFlagsSectionBitsSize))
@@ -101,6 +106,7 @@ func FuzzDecodeAreaFlagsMap(f *testing.F) {
 		if err != nil {
 			t.Fatalf("decode encoded area flags map: %v", err)
 		}
+
 		if !reflect.DeepEqual(decoded, roundTripped) {
 			t.Fatal("area flags map changed after encode/decode round trip")
 		}
@@ -124,6 +130,7 @@ func areaFlagsOverflowHeader() []byte {
 		data[areaFlagsUsageBitsOffset:areaFlagsUsageBitsOffset+areaFlagsSectionBitsSize],
 		32,
 	)
+
 	return data
 }
 
@@ -135,5 +142,6 @@ func tgaFuzzInputTooLarge(data []byte) bool {
 
 	width := uint64(binary.LittleEndian.Uint16(data[12:14]))
 	height := uint64(binary.LittleEndian.Uint16(data[14:16]))
+
 	return width*height > maxFuzzTGAPixels
 }

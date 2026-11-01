@@ -26,7 +26,7 @@
           "type": "integer"
         },
         "min": {
-          "description": "Min is the lower number of instances for this child type when the event's limit mode applies bounds per child.\nAmbient spawners use this value as a relative weight when selecting among child types.",
+          "description": "Min is the lower number of instances for this child type when the event's limit mode applies bounds per child. Ambient spawners use this value as a relative weight when selecting among child types.",
           "examples": [
             100
           ],
@@ -64,7 +64,7 @@
       "description": "EventDef configures one dynamic event and the rules CE uses to place, populate, retain, and replenish its instances.",
       "properties": {
         "active": {
-          "description": "Active enables or disables spawning for this event (`1` or `0`).",
+          "description": "Active controls whether CE spawns instances of this event.",
           "enum": [
             0,
             1
@@ -79,14 +79,14 @@
           "description": "Children define the entity classes or objects created by this event and any per-child count or loot limits."
         },
         "cleanupradius": {
-          "description": "CleanupRadius controls when an event zone may clean up its spawned entities.\nAmbient zones remain active while a player is within this radius.",
+          "description": "CleanupRadius sets the cleanup distance in meters. An ambient zone stays active while a player is within it.",
           "examples": [
             120
           ],
           "type": "integer"
         },
         "distanceradius": {
-          "description": "DistanceRadius controls the distance condition for placing event instances.\nFor ambient zone events, it is the player distance at which a zone becomes eligible to spawn its entities.",
+          "description": "DistanceRadius sets the placement distance in meters. For ambient zones it controls how close a player must be for the zone to become eligible to spawn entities.",
           "examples": [
             80
           ],
@@ -97,14 +97,14 @@
           "description": "Flags control event cleanup and initial-spawn behavior."
         },
         "lifetime": {
-          "description": "Lifetime is how long an event instance may remain active before it expires, in seconds.\nEntity lifetime may also be controlled by its type entry.",
+          "description": "Lifetime is how long an event instance may remain active before it expires, in seconds. Entity lifetime may also be controlled by its type entry.",
           "examples": [
             33
           ],
           "type": "integer"
         },
         "limit": {
-          "description": "Limit selects how Min and Max apply to the child entries and their combined event count.",
+          "description": "Limit selects how CE interprets population bounds for the event and its children. Some ambient events use child minima as selection weights.",
           "examples": [
             "mixed"
           ],
@@ -125,7 +125,7 @@
           "type": "integer"
         },
         "name": {
-          "description": "Name is the event identifier referenced by position and group data.",
+          "description": "Name identifies this event in cfgeventspawns.xml and in secondary event references.",
           "examples": [
             "AmbientFox"
           ],
@@ -153,7 +153,7 @@
           "type": "integer"
         },
         "saferadius": {
-          "description": "SafeRadius is the minimum clearance used by CE's event placement rules.",
+          "description": "SafeRadius sets the clearance in meters used during event placement.",
           "examples": [
             0
           ],
@@ -217,36 +217,13 @@
       "description": "EventsFile configures Central Economy dynamic events such as vehicle spawns, crash sites, and ambient animal zones.",
       "properties": {
         "event": {
-          "description": "Events are the dynamic event definitions processed by CE.",
+          "description": "Events define the rules for each named dynamic event.",
           "items": {
             "$ref": "#/$defs/EventDef"
           },
           "type": "array"
-        },
-        "events": {
-          "$ref": "#/$defs/xml_Name",
-          "description": "XMLName identifies the required `<events>` document root."
         }
       },
-      "required": [
-        "events"
-      ],
-      "type": "object"
-    },
-    "xml_Name": {
-      "additionalProperties": false,
-      "properties": {
-        "Local": {
-          "type": "string"
-        },
-        "Space": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "Space",
-        "Local"
-      ],
       "type": "object"
     }
   },

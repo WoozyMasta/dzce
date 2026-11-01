@@ -685,6 +685,7 @@ func mergeGameplayGearPresetsValue(current any, incoming any) (any, error) {
 	}
 
 	*left = append(*left, (*right)...)
+
 	return left, nil
 }
 
@@ -701,6 +702,7 @@ func mergeObjectSpawnerValue(current any, incoming any) (any, error) {
 	}
 
 	left.Objects = append(left.Objects, right.Objects...)
+
 	return left, nil
 }
 

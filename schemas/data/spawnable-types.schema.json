@@ -11,10 +11,7 @@
       "description": "NamedRef stores the name attribute used by CE reference elements such as usage, category, tag, value, type, and group.",
       "properties": {
         "name": {
-          "description": "Name is the identifier referenced by the containing CE element.",
-          "examples": [
-            "Bandage"
-          ],
+          "description": "Name refers to an entry in the dictionary selected by the parent element.",
           "type": "string"
         }
       },
@@ -28,7 +25,7 @@
       "description": "SpawnableAttachment defines one attachment-generation rule for an item.",
       "properties": {
         "chance": {
-          "description": "Chance is the probability, from 0 to 1, that this attachment rule is selected.",
+          "description": "Chance is the probability of applying this attachment rule.",
           "examples": [
             0.2
           ],
@@ -44,7 +41,7 @@
           "type": "array"
         },
         "preset": {
-          "description": "Preset names an attachment preset from cfgrandompresets.xml.\nWhen set, the preset provides the candidate items for this attachment rule.",
+          "description": "Preset names an attachment preset from cfgrandompresets.xml. When set, the preset provides the candidate items for this attachment rule.",
           "examples": [
             "headtorches"
           ],
@@ -58,7 +55,7 @@
       "description": "SpawnableCargo defines one cargo-generation rule for an item.",
       "properties": {
         "chance": {
-          "description": "Chance is the probability, from 0 to 1, that this cargo rule is selected.",
+          "description": "Chance is the probability of applying this cargo rule.",
           "examples": [
             0.6
           ],
@@ -74,7 +71,7 @@
           "type": "array"
         },
         "preset": {
-          "description": "Preset names a cargo preset from cfgrandompresets.xml.\nWhen set, the preset provides the candidate items for this cargo rule.",
+          "description": "Preset names a cargo preset from cfgrandompresets.xml. When set, the preset provides the candidate items for this cargo rule.",
           "examples": [
             "mixArmy"
           ],
@@ -88,7 +85,7 @@
       "description": "SpawnableItem is one item candidate in cargo, attachment, or random-preset rules.",
       "properties": {
         "attachments": {
-          "description": "Attachments defines items that may be attached to this item.",
+          "description": "Attachments define items that may be attached to this item.",
           "items": {
             "$ref": "#/$defs/SpawnableAttachment"
           },
@@ -102,7 +99,7 @@
           "type": "array"
         },
         "chance": {
-          "description": "Chance is a probability from 0 to 1, or a percentage weight\nwhen the explicit chance values in its parent group use the 0 to 100 scale.",
+          "description": "Chance controls selection within the parent group. When a sibling value exceeds one, dzce checks the group as percentage weights. Engine normalization is unconfirmed.",
           "examples": [
             0.11
           ],
@@ -111,7 +108,7 @@
         },
         "damage": {
           "$ref": "#/$defs/SpawnableMinMax",
-          "description": "Damage sets the health range for this item when it is spawned."
+          "description": "Damage defines the damage range for this candidate when spawned."
         },
         "name": {
           "description": "Name is the game class name of the candidate item.",
@@ -128,17 +125,17 @@
     },
     "SpawnableMinMax": {
       "additionalProperties": false,
-      "description": "SpawnableMinMax stores a lower and upper bound used to randomize a numeric property when an item is created.",
+      "description": "SpawnableMinMax defines the damage range supplied for a spawned item.",
       "properties": {
         "max": {
-          "description": "Max is the inclusive upper bound for the generated property.",
+          "description": "Max is the upper damage bound supplied for the spawned item.",
           "examples": [
             0.32
           ],
           "type": "number"
         },
         "min": {
-          "description": "Min is the inclusive lower bound for the generated property.",
+          "description": "Min is the lower damage bound supplied for the spawned item.",
           "examples": [
             0
           ],
@@ -152,14 +149,14 @@
       "description": "SpawnableTypeDef defines randomized cargo and attachment contents for one item class.",
       "properties": {
         "attachments": {
-          "description": "Attachments defines the items or named preset that can be attached to this item.\nDefining attachments in an override replaces the original attachment rules for this type.",
+          "description": "Attachments define the items or named preset that can be attached to this item. Defining attachments in an override replaces the original attachment rules for this type.",
           "items": {
             "$ref": "#/$defs/SpawnableAttachment"
           },
           "type": "array"
         },
         "cargo": {
-          "description": "Cargo defines the items or named preset that can be generated inside this item's cargo.\nDefining cargo in an override replaces the original cargo rules for this type.",
+          "description": "Cargo defines the items or named preset that can be generated inside this item's cargo. Defining cargo in an override replaces the original cargo rules for this type.",
           "items": {
             "$ref": "#/$defs/SpawnableCargo"
           },
@@ -167,7 +164,7 @@
         },
         "damage": {
           "$ref": "#/$defs/SpawnableMinMax",
-          "description": "Damage sets the minimum and maximum health for the spawned item.\nIn an override file, this setting affects only new or redefined types."
+          "description": "Damage defines the damage range for new instances of this class. During a dzce merge, a supplied range replaces the previous range."
         },
         "hoarder": {
           "$ref": "#/$defs/EmptyElement",
@@ -181,7 +178,7 @@
           "type": "string"
         },
         "tag": {
-          "description": "Tags attach named filters used to select compatible spawn presets.",
+          "description": "Tags list the named tags attached to this class's spawn rules.",
           "items": {
             "$ref": "#/$defs/NamedRef"
           },
@@ -189,7 +186,7 @@
         },
         "unique": {
           "$ref": "#/$defs/EmptyElement",
-          "description": "Unique marks this type's spawn rules as unique. In an override file, this flag replaces the original type's flag set."
+          "description": "Unique marks this spawn entry as unique. During a dzce merge, supplying either flag replaces both the hoarder and unique flags for the class."
         }
       },
       "required": [
@@ -201,10 +198,6 @@
       "additionalProperties": false,
       "description": "SpawnableTypesFile defines which cargo items and attachments may be created when CE spawns an item, vehicle, or other configured class.",
       "properties": {
-        "spawnabletypes": {
-          "$ref": "#/$defs/xml_Name",
-          "description": "XMLName identifies the required `<spawnabletypes>` document root."
-        },
         "type": {
           "description": "Types map game classes to their cargo and attachment generation rules.",
           "items": {
@@ -213,25 +206,6 @@
           "type": "array"
         }
       },
-      "required": [
-        "spawnabletypes"
-      ],
-      "type": "object"
-    },
-    "xml_Name": {
-      "additionalProperties": false,
-      "properties": {
-        "Local": {
-          "type": "string"
-        },
-        "Space": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "Space",
-        "Local"
-      ],
       "type": "object"
     }
   },

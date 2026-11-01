@@ -5,10 +5,7 @@
       "description": "NamedRef stores the name attribute used by CE reference elements such as usage, category, tag, value, type, and group.",
       "properties": {
         "name": {
-          "description": "Name is the identifier referenced by the containing CE element.",
-          "examples": [
-            "Bandage"
-          ],
+          "description": "Name refers to an entry in the dictionary selected by the parent element.",
           "type": "string"
         }
       },
@@ -29,7 +26,7 @@
           "type": "array"
         },
         "cost": {
-          "description": "Cost is the economy cost assigned to spawning this class and is used when the CE schedules eligible types for replenishment.",
+          "description": "Cost is a scheduling input for replenishing this class. Its weighting formula is undocumented.",
           "examples": [
             100
           ],
@@ -68,14 +65,14 @@
           "type": "integer"
         },
         "quantmax": {
-          "description": "QuantityMax is the maximum fill percentage for items with a variable quantity, such as magazines, food, or liquid containers.",
+          "description": "QuantityMax sets the upper fill percentage for items with variable quantity. Use -1 to leave it unspecified.",
           "examples": [
             -1
           ],
           "type": "integer"
         },
         "quantmin": {
-          "description": "QuantityMin is the minimum fill percentage for items with a variable quantity, such as magazines, food, or liquid containers.",
+          "description": "QuantityMin sets the lower fill percentage for items with variable quantity. Use -1 to leave it unspecified.",
           "examples": [
             -1
           ],
@@ -96,14 +93,14 @@
           "type": "array"
         },
         "usage": {
-          "description": "Usages identify the location contexts in which the item may spawn, such as military or town. Names must be defined in cfglimitsdefinition.xml.",
+          "description": "Usages filter spawn locations by purpose. Base names come from cfglimitsdefinition.xml. User-defined groups are listed separately in cfglimitsdefinitionuser.xml.",
           "items": {
             "$ref": "#/$defs/NamedRef"
           },
           "type": "array"
         },
         "value": {
-          "description": "Values classify the item's tier or special status and can constrain its spawn locations. Names must be defined in cfglimitsdefinition.xml.",
+          "description": "Values filter spawn locations by tier or special status. Base names come from cfglimitsdefinition.xml. User-defined groups are listed separately in cfglimitsdefinitionuser.xml.",
           "items": {
             "$ref": "#/$defs/NamedRef"
           },
@@ -198,31 +195,8 @@
             "$ref": "#/$defs/TypeDef"
           },
           "type": "array"
-        },
-        "types": {
-          "$ref": "#/$defs/xml_Name",
-          "description": "XMLName identifies the required `<types>` document root."
         }
       },
-      "required": [
-        "types"
-      ],
-      "type": "object"
-    },
-    "xml_Name": {
-      "additionalProperties": false,
-      "properties": {
-        "Local": {
-          "type": "string"
-        },
-        "Space": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "Space",
-        "Local"
-      ],
       "type": "object"
     }
   },

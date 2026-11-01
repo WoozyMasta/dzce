@@ -14,18 +14,21 @@ import (
 
 func ExampleDecode() {
 	kind := dzce.DetectKind("db/types.xml")
+
 	value, err := dzce.Decode(kind, []byte(`<types/>`))
 	if err != nil {
 		panic(err)
 	}
 
 	typesFile := value.(*dzce.TypesFile)
+
 	encoded, err := dzce.Encode(kind, typesFile)
 	if err != nil {
 		panic(err)
 	}
 
 	fmt.Println(kind, len(typesFile.Types), len(encoded) > 0)
+
 	// Output: bi.ce.db.types 0 true
 }
 
@@ -40,6 +43,7 @@ func ExampleLoadFile() {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		panic(err)
 	}
+
 	if err := os.WriteFile(path, []byte(`<types/>`), 0o600); err != nil {
 		panic(err)
 	}
@@ -50,6 +54,7 @@ func ExampleLoadFile() {
 	}
 
 	fmt.Printf("%s %T\n", kind, value)
+
 	// Output: bi.ce.db.types *dzce.TypesFile
 }
 
@@ -72,6 +77,7 @@ func ExampleLoadFileAs() {
 
 	presets := value.(*dzce.GameplayGearPresetsFile)
 	fmt.Println(len(*presets), (*presets)[0].Name)
+
 	// Output: 1 Survivor
 }
 
@@ -81,6 +87,7 @@ func ExampleValidateContent() {
 		[]byte(`{"version":`),
 	)
 	fmt.Println(result.Status, result.ErrorCount, len(result.Diagnostics) > 0)
+
 	// Output: invalid 1 true
 }
 
@@ -104,11 +111,13 @@ func ExampleBuildAreaFlagsFromCEProjectMasks() {
 	}
 
 	fmt.Println(mapFile.Header.LayerWidth, len(encoded) > 0)
+
 	// Output: 8 true
 }
 
 func ExampleRegisterMaskImageCodec() {
 	const format = "example-mask"
+
 	if err := dzce.RegisterMaskImageCodec(format, dzce.MaskImageCodec{
 		Decode: func([]byte) (*dzce.MaskImage, error) {
 			return &dzce.MaskImage{
@@ -120,6 +129,7 @@ func ExampleRegisterMaskImageCodec() {
 	}); err != nil {
 		panic(err)
 	}
+
 	defer dzce.UnregisterMaskImageCodec(format)
 
 	mask, detectedFormat, err := dzce.DecodeMaskImage([]byte("custom image data"))
@@ -128,6 +138,7 @@ func ExampleRegisterMaskImageCodec() {
 	}
 
 	fmt.Println(detectedFormat, mask.Width, mask.Height)
+
 	// Output: example-mask 1 1
 }
 
@@ -142,6 +153,7 @@ func ExampleLoadMergedEconomyCore() {
 	if err := os.MkdirAll(coreDir, 0o700); err != nil {
 		panic(err)
 	}
+
 	if err := os.WriteFile(
 		filepath.Join(dir, "cfgeconomycore.xml"),
 		[]byte(`<economycore><ce folder="db"><file name="types.xml" type="types"/></ce></economycore>`),
@@ -149,6 +161,7 @@ func ExampleLoadMergedEconomyCore() {
 	); err != nil {
 		panic(err)
 	}
+
 	if err := os.WriteFile(filepath.Join(coreDir, "types.xml"), []byte(`<types/>`), 0o600); err != nil {
 		panic(err)
 	}
@@ -164,5 +177,6 @@ func ExampleLoadMergedEconomyCore() {
 	}
 
 	fmt.Println(len(merged.Sources), len(value.(*dzce.TypesFile).Types))
+
 	// Output: 1 0
 }

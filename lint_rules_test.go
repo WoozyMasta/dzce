@@ -15,6 +15,7 @@ func TestNewLintProviderRegistersCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewLintProvider() error: %v", err)
 	}
+
 	engine, err := linting.NewEngine(provider)
 	if err != nil {
 		t.Fatalf("linting.NewEngine() error: %v", err)
@@ -46,6 +47,7 @@ func TestProviderConvertsFindings(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("len(got)=%d, want 1", len(got))
 	}
+
 	if got[0].RuleID != LintRuleID(CodeGlobalsInvalidTypeTag) {
 		t.Fatalf("RuleID=%q, want %q", got[0].RuleID, LintRuleID(CodeGlobalsInvalidTypeTag))
 	}

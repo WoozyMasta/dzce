@@ -123,6 +123,7 @@ func (header AreaFlagsHeader) LayerByteSize() (int, error) {
 
 	totalPixels := uint64(header.LayerWidth) * uint64(header.LayerHeight)
 	totalBytes := (totalPixels + 7) / 8
+
 	if totalBytes > uint64(^uint(0)>>1) {
 		return 0, errors.New("layer byte size overflow")
 	}
@@ -237,6 +238,7 @@ func (img *MaskImage) Set(x uint32, y uint32, value byte) error {
 	}
 
 	img.Pixels[index] = value
+
 	return nil
 }
 
@@ -270,6 +272,7 @@ func (img *MaskImage) ToGrayImage() (*image.Gray, error) {
 
 	gray := image.NewGray(image.Rect(0, 0, int(img.Width), int(img.Height)))
 	copy(gray.Pix, img.Pixels)
+
 	return gray, nil
 }
 
@@ -282,6 +285,7 @@ func MaskFromImage(source image.Image) (*MaskImage, error) {
 	bounds := source.Bounds()
 	width := bounds.Dx()
 	height := bounds.Dy()
+
 	if width <= 0 || height <= 0 {
 		return nil, fmt.Errorf("invalid decoded image size %dx%d", width, height)
 	}
@@ -296,6 +300,7 @@ func MaskFromImage(source image.Image) (*MaskImage, error) {
 	}
 
 	index := 0
+
 	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
 		for x := bounds.Min.X; x < bounds.Max.X; x++ {
 			r, g, b, _ := source.At(x, y).RGBA()

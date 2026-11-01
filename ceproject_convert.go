@@ -22,6 +22,18 @@ const (
 	ceProjectValueOnlyRasterXOffset = 0
 )
 
+// territoryZoneKey identifies a zone by all exported attributes within a territory type.
+type territoryZoneKey struct {
+	color string                 // Parent color, which may repeat across territories.
+	zone  CEProjectTerritoryZone // Exported attributes only, with D cleared.
+}
+
+// territoryZoneSource retains the original owner and the editor-only zone attribute.
+type territoryZoneSource struct {
+	owner *CEProjectTerritory // Nil for an ambiguous match.
+	d     string              // Original attribute, including absence.
+}
+
 // BuildAreaFlagsFromCEProjectLayerDir builds `areaflags.map` from CEProject config
 // and `layers/*.tga` masks (mapped by `<layer name>.tga`).
 func BuildAreaFlagsFromCEProjectLayerDir(
@@ -74,6 +86,7 @@ func BuildAreaFlagsFromCEProjectMasks(
 
 	usageBits := inferUsageBitCount(config)
 	valueBits := inferValueBitCount(config)
+
 	layerByteSize, err := (AreaFlagsHeader{
 		LayerWidth:  layerSize,
 		LayerHeight: layerSize,
@@ -151,6 +164,7 @@ func BuildAreaFlagsFromCEProjectMasks(
 		}
 
 		usageOffset, valueOffset := ceProjectRasterOffsets(usageFlags, valueFlags)
+
 		for y := range layerSize {
 			for x := range layerSize {
 				pixel, readErr := mask.At(x, y)
@@ -174,6 +188,7 @@ func BuildAreaFlagsFromCEProjectMasks(
 				)
 
 				mapY := layerSize - 1 - y
+
 				for bit := range usageBits {
 					if usageFlags&(uint32(1)<<bit) == 0 {
 						continue
@@ -313,10 +328,12 @@ func ExportCEProjectLayerMasksFromAreaFlags(
 		// Keep them empty on projection.
 		if usageFlags == 0 && valueFlags == 0 {
 			output[name] = mask
+
 			continue
 		}
 
 		usageOffset, valueOffset := ceProjectRasterOffsets(usageFlags, valueFlags)
+
 		for y := range file.Header.LayerHeight {
 			for x := range file.Header.LayerWidth {
 				usageOK := usageFlags == 0
@@ -334,6 +351,7 @@ func ExportCEProjectLayerMasksFromAreaFlags(
 				)
 
 				mapY := file.Header.LayerHeight - 1 - y
+
 				if usageFlags != 0 {
 					if !usageXOK {
 						usageOK = false
@@ -355,6 +373,7 @@ func ExportCEProjectLayerMasksFromAreaFlags(
 
 							if !set {
 								usageOK = false
+
 								break
 							}
 
@@ -373,6 +392,7 @@ func ExportCEProjectLayerMasksFromAreaFlags(
 							}
 
 							index := file.Header.UsageBits + bit
+
 							set, readErr := getPackedBit(
 								file.Layers[index].Bits,
 								file.Header.LayerWidth,
@@ -385,6 +405,7 @@ func ExportCEProjectLayerMasksFromAreaFlags(
 
 							if !set {
 								valueOK = false
+
 								break
 							}
 
@@ -535,9 +556,11 @@ func SaveCEProjectLayerMasksToDirWithOptions(
 	)
 	blankPath := filepath.Join(dir, blankLayerName+extension)
 	blankSourceName := ""
+
 	for _, name := range names {
 		if blankByName[name] {
 			blankSourceName = name
+
 			break
 		}
 	}
@@ -587,6 +610,7 @@ func ExtractTerritoryFilesFromCEProjectConfig(
 		}
 
 		file := &TerritoryFile{}
+
 		for _, territory := range item.Territories {
 			block := TerritoryBlock{
 				Color: strings.TrimSpace(territory.Color),
@@ -615,7 +639,8 @@ func ExtractTerritoryFilesFromCEProjectConfig(
 }
 
 // ApplyTerritoryFilesToCEProjectConfig writes `*_territories.xml` payloads
-// into CEProject territory list.
+// into the CEProject territory list. Unambiguous template matches retain
+// their editor-only name, visibility and zone attributes.
 func ApplyTerritoryFilesToCEProjectConfig(
 	config *CEProjectConfigFile,
 	files map[string]*TerritoryFile,
@@ -635,7 +660,15 @@ func ApplyTerritoryFilesToCEProjectConfig(
 
 	sort.Strings(keys)
 
-	config.TerritoryTypeList.Types = config.TerritoryTypeList.Types[:0]
+	templates := make(map[string][]CEProjectTerritory)
+
+	for _, item := range config.TerritoryTypeList.Types {
+		name := strings.TrimSpace(item.Name)
+		templates[name] = append(templates[name], item.Territories...)
+	}
+
+	config.TerritoryTypeList.Types = make([]CEProjectTerritoryType, 0, len(keys))
+
 	for _, key := range keys {
 		name := strings.TrimSuffix(strings.TrimSpace(key), ".xml")
 		if name == "" {
@@ -648,6 +681,7 @@ func ApplyTerritoryFilesToCEProjectConfig(
 		}
 
 		item := CEProjectTerritoryType{Name: name}
+
 		for territoryIndex, block := range source.Territories {
 			color := strings.TrimSpace(block.Color)
 			if color == "" {
@@ -676,7 +710,74 @@ func ApplyTerritoryFilesToCEProjectConfig(
 			item.Territories = append(item.Territories, territory)
 		}
 
+		restoreTerritoryMetadata(item.Territories, templates[name])
+
 		config.TerritoryTypeList.Types = append(config.TerritoryTypeList.Types, item)
+	}
+}
+
+// indexTerritoryZones marks duplicate tuples as ambiguous instead of picking an arbitrary owner.
+func indexTerritoryZones(territories []CEProjectTerritory) map[territoryZoneKey]territoryZoneSource {
+	index := make(map[territoryZoneKey]territoryZoneSource)
+
+	for i := range territories {
+		owner := &territories[i]
+		color := strings.TrimSpace(owner.Color)
+
+		for j := range owner.Zones {
+			key := territoryZoneKey{color: color, zone: owner.Zones[j]}
+			source := territoryZoneSource{owner: owner, d: key.zone.D}
+			key.zone.D = ""
+
+			if _, duplicate := index[key]; duplicate {
+				source = territoryZoneSource{}
+			}
+
+			index[key] = source
+		}
+	}
+
+	return index
+}
+
+// restoreTerritoryMetadata matches full exported tuples in both directions.
+// A reordered zone keeps D. A split or merged territory cannot inherit a label.
+func restoreTerritoryMetadata(current, template []CEProjectTerritory) {
+	if len(template) == 0 || len(current) == 0 {
+		return
+	}
+
+	previous := indexTerritoryZones(template)
+	incoming := indexTerritoryZones(current)
+
+	for i := range current {
+		var owner *CEProjectTerritory
+
+		territory := &current[i]
+		matched := 0
+
+		for j := range territory.Zones {
+			key := territoryZoneKey{color: territory.Color, zone: territory.Zones[j]}
+			source := previous[key]
+
+			if source.owner == nil || incoming[key].owner == nil {
+				continue
+			}
+
+			territory.Zones[j].D = source.d
+			if owner == nil {
+				owner = source.owner
+			}
+
+			if source.owner == owner {
+				matched++
+			}
+		}
+
+		if owner != nil && matched == len(territory.Zones) && matched == len(owner.Zones) {
+			territory.Name = owner.Name
+			territory.Visible = owner.Visible
+		}
 	}
 }
 
@@ -855,6 +956,7 @@ func indexMaskFilesByBaseName(dir string) (map[string]string, error) {
 	output := make(map[string]string, len(names))
 	for _, name := range names {
 		path := filepath.Join(dir, name)
+
 		info, statErr := os.Lstat(path)
 		if statErr != nil {
 			return nil, fmt.Errorf("stat CEProject layer path %q: %w", path, statErr)
@@ -871,14 +973,17 @@ func indexMaskFilesByBaseName(dir string) (map[string]string, error) {
 
 		base := strings.TrimSuffix(name, ext)
 		base = strings.TrimSpace(base)
+
 		if base == "" {
 			continue
 		}
 
 		key := strings.ToLower(base)
 		currentPath, exists := output[key]
+
 		if !exists {
 			output[key] = path
+
 			continue
 		}
 

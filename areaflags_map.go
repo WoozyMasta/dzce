@@ -26,7 +26,9 @@ func DecodeAreaFlagsMap(data []byte) (*AreaFlagsMapFile, error) {
 		LayerHeight: binary.LittleEndian.Uint32(data[4:8]),
 		WorldWidth:  binary.LittleEndian.Uint32(data[8:12]),
 		WorldHeight: binary.LittleEndian.Uint32(data[12:16]),
-		UsageBits:   binary.LittleEndian.Uint32(data[areaFlagsUsageBitsOffset : areaFlagsUsageBitsOffset+areaFlagsSectionBitsSize]),
+		UsageBits: binary.LittleEndian.Uint32(
+			data[areaFlagsUsageBitsOffset : areaFlagsUsageBitsOffset+areaFlagsSectionBitsSize],
+		),
 	}
 
 	layerByteSize, err := header.LayerByteSize()
@@ -64,10 +66,12 @@ func DecodeAreaFlagsMap(data []byte) (*AreaFlagsMapFile, error) {
 			usageLayout.sectionByteSize,
 		)
 	}
+
 	usageDataEnd := usageDataStart + usageLayout.sectionByteSize
 
 	usageData := data[usageDataStart:usageDataEnd]
 	valueBitsStart := usageDataEnd
+
 	if areaFlagsSectionBitsSize > len(data)-valueBitsStart {
 		return nil, fmt.Errorf(
 			"area flags payload too short for value bit depth marker: payload=%d need=%d",
@@ -75,6 +79,7 @@ func DecodeAreaFlagsMap(data []byte) (*AreaFlagsMapFile, error) {
 			areaFlagsSectionBitsSize,
 		)
 	}
+
 	valueBitsEnd := valueBitsStart + areaFlagsSectionBitsSize
 
 	valueBits := binary.LittleEndian.Uint32(data[valueBitsStart:valueBitsEnd])
@@ -83,7 +88,9 @@ func DecodeAreaFlagsMap(data []byte) (*AreaFlagsMapFile, error) {
 	}
 
 	var valueLayout areaFlagsWordLayout
+
 	valueDataStart := valueBitsEnd
+
 	if valueBits != 0 {
 		valueLayout, err = newAreaFlagsWordLayout(
 			header.LayerWidth,
@@ -102,6 +109,7 @@ func DecodeAreaFlagsMap(data []byte) (*AreaFlagsMapFile, error) {
 			valueLayout.sectionByteSize,
 		)
 	}
+
 	valueDataEnd := valueDataStart + valueLayout.sectionByteSize
 
 	if valueDataEnd != len(data) {
@@ -120,6 +128,7 @@ func DecodeAreaFlagsMap(data []byte) (*AreaFlagsMapFile, error) {
 
 	layerCount := int(layerCount64)
 	layers := make([]AreaFlagsLayer, layerCount)
+
 	for index := range layers {
 		layers[index].Bits = make([]byte, layerByteSize)
 	}
@@ -232,6 +241,7 @@ func EncodeAreaFlagsMap(value *AreaFlagsMapFile) ([]byte, error) {
 	}
 
 	var valueLayout areaFlagsWordLayout
+
 	if valueBits != 0 {
 		valueLayout, err = newAreaFlagsWordLayout(
 			value.Header.LayerWidth,
@@ -275,11 +285,13 @@ func EncodeAreaFlagsMap(value *AreaFlagsMapFile) ([]byte, error) {
 	valueBitsStart := usageDataEnd
 	valueBitsEnd := valueBitsStart + areaFlagsSectionBitsSize
 	binary.LittleEndian.PutUint32(output[valueBitsStart:valueBitsEnd], valueBits)
+
 	valueData := output[valueBitsEnd:]
 
 	for y := uint32(0); y < value.Header.LayerHeight; y++ {
 		for x := uint32(0); x < value.Header.LayerWidth; x++ {
 			usageValue := uint32(0)
+
 			for bit := uint32(0); bit < value.Header.UsageBits; bit++ {
 				set, readErr := getPackedBit(
 					value.Layers[bit].Bits,
@@ -305,8 +317,10 @@ func EncodeAreaFlagsMap(value *AreaFlagsMapFile) ([]byte, error) {
 			}
 
 			valueValue := uint32(0)
+
 			for bit := range valueBits {
 				layerIndex := value.Header.UsageBits + bit
+
 				set, readErr := getPackedBit(
 					value.Layers[layerIndex].Bits,
 					value.Header.LayerWidth,
@@ -353,6 +367,7 @@ func (file *AreaFlagsMapFile) MaskFromLayer(layerIndex int) (*MaskImage, error) 
 	for y := uint32(0); y < file.Header.LayerHeight; y++ {
 		for x := uint32(0); x < file.Header.LayerWidth; x++ {
 			mapY := file.Header.LayerHeight - 1 - y
+
 			enabled, readErr := getPackedBit(
 				file.Layers[layerIndex].Bits,
 				file.Header.LayerWidth,

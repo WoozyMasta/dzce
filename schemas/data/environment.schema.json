@@ -39,20 +39,11 @@
       "additionalProperties": false,
       "description": "EnvironmentFile configures territory profiles, their spawn behaviors, and the files that provide their zones in `cfgenvironment.xml`.",
       "properties": {
-        "env": {
-          "additionalProperties": false,
-          "description": "XMLName identifies the required `<env>` document root.",
-          "properties": {},
-          "type": "object"
-        },
         "territories": {
           "$ref": "#/$defs/EnvironmentTerritories",
-          "description": "Territories declares territory behaviors, zone sources, and the agent classes that can populate those territories."
+          "description": "Territories declare territory behaviors, zone sources, and the agent classes that can populate those territories."
         }
       },
-      "required": [
-        "env"
-      ],
       "type": "object"
     },
     "EnvironmentItem": {
@@ -102,14 +93,14 @@
       "description": "EnvironmentTerritories configures territory spawning systems by including territory data files and binding those files to spawn behaviors.",
       "properties": {
         "file": {
-          "description": "Files declares territory files that can be referenced by a territory's usable identifier.",
+          "description": "Files declare territory files that can be referenced by a territory's usable identifier.",
           "items": {
             "$ref": "#/$defs/EnvironmentTerritoryFile"
           },
           "type": "array"
         },
         "territory": {
-          "description": "Territories bind a territory profile to its script behavior, zone data, agent classes, and behavior-specific settings.",
+          "description": "Territories bind each profile to its behavior, zone files, agent classes and settings.",
           "items": {
             "$ref": "#/$defs/EnvironmentTerritory"
           },
@@ -130,14 +121,14 @@
           "type": "array"
         },
         "behavior": {
-          "description": "Behavior is the Enforce Script behavior class that implements this territory's runtime logic.",
+          "description": "Behavior names the territory's behavior profile. For Herd territories, CE looks it up in a registry.",
           "examples": [
             "DZDeerGroupBeh"
           ],
           "type": "string"
         },
         "file": {
-          "description": "Files select the territory-zone data used by this profile.\nEntries can refer to paths directly or to usable identifiers declared above.",
+          "description": "Files select zone data by direct path or by the filename stem of a registered file.",
           "items": {
             "$ref": "#/$defs/EnvironmentTerritoryFile"
           },
@@ -179,9 +170,9 @@
           "type": "string"
         },
         "usable": {
-          "description": "Usable references a reusable territory file declaration by its identifier.",
+          "description": "Usable selects a registered territory file by its filename stem.",
           "examples": [
-            "red_deer_territories"
+            "cattle_territories"
           ],
           "type": "string"
         }

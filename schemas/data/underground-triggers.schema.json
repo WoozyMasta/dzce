@@ -63,7 +63,6 @@
       "description": "UndergroundExternalValueController selects a script-side condition that controls whether a breadcrumb contributes to the transition.",
       "properties": {
         "Params": {
-          "description": "Params are arguments interpreted by the selected controller, such as the name of a door whose state controls the point.",
           "items": {
             "type": "string"
           },
@@ -124,7 +123,7 @@
           "type": "number"
         },
         "InterpolationSpeed": {
-          "description": "InterpolationSpeed controls how quickly eye accommodation approaches the trigger's target value,\nespecially for outer and inner triggers that do not use breadcrumb points.",
+          "description": "InterpolationSpeed controls how quickly eye accommodation approaches the trigger's target value, especially for outer and inner triggers that do not use breadcrumb points.",
           "examples": [
             1
           ],
@@ -183,7 +182,7 @@
       "description": "UndergroundTriggersFile defines the trigger volumes used to manage underground lighting transitions and ambient audio for the mission.",
       "properties": {
         "Triggers": {
-          "description": "Triggers are the world-space volumes and transition points placed on the map.\nA trigger with breadcrumbs performs a gradual transition;\nwithout them, its eye-accommodation target determines whether it is an outer or inner area.",
+          "description": "Triggers are the world-space volumes and transition points placed on the map. A trigger with breadcrumbs performs a gradual transition; without them, its eye-accommodation target determines whether it is an outer or inner area.",
           "items": {
             "$ref": "#/$defs/UndergroundTrigger"
           },

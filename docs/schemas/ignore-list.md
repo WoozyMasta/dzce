@@ -15,7 +15,6 @@ Mission file: `cfgignorelist.xml`.
 ## Contents
 
 * [IgnoreListFile](#ignorelistfile)
-  * [xml_Name](#xml_name)
   * [NamedRef](#namedref)
 
 ## IgnoreListFile
@@ -25,61 +24,20 @@ IgnoreListFile is the root of `cfgignorelist.xml`.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 2 |
+| Properties | 1 |
 | Additional properties | boolean schema=false |
-
-### IgnoreListFile.xml_Name
-
-Key: `ignore`
-
-XMLName is XML root marker for `<ignore>`.
-
-| Attribute | Value |
-| --- | --- |
-| Required | yes |
-| Reference | [`xml_Name`](#xml_name) (`#/$defs/xml_Name`) |
 
 ### IgnoreListFile.type
 
 Key: `type`
 
-Types is list of item class names ignored by CE.
+Types list the game classes that CE ignores.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `array` |
 | Required | no |
 | Items reference | [`NamedRef`](#namedref) (`#/$defs/NamedRef`) |
-
-## xml_Name
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Properties | 2 |
-| Additional properties | boolean schema=false |
-
-### xml_Name.Space
-
-Key: `Space`
-
-Path: [`ignore`](#ignorelistfilexml_name).`Space`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
-
-### xml_Name.Local
-
-Key: `Local`
-
-Path: [`ignore`](#ignorelistfilexml_name).`Local`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
 
 ## NamedRef
 
@@ -98,10 +56,9 @@ Key: `name`
 
 Path: [`type`](#ignorelistfiletype).`[]`.`name`
 
-Name is the identifier referenced by the containing CE element.
+Name refers to an entry in the dictionary selected by the parent element.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `string` |
 | Required | yes |
-| Examples | `Bandage` |

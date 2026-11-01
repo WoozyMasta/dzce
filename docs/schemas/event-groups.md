@@ -15,7 +15,6 @@ Mission file: `cfgeventgroups.xml`.
 ## Contents
 
 * [EventGroupsFile](#eventgroupsfile)
-  * [xml_Name](#xml_name)
   * [EventGroup](#eventgroup)
     * [EventGroupChild](#eventgroupchild)
 
@@ -26,61 +25,20 @@ EventGroupsFile is the root of `cfgeventgroups.xml`.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 2 |
+| Properties | 1 |
 | Additional properties | boolean schema=false |
-
-### EventGroupsFile.xml_Name
-
-Key: `eventgroupdef`
-
-XMLName is XML root marker for `<eventgroupdef>`.
-
-| Attribute | Value |
-| --- | --- |
-| Required | yes |
-| Reference | [`xml_Name`](#xml_name) (`#/$defs/xml_Name`) |
 
 ### EventGroupsFile.group
 
 Key: `group`
 
-Groups is list of reusable static object groups.
+Groups define reusable compositions referenced by event spawn positions.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `array` |
 | Required | no |
 | Items reference | [`EventGroup`](#eventgroup) (`#/$defs/EventGroup`) |
-
-## xml_Name
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Properties | 2 |
-| Additional properties | boolean schema=false |
-
-### xml_Name.Space
-
-Key: `Space`
-
-Path: [`eventgroupdef`](#eventgroupsfilexml_name).`Space`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
-
-### xml_Name.Local
-
-Key: `Local`
-
-Path: [`eventgroupdef`](#eventgroupsfilexml_name).`Local`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
 
 ## EventGroup
 
@@ -99,7 +57,8 @@ Key: `name`
 
 Path: [`group`](#eventgroupsfilegroup).`[]`.`name`
 
-Name is the identifier matched by the event spawn's `group` attribute.
+Name is the composition identifier used by the `group` attribute in
+cfgeventspawns.xml.
 
 | Attribute | Value |
 | --- | --- |
@@ -153,7 +112,8 @@ Key: `a`
 
 Path: [`group`](#eventgroupsfilegroup).`[]`.[`child`](#eventgroupchild).`[]`.`a`
 
-A is the object's yaw rotation in degrees.
+A records the child object's yaw in degrees. Keep it separate from the event
+anchor's angle.
 
 | Attribute | Value |
 | --- | --- |
@@ -239,7 +199,8 @@ Key: `y`
 
 Path: [`group`](#eventgroupsfilegroup).`[]`.[`child`](#eventgroupchild).`[]`.`y`
 
-Y is the vertical offset from the event spawn position.
+Y is the child's vertical offset from the event anchor. Terrain snapping depends
+on placement.
 
 | Attribute | Value |
 | --- | --- |

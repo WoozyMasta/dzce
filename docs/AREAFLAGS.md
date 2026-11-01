@@ -143,12 +143,19 @@ Mapping:
 
 So X is direct, Y is flipped.
 
-## territory-type-list Save Behavior
+## Restoring territories
 
-In CE project save/export flows, embedded `territory-type-list` in `mapname.xml`
-may be rewritten from `territoryTypes/*.xml`.
+Exported territory XML omits the territory name,
+visibility and zone stacking order (`d`).
+These values are also absent from `areaflags.map`.
 
-This synchronization is independent from `areaflags.map` encoding.
+With a project template, `CEPipeline.Restore` keeps the original territories
+when no territory files are supplied.
+Otherwise the supplied files replace the territory list.
+A zone keeps its original `d` only if its type,
+color and exported attributes match uniquely in both inputs.
+A territory keeps its name and visibility only
+when all its zones match a single complete territory.
 
 ## Practical Implications
 

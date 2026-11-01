@@ -3,7 +3,7 @@ modules:
     name: DayZ CE
     description: Lint rules for DayZ central economy configuration files.
 rules:
-  - id: dzce.crossref.missing-type-reference
+  - id: dzce.crossref.missing-type
     module: dzce
     scope: crossref
     scope_description: Cross-file reference diagnostics for merged CE trees.
@@ -11,7 +11,7 @@ rules:
     message: missing type reference
     description: A merged CE event child references a type missing in final merged `types.xml`. Add the missing type definition or fix the reference.
     default_severity: error
-  - id: dzce.crossref.missing-event-reference
+  - id: dzce.crossref.missing-event
     module: dzce
     scope: crossref
     scope_description: Cross-file reference diagnostics for merged CE trees.
@@ -19,7 +19,7 @@ rules:
     message: missing event reference
     description: A merged `events.xml` event.secondary references an event name missing in final merged `events.xml`.
     default_severity: warning
-  - id: dzce.merge.include-cycle-detected
+  - id: dzce.merge.include-cycle
     module: dzce
     scope: merge
     scope_description: Include graph and merge diagnostics for economycore trees.
@@ -27,7 +27,7 @@ rules:
     message: include cycle detected
     description: '`cfgeconomycore.xml` include graph has a recursive cycle. Break the cycle to get deterministic CE merge order.'
     default_severity: error
-  - id: dzce.merge.include-file-not-found
+  - id: dzce.merge.missing-include-file
     module: dzce
     scope: merge
     scope_description: Include graph and merge diagnostics for economycore trees.
@@ -35,7 +35,7 @@ rules:
     message: include file not found
     description: '`cfgeconomycore.xml` references an include file that cannot be found at resolved path. Fix CE include folder/name/type or restore the file.'
     default_severity: error
-  - id: dzce.merge.duplicate-type-override-across-includes
+  - id: dzce.merge.duplicate-type-override
     module: dzce
     scope: merge
     scope_description: Include graph and merge diagnostics for economycore trees.
@@ -43,7 +43,15 @@ rules:
     message: duplicate type override across includes
     description: The same CE type name is defined in multiple included `types.xml` files. This can be intentional override behavior, but verify final include priority/order.
     default_severity: notice
-  - id: dzce.parse.xml-decode-failed
+  - id: dzce.merge.include-path-escape
+    module: dzce
+    scope: merge
+    scope_description: Include graph and merge diagnostics for economycore trees.
+    code: DZCE4006
+    message: include escapes mission root
+    description: '`cfgeconomycore.xml` references an include outside the selected mission root. Keep economy includes within the mission directory tree.'
+    default_severity: error
+  - id: dzce.parse.invalid-xml
     module: dzce
     scope: parse
     scope_description: Parse diagnostics for CE input payloads.
@@ -51,7 +59,7 @@ rules:
     message: xml decode failed
     description: CE XML file is malformed and cannot be parsed. Check broken tags, invalid attributes, and XML syntax.
     default_severity: error
-  - id: dzce.parse.unsupported-xml-root
+  - id: dzce.parse.unknown-root
     module: dzce
     scope: parse
     scope_description: Parse diagnostics for CE input payloads.
@@ -59,7 +67,7 @@ rules:
     message: unsupported xml root
     description: XML is valid, but root tag is not a supported CE file model for this check set. Use a supported CE root or exclude this file from CE lint input.
     default_severity: error
-  - id: dzce.parse.json-decode-failed
+  - id: dzce.parse.invalid-json
     module: dzce
     scope: parse
     scope_description: Parse diagnostics for CE input payloads.
@@ -67,7 +75,7 @@ rules:
     message: json decode failed
     description: CE JSON file is malformed and cannot be parsed. Check JSON syntax and field values.
     default_severity: error
-  - id: dzce.parse.content-decode-failed
+  - id: dzce.parse.invalid-content
     module: dzce
     scope: parse
     scope_description: Parse diagnostics for CE input payloads.
@@ -75,7 +83,7 @@ rules:
     message: content decode failed
     description: Recognized CE content is malformed and cannot be decoded.
     default_severity: error
-  - id: dzce.semantic.duplicate-type-name
+  - id: dzce.semantic.types-duplicate-name
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -83,7 +91,7 @@ rules:
     message: duplicate type name
     description: '`types.xml` contains multiple `<type>` entries with the same name. Keep one canonical CE type definition, or verify override order is intentional.'
     default_severity: warning
-  - id: dzce.semantic.type-nominal-is-negative
+  - id: dzce.semantic.types-nominal-negative
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -91,7 +99,7 @@ rules:
     message: type nominal is negative
     description: '`types.xml` has `<nominal>` below zero. In CE this value is usually expected to be 0 or greater.'
     default_severity: warning
-  - id: dzce.semantic.type-min-is-greater-than-nominal
+  - id: dzce.semantic.types-min-greater-than-nominal
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -99,7 +107,7 @@ rules:
     message: type min is greater than nominal
     description: '`types.xml` has `<min>` larger than `<nominal>`. This can be intentional in some setups, but often indicates inconsistent balancing values.'
     default_severity: notice
-  - id: dzce.semantic.event-limit-window-looks-inconsistent
+  - id: dzce.semantic.events-invalid-limit-window
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -107,7 +115,7 @@ rules:
     message: event limit window looks inconsistent
     description: '`events.xml` has potentially inconsistent numeric window values (for example min > nominal or max < min). Review this event configuration.'
     default_severity: notice
-  - id: dzce.semantic.duplicate-spawnable-child-entry
+  - id: dzce.semantic.spawnable-duplicate-child
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -115,7 +123,7 @@ rules:
     message: duplicate spawnable child entry
     description: '`cfgspawnabletypes.xml` contains duplicate child item names in the same parent block. Remove duplicates unless intentional weighted duplication is required.'
     default_severity: notice
-  - id: dzce.semantic.globals-var-type-tag-is-invalid
+  - id: dzce.semantic.globals-invalid-type-tag
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -131,7 +139,7 @@ rules:
     message: globals value type mismatch
     description: '`globals.xml` var@value does not match declared var@type. Fix CE value format so it matches the selected type tag.'
     default_severity: error
-  - id: dzce.semantic.globals-value-is-out-of-range
+  - id: dzce.semantic.globals-out-of-range
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -139,7 +147,7 @@ rules:
     message: globals value is out of range
     description: '`globals.xml` value is outside recommended CE range for this variable. Review gameplay impact and adjust if not intentional.'
     default_severity: warning
-  - id: dzce.semantic.duplicate-economycore-default-name
+  - id: dzce.semantic.economy-core-duplicate-default-name
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -147,7 +155,7 @@ rules:
     message: duplicate economycore default name
     description: '`cfgeconomycore.xml` `<defaults>` contains duplicate default@name keys. Keep one value per key to avoid ambiguous CE runtime defaults.'
     default_severity: warning
-  - id: dzce.semantic.economycore-bool-default-is-invalid
+  - id: dzce.semantic.economy-core-default-invalid-bool
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -155,7 +163,7 @@ rules:
     message: economycore bool default is invalid
     description: '`cfgeconomycore.xml` bool-like default key uses non-bool value. Use true/false or 0/1.'
     default_severity: error
-  - id: dzce.semantic.economycore-default-is-out-of-range
+  - id: dzce.semantic.economy-core-default-out-of-range
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -163,7 +171,7 @@ rules:
     message: economycore default is out of range
     description: A numeric default in `cfgeconomycore.xml` is outside expected CE limits. This may lead to unstable CE behavior.
     default_severity: warning
-  - id: dzce.semantic.economy-section-flags-are-invalid
+  - id: dzce.semantic.economy-incomplete-section
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -171,7 +179,7 @@ rules:
     message: economy section flags are invalid
     description: '`economy.xml` section is missing required CE flags or uses invalid values. Each section should define init/load/respawn/save as 0 or 1.'
     default_severity: warning
-  - id: dzce.semantic.type-flags-block-is-incomplete
+  - id: dzce.semantic.types-flags-incomplete
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -179,7 +187,7 @@ rules:
     message: type flags block is incomplete
     description: '`types.xml` `<flags>` block does not define all commonly paired attributes. This can cause implicit inheritance/merge side effects.'
     default_severity: notice
-  - id: dzce.semantic.invalid-type-quantity-range
+  - id: dzce.semantic.types-quantity-range
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -187,7 +195,7 @@ rules:
     message: invalid type quantity range
     description: '`types.xml` quantity range (quantmin/quantmax) is invalid for CE. Allowed values are -1 or 0..100, and quantmin must not exceed quantmax.'
     default_severity: warning
-  - id: dzce.semantic.invalid-spawnable-damage-range
+  - id: dzce.semantic.spawnable-damage-range
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -195,7 +203,7 @@ rules:
     message: invalid spawnable damage range
     description: '`cfgspawnabletypes.xml` damage range is invalid for CE spawn rules. Use values in 0..1 and ensure min is not greater than max.'
     default_severity: warning
-  - id: dzce.semantic.invalid-spawnable-chance-range
+  - id: dzce.semantic.spawnable-chance-range
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -203,7 +211,7 @@ rules:
     message: invalid spawnable chance range
     description: '`cfgspawnabletypes.xml` group chances use finite probabilities in 0..1. Candidate chances use probabilities in 0..1 or percentage weights in 0..100 that total 100.'
     default_severity: warning
-  - id: dzce.semantic.duplicate-event-name
+  - id: dzce.semantic.events-duplicate-name
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -211,7 +219,7 @@ rules:
     message: duplicate event name
     description: '`events.xml` contains duplicate `<event>` names. Keep CE event names unique to avoid ambiguous merge and spawn behavior.'
     default_severity: error
-  - id: dzce.semantic.event-flags-are-not-0-1
+  - id: dzce.semantic.events-flag-non-canonical
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -219,7 +227,7 @@ rules:
     message: event flags are not 0/1
     description: '`events.xml` active/flag attributes use non-canonical CE values. Use 0 or 1.'
     default_severity: warning
-  - id: dzce.semantic.unsupported-event-position
+  - id: dzce.semantic.events-unknown-position
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -227,7 +235,7 @@ rules:
     message: unsupported event position
     description: '`events.xml` position uses an unsupported CE value. Supported values: fixed, player, uniform.'
     default_severity: warning
-  - id: dzce.semantic.unsupported-event-limit
+  - id: dzce.semantic.events-unknown-limit
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -235,7 +243,7 @@ rules:
     message: unsupported event limit
     description: '`events.xml` limit uses an unsupported CE value. Supported values: child, custom, mixed, parent.'
     default_severity: warning
-  - id: dzce.semantic.duplicate-random-preset-name
+  - id: dzce.semantic.random-presets-duplicate-name
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -243,7 +251,7 @@ rules:
     message: duplicate random preset name
     description: '`cfgrandompresets.xml` contains duplicate preset names in one section. Keep preset names unique inside cargo and attachments blocks.'
     default_severity: error
-  - id: dzce.semantic.random-preset-has-no-items
+  - id: dzce.semantic.random-presets-empty-items
     module: dzce
     scope: semantic
     scope_description: Semantic validation diagnostics for decoded CE models.
@@ -251,7 +259,7 @@ rules:
     message: random preset has no items
     description: '`cfgrandompresets.xml` preset is declared without `<item>` entries and has no effect during generation.'
     default_severity: warning
-  - id: dzce.validate.missing-required-attribute
+  - id: dzce.validate.missing-required-attr
     module: dzce
     scope: validate
     scope_description: Validation diagnostics for CE configuration shapes and values.
@@ -259,7 +267,7 @@ rules:
     message: missing required attribute
     description: Required XML attribute is missing. Add the attribute so CE can interpret this element deterministically.
     default_severity: error
-  - id: dzce.validate.empty-required-attribute
+  - id: dzce.validate.empty-required-attr
     module: dzce
     scope: validate
     scope_description: Validation diagnostics for CE configuration shapes and values.
@@ -267,7 +275,7 @@ rules:
     message: empty required attribute
     description: Required XML attribute is present but empty. Provide a non-empty value.
     default_severity: error
-  - id: dzce.validate.invalid-bool-value
+  - id: dzce.validate.invalid-bool
     module: dzce
     scope: validate
     scope_description: Validation diagnostics for CE configuration shapes and values.
@@ -275,7 +283,7 @@ rules:
     message: invalid bool value
     description: Boolean-like field uses a non-canonical value. Use 0 or 1 for CE XML boolean fields.
     default_severity: warning
-  - id: dzce.validate.invalid-integer-range
+  - id: dzce.validate.invalid-int-range
     module: dzce
     scope: validate
     scope_description: Validation diagnostics for CE configuration shapes and values.
@@ -283,7 +291,7 @@ rules:
     message: invalid integer range
     description: Integer value is outside expected range for this field.
     default_severity: warning
-  - id: dzce.validate.unknown-enum-value
+  - id: dzce.validate.unknown-enum
     module: dzce
     scope: validate
     scope_description: Validation diagnostics for CE configuration shapes and values.
@@ -291,7 +299,7 @@ rules:
     message: unknown enum value
     description: Enum field contains unsupported token for this CE context.
     default_severity: warning
-  - id: dzce.validate.value-outside-allowed-range
+  - id: dzce.validate.numeric-range
     module: dzce
     scope: validate
     scope_description: Validation diagnostics for CE configuration shapes and values.
@@ -299,7 +307,7 @@ rules:
     message: value outside allowed range
     description: Numeric value is outside the inclusive bounds declared for this field.
     default_severity: warning
-  - id: dzce.validate.value-length-is-invalid
+  - id: dzce.validate.invalid-length
     module: dzce
     scope: validate
     scope_description: Validation diagnostics for CE configuration shapes and values.

@@ -40,6 +40,7 @@ func DiagnosticRuleSpec(spec lint.CodeSpec) (lint.RuleSpec, error) {
 	}
 
 	rules := catalog.RuleSpecs()
+
 	return rules[0], nil
 }
 

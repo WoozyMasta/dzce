@@ -43,7 +43,7 @@
           "type": "array"
         },
         "simpleChildrenUseDefaultAttributes": {
-          "description": "SimpleChildrenUseDefaultAttributes makes simple child items inherit the attributes from this item instead of using configuration defaults.",
+          "description": "SimpleChildrenUseDefaultAttributes keeps the default attributes of simple child items when true. When false, the parent item supplies their health and quantity ranges.",
           "type": "boolean"
         }
       },
@@ -81,11 +81,11 @@
           "type": "array"
         },
         "simpleChildrenUseDefaultAttributes": {
-          "description": "SimpleChildrenUseDefaultAttributes makes simple child items inherit the attributes from this item set instead of using configuration defaults.",
+          "description": "SimpleChildrenUseDefaultAttributes keeps the default attributes of simple child items when true. When false, the item set supplies their health and quantity ranges.",
           "type": "boolean"
         },
         "spawnWeight": {
-          "description": "SpawnWeight is this item's relative selection weight among alternatives for the slot or set. It must be at least 1.",
+          "description": "SpawnWeight controls how often this item is selected relative to other choices for the same slot.",
           "minimum": 1,
           "type": "integer"
         }
@@ -97,19 +97,19 @@
       "description": "GameplayGearItemAttributes defines the inclusive numeric ranges from which item health and quantity are selected during spawning.",
       "properties": {
         "healthMax": {
-          "description": "HealthMax is the upper bound for the spawned item's health value.",
+          "description": "HealthMax is the upper endpoint of the random fraction of full health.",
           "type": "number"
         },
         "healthMin": {
-          "description": "HealthMin is the lower bound for the spawned item's health value.",
+          "description": "HealthMin is the lower endpoint of the random fraction of full health.",
           "type": "number"
         },
         "quantityMax": {
-          "description": "QuantityMax is the upper bound for the spawned item's quantity value.",
+          "description": "QuantityMax is the upper fraction of the item's available quantity range.",
           "type": "number"
         },
         "quantityMin": {
-          "description": "QuantityMin is the lower bound for the spawned item's quantity value.",
+          "description": "QuantityMin is the lower fraction of the item's available quantity range.",
           "type": "number"
         }
       },
@@ -120,21 +120,21 @@
       "description": "GameplayGearPreset defines the character classes, equipment slots, and cargo variants available for one starting loadout.",
       "properties": {
         "attachmentSlotItemSets": {
-          "description": "AttachmentSlotItemSets defines weighted equipment choices for character attachment slots such as body, back, and shoulders.",
+          "description": "AttachmentSlotItemSets define weighted equipment choices for character attachment slots such as body, back, and shoulders.",
           "items": {
             "$ref": "#/$defs/GameplayGearAttachmentSlotSet"
           },
           "type": "array"
         },
         "characterTypes": {
-          "description": "CharacterTypes lists survivor classes eligible for this preset.\nWhen omitted or empty, the character type selected in the creation menu is used.",
+          "description": "CharacterTypes list the survivor classes the preset can select at random. An absent or empty list keeps the character type supplied at spawn.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "discreteUnsortedItemSets": {
-          "description": "DiscreteUnsortedItemSets defines weighted cargo loadouts added to the character independently of a specific attachment slot.",
+          "description": "DiscreteUnsortedItemSets define weighted cargo loadouts added to the character independently of a specific attachment slot.",
           "items": {
             "$ref": "#/$defs/GameplayGearUnsortedSet"
           },
@@ -145,7 +145,7 @@
           "type": "string"
         },
         "spawnWeight": {
-          "description": "SpawnWeight is the preset's relative selection weight.\nIt must be at least 1; higher values make the preset more likely to be selected.",
+          "description": "SpawnWeight determines the preset's selection probability relative to the other eligible presets.",
           "minimum": 1,
           "type": "integer"
         }
@@ -165,7 +165,7 @@
       "properties": {
         "attributes": {
           "$ref": "#/$defs/GameplayGearItemAttributes",
-          "description": "Attributes provides default health and quantity ranges for nested items that inherit attributes from this set."
+          "description": "Attributes supplies health and quantity ranges for children that inherit the cargo set's settings."
         },
         "complexChildrenTypes": {
           "description": "ComplexChildrenTypes are cargo items with their own attributes, quickbar assignment, and optional simple child items.",
@@ -186,11 +186,11 @@
           "type": "array"
         },
         "simpleChildrenUseDefaultAttributes": {
-          "description": "SimpleChildrenUseDefaultAttributes makes simple child items inherit the attributes from this cargo set instead of using configuration defaults.",
+          "description": "SimpleChildrenUseDefaultAttributes keeps the default attributes of simple child items when true. When false, the cargo set supplies their health and quantity ranges.",
           "type": "boolean"
         },
         "spawnWeight": {
-          "description": "SpawnWeight is this cargo loadout's relative selection weight among alternatives. It must be at least 1.",
+          "description": "SpawnWeight controls how often this cargo loadout is selected relative to other loadouts.",
           "minimum": 1,
           "type": "integer"
         }

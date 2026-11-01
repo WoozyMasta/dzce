@@ -29,6 +29,7 @@ func TestWriteFileAtomicReplacesAndPreservesPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile() error: %v", err)
 	}
+
 	if string(data) != "new config" {
 		t.Fatalf("file content = %q, want %q", data, "new config")
 	}
@@ -37,6 +38,7 @@ func TestWriteFileAtomicReplacesAndPreservesPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Stat() after write error: %v", err)
 	}
+
 	if after.Mode().Perm() != before.Mode().Perm() {
 		t.Fatalf("file permissions = %04o, want %04o", after.Mode().Perm(), before.Mode().Perm())
 	}
@@ -45,6 +47,7 @@ func TestWriteFileAtomicReplacesAndPreservesPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadDir() error: %v", err)
 	}
+
 	if len(entries) != 1 || entries[0].Name() != filepath.Base(path) {
 		t.Fatalf("directory entries after write = %v, want only %q", entries, filepath.Base(path))
 	}
@@ -53,6 +56,7 @@ func TestWriteFileAtomicReplacesAndPreservesPermissions(t *testing.T) {
 func TestWriteFileAtomicCreatesWithPrivatePermissions(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "new.json")
+
 	if err := writeFileAtomic(path, []byte("new")); err != nil {
 		t.Fatalf("writeFileAtomic() error: %v", err)
 	}
@@ -66,11 +70,16 @@ func TestWriteFileAtomicCreatesWithPrivatePermissions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Stat() error: %v", err)
 	}
+
 	referenceInfo, err := os.Stat(referencePath)
 	if err != nil {
 		t.Fatalf("Stat() reference error: %v", err)
 	}
+
 	if info.Mode().Perm() != referenceInfo.Mode().Perm() {
-		t.Fatalf("file permissions = %04o, want os.WriteFile(0600) behavior %04o", info.Mode().Perm(), referenceInfo.Mode().Perm())
+		t.Fatalf(
+			"file permissions = %04o, want os.WriteFile(0600) behavior %04o",
+			info.Mode().Perm(), referenceInfo.Mode().Perm(),
+		)
 	}
 }

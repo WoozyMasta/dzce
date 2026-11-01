@@ -49,6 +49,7 @@ func analyzeGameplayFile(path string, file *GameplayFile) []lint.Diagnostic {
 	}
 
 	diagnostics := make([]lint.Diagnostic, 0, 16)
+
 	if player := file.PlayerData; player != nil {
 		if movement := player.MovementData; movement != nil {
 			for _, field := range []struct {
@@ -92,7 +93,9 @@ func analyzeGameplayFile(path string, file *GameplayFile) []lint.Diagnostic {
 			{name: "WorldsData.environmentMaxTemps", value: worlds.EnvironmentMaxTemps, want: 12},
 			{name: "WorldsData.wetnessWeightModifiers", value: worlds.WetnessWeightModifiers, want: 5},
 		} {
-			diagnostics = append(diagnostics, checkArrayLength(path, field.name, field.value, field.want)...)
+			diagnostics = append(diagnostics, checkArrayLength(
+				path, field.name, field.value, field.want,
+			)...)
 		}
 	}
 
@@ -100,37 +103,16 @@ func analyzeGameplayFile(path string, file *GameplayFile) []lint.Diagnostic {
 		hit := ui.HitIndicationData
 
 		diagnostics = append(diagnostics, checkIntEnum(
-			path,
-			"UIData.HitIndicationData.hitDirectionBehaviour",
-			hit.HitDirectionBehaviour,
-			0, 1, 2,
+			path, "UIData.HitIndicationData.hitDirectionBehaviour", hit.HitDirectionBehaviour, 0, 1, 2,
 		)...)
 
 		diagnostics = append(diagnostics, checkIntEnum(
-			path,
-			"UIData.HitIndicationData.hitDirectionStyle",
-			hit.HitDirectionStyle,
-			0, 1, 2,
+			path, "UIData.HitIndicationData.hitDirectionStyle", hit.HitDirectionStyle, 0, 1, 2,
 		)...)
 
 		diagnostics = append(diagnostics, checkFloatRange(
-			path,
-			"UIData.HitIndicationData.hitDirectionBreakPointRelative",
-			hit.HitDirectionBreakPointRelative,
-			0,
-			1,
-			true,
-		)...)
-	}
-
-	if file.SandstormData != nil {
-		diagnostics = append(diagnostics, checkFloatEnum(
-			path,
-			"SandstormData.sandstormFrequency",
-			file.SandstormData.SandstormFrequency,
-			0,
-			1,
-			2,
+			path, "UIData.HitIndicationData.hitDirectionBreakPointRelative",
+			hit.HitDirectionBreakPointRelative, 0, 1, true,
 		)...)
 	}
 
@@ -167,13 +149,17 @@ func analyzeBunkerBroadcastFile(path string, file *BunkerBroadcastFile) []lint.D
 		for index := range settings.Periods {
 			period := &settings.Periods[index]
 			prefix := fmt.Sprintf("schedulerSettings.periods[%d]", index)
-			diagnostics = append(diagnostics,
-				checkStringLength(path, prefix+".startTime", period.StartTime, 4, 4)...,
-			)
-			diagnostics = append(diagnostics,
-				checkStringLength(path, prefix+".endTime", period.EndTime, 4, 4)...,
-			)
+			diagnostics = append(diagnostics, checkStringLength(
+				path, prefix+".startTime", period.StartTime, 4, 4,
+			)...)
+			diagnostics = append(diagnostics, checkStringLength(
+				path, prefix+".endTime", period.EndTime, 4, 4,
+			)...)
 		}
+	}
+
+	if settings := file.PlaybackSettings; settings != nil {
+		diagnostics = append(diagnostics, checkPlaybackSettings(path, settings)...)
 	}
 
 	for index := range file.Proxies {
@@ -188,6 +174,39 @@ func analyzeBunkerBroadcastFile(path string, file *BunkerBroadcastFile) []lint.D
 	return diagnostics
 }
 
+// checkPlaybackSettings checks tone and pause durations separately from repeat counts.
+func checkPlaybackSettings(path string, settings *BunkerBroadcastPlaybackSettings) []lint.Diagnostic {
+	const prefix = "playbackSettings."
+
+	diagnostics := make([]lint.Diagnostic, 0, 7)
+
+	for _, duration := range []struct {
+		name  string
+		value *float64
+	}{
+		{"dotDuration", settings.DotDuration},
+		{"dashDuration", settings.DashDuration},
+		{"symbolGapDuration", settings.SymbolGapDuration},
+		{"wordGapDuration", settings.WordGapDuration},
+	} {
+		diagnostics = append(diagnostics, checkFloatRange(
+			path, prefix+duration.name, duration.value, 0.1, 5, true,
+		)...)
+	}
+
+	diagnostics = append(diagnostics, checkFloatRange(
+		path, prefix+"pauseBetweenBunkers", settings.PauseBetweenBunkers, 0.5, 10, true,
+	)...)
+	diagnostics = append(diagnostics, checkIntRange(
+		path, prefix+"messageRepetitions", settings.MessageRepetitions, 0, 5, true,
+	)...)
+	diagnostics = append(diagnostics, checkIntRange(
+		path, prefix+"bunkerRepetitions", settings.BunkerRepetitions, 0, 3, true,
+	)...)
+
+	return diagnostics
+}
+
 // analyzeEconomyCoreEnums validates string enums declared by economycore models.
 func analyzeEconomyCoreEnums(path string, file *EconomyCoreFile) []lint.Diagnostic {
 	if file == nil || file.Classes == nil {
@@ -198,13 +217,14 @@ func analyzeEconomyCoreEnums(path string, file *EconomyCoreFile) []lint.Diagnost
 	for index := range file.Classes.RootClasses {
 		class := &file.Classes.RootClasses[index]
 		prefix := fmt.Sprintf("classes.rootclass[%d]", index)
-		diagnostics = append(diagnostics,
-			checkStringEnum(path, prefix+".reportMemoryLOD", class.ReportMemoryLOD, "yes", "no")...,
-		)
+		diagnostics = append(diagnostics, checkStringEnum(
+			path, prefix+".reportMemoryLOD", class.ReportMemoryLOD, "yes", "no",
+		)...)
+
 		if class.Act != "" {
-			diagnostics = append(diagnostics,
-				checkStringEnum(path, prefix+".act", class.Act, "none", "character", "car")...,
-			)
+			diagnostics = append(diagnostics, checkStringEnum(
+				path, prefix+".act", class.Act, "none", "character", "car",
+			)...)
 		}
 	}
 
@@ -224,17 +244,26 @@ func analyzeGameplayGearPresetsFile(path string, presets *GameplayGearPresetsFil
 		diagnostics = append(diagnostics, checkIntRange(
 			path, prefix+".spawnWeight", preset.SpawnWeight, 1, 0, false,
 		)...)
+
 		for slotIndex := range preset.AttachmentSlotItemSets {
 			slot := &preset.AttachmentSlotItemSets[slotIndex]
 
 			for itemIndex := range slot.DiscreteItemSets {
 				item := &slot.DiscreteItemSets[itemIndex]
-				itemPrefix := fmt.Sprintf("%s.attachmentSlotItemSets[%d].discreteItemSets[%d]", prefix, slotIndex, itemIndex)
-				diagnostics = append(diagnostics, checkGearItemBounds(path, itemPrefix, item.SpawnWeight, item.QuickBarSlot)...)
+				itemPrefix := fmt.Sprintf(
+					"%s.attachmentSlotItemSets[%d].discreteItemSets[%d]",
+					prefix, slotIndex, itemIndex,
+				)
+				diagnostics = append(diagnostics, checkGearItemBounds(
+					path, itemPrefix, item.SpawnWeight, item.QuickBarSlot,
+				)...)
+
 				for childIndex := range item.ComplexChildrenTypes {
 					child := &item.ComplexChildrenTypes[childIndex]
 					childPrefix := fmt.Sprintf("%s.complexChildrenTypes[%d]", itemPrefix, childIndex)
-					diagnostics = append(diagnostics, checkGearItemBounds(path, childPrefix, nil, child.QuickBarSlot)...)
+					diagnostics = append(diagnostics, checkGearItemBounds(
+						path, childPrefix, nil, child.QuickBarSlot,
+					)...)
 				}
 			}
 		}
@@ -242,12 +271,16 @@ func analyzeGameplayGearPresetsFile(path string, presets *GameplayGearPresetsFil
 		for setIndex := range preset.DiscreteUnsortedItemSets {
 			set := &preset.DiscreteUnsortedItemSets[setIndex]
 			setPrefix := fmt.Sprintf("%s.discreteUnsortedItemSets[%d]", prefix, setIndex)
-			diagnostics = append(diagnostics, checkGearItemBounds(path, setPrefix, set.SpawnWeight, nil)...)
+			diagnostics = append(diagnostics, checkGearItemBounds(
+				path, setPrefix, set.SpawnWeight, nil,
+			)...)
 
 			for childIndex := range set.ComplexChildrenTypes {
 				child := &set.ComplexChildrenTypes[childIndex]
 				childPrefix := fmt.Sprintf("%s.complexChildrenTypes[%d]", setPrefix, childIndex)
-				diagnostics = append(diagnostics, checkGearItemBounds(path, childPrefix, nil, child.QuickBarSlot)...)
+				diagnostics = append(diagnostics, checkGearItemBounds(
+					path, childPrefix, nil, child.QuickBarSlot,
+				)...)
 			}
 		}
 	}
@@ -258,8 +291,12 @@ func analyzeGameplayGearPresetsFile(path string, presets *GameplayGearPresetsFil
 // checkGearItemBounds validates constraints shared by weighted and nested gear entries.
 func checkGearItemBounds(path string, prefix string, weight *int, quickBarSlot *int) []lint.Diagnostic {
 	diagnostics := make([]lint.Diagnostic, 0, 2)
-	diagnostics = append(diagnostics, checkIntRange(path, prefix+".spawnWeight", weight, 1, 0, false)...)
-	diagnostics = append(diagnostics, checkIntRange(path, prefix+".quickBarSlot", quickBarSlot, -1, 0, false)...)
+	diagnostics = append(diagnostics, checkIntRange(
+		path, prefix+".spawnWeight", weight, 1, 0, false,
+	)...)
+	diagnostics = append(diagnostics, checkIntRange(
+		path, prefix+".quickBarSlot", quickBarSlot, -1, 0, false,
+	)...)
 
 	return diagnostics
 }
@@ -270,7 +307,7 @@ func analyzeEffectAreaFile(path string, file *EffectAreaFile) []lint.Diagnostic 
 		return nil
 	}
 
-	diagnostics := make([]lint.Diagnostic, 0, len(file.Areas))
+	diagnostics := checkCoordinateRows(path, "SafePositions", file.SafePositions, 2)
 	for index := range file.Areas {
 		area := &file.Areas[index]
 		if area.Data == nil {
@@ -278,11 +315,58 @@ func analyzeEffectAreaFile(path string, file *EffectAreaFile) []lint.Diagnostic 
 		}
 
 		diagnostics = append(diagnostics, checkArrayLength(
-			path,
-			fmt.Sprintf("Areas[%d].Data.Pos", index),
-			area.Data.Pos,
-			3,
+			path, fmt.Sprintf("Areas[%d].Data.Pos", index), area.Data.Pos, 3,
 		)...)
+	}
+
+	return diagnostics
+}
+
+// analyzePlayerRestrictedAreaFile validates shape and destination dimensions.
+func analyzePlayerRestrictedAreaFile(path string, file *PlayerRestrictedAreaFile) []lint.Diagnostic {
+	if file == nil {
+		return nil
+	}
+
+	diagnostics := checkCoordinateRows(path, "safePositions2D", file.SafePositions2D, 2)
+	diagnostics = append(diagnostics, checkCoordinateRows(path, "safePositions3D", file.SafePositions3D, 3)...)
+
+	for i, box := range file.PRABoxes {
+		field := fmt.Sprintf("PRABoxes[%d]", i)
+		if len(box) != 3 {
+			diagnostics = append(diagnostics, newDiagnostic(
+				CodeValidateInvalidLength, path, field+" requires size, rotation and position",
+			))
+		}
+
+		diagnostics = append(diagnostics, checkCoordinateRows(path, field, box, 3)...)
+	}
+
+	for i, polygon := range file.PRAPolygons {
+		field := fmt.Sprintf("PRAPolygons[%d]", i)
+		if len(polygon) < 3 {
+			diagnostics = append(diagnostics, newDiagnostic(
+				CodeValidateInvalidLength, path, field+" requires at least three points",
+			))
+		}
+
+		diagnostics = append(diagnostics, checkCoordinateRows(path, field, polygon, 2)...)
+	}
+
+	return diagnostics
+}
+
+// checkCoordinateRows rejects malformed vectors, including null rows within a present array.
+func checkCoordinateRows(path, field string, rows [][]float64, width int) []lint.Diagnostic {
+	var diagnostics []lint.Diagnostic
+
+	for i, row := range rows {
+		if len(row) != width {
+			diagnostics = append(diagnostics, newDiagnostic(
+				CodeValidateInvalidLength, path,
+				fmt.Sprintf("%s[%d] has %d coordinates, want %d", field, i, len(row), width),
+			))
+		}
 	}
 
 	return diagnostics
@@ -301,36 +385,23 @@ func analyzeUndergroundTriggersFile(path string, file *UndergroundTriggersFile) 
 
 		diagnostics = append(diagnostics, checkFloatRange(
 			path,
-			prefix+".EyeAccommodation",
-			trigger.EyeAccommodation,
-			0,
-			1,
-			true,
+			prefix+".EyeAccommodation", trigger.EyeAccommodation, 0, 1, true,
 		)...)
 
 		diagnostics = append(diagnostics, checkIntEnum(
-			path,
-			prefix+".UseLinePointFade",
-			trigger.UseLinePointFade,
-			0, 1,
+			path, prefix+".UseLinePointFade", trigger.UseLinePointFade, 0, 1,
 		)...)
 
 		diagnostics = append(diagnostics, checkArrayLength(
-			path,
-			prefix+".Position",
-			trigger.Position, 3,
+			path, prefix+".Position", trigger.Position, 3,
 		)...)
 
 		diagnostics = append(diagnostics, checkArrayLength(
-			path,
-			prefix+".Orientation",
-			trigger.Orientation, 3,
+			path, prefix+".Orientation", trigger.Orientation, 3,
 		)...)
 
 		diagnostics = append(diagnostics, checkArrayLength(
-			path,
-			prefix+".Size",
-			trigger.Size, 3,
+			path, prefix+".Size", trigger.Size, 3,
 		)...)
 
 		for breadcrumbIndex := range trigger.Breadcrumbs {
@@ -338,27 +409,15 @@ func analyzeUndergroundTriggersFile(path string, file *UndergroundTriggersFile) 
 			breadcrumbPrefix := fmt.Sprintf("%s.Breadcrumbs[%d]", prefix, breadcrumbIndex)
 
 			diagnostics = append(diagnostics, checkFloatRange(
-				path,
-				breadcrumbPrefix+".EyeAccommodation",
-				breadcrumb.EyeAccommodation,
-				0,
-				1,
-				true,
+				path, breadcrumbPrefix+".EyeAccommodation", breadcrumb.EyeAccommodation, 0, 1, true,
 			)...)
 
 			diagnostics = append(diagnostics, checkIntEnum(
-				path,
-				breadcrumbPrefix+".UseRaycast",
-				breadcrumb.UseRaycast,
-				0,
-				1,
+				path, breadcrumbPrefix+".UseRaycast", breadcrumb.UseRaycast, 0, 1,
 			)...)
 
 			diagnostics = append(diagnostics, checkArrayLength(
-				path,
-				breadcrumbPrefix+".Position",
-				breadcrumb.Position,
-				3,
+				path, breadcrumbPrefix+".Position", breadcrumb.Position, 3,
 			)...)
 		}
 	}
@@ -376,17 +435,11 @@ func analyzeObjectSpawnerFile(path string, file *ObjectSpawnerFile) []lint.Diagn
 	for index := range file.Objects {
 		object := &file.Objects[index]
 		diagnostics = append(diagnostics, checkArrayLength(
-			path,
-			fmt.Sprintf("Objects[%d].pos", index),
-			object.Pos,
-			3,
+			path, fmt.Sprintf("Objects[%d].pos", index), object.Pos, 3,
 		)...)
 
 		diagnostics = append(diagnostics, checkOptionalArrayLength(
-			path,
-			fmt.Sprintf("Objects[%d].ypr", index),
-			object.YPR,
-			3,
+			path, fmt.Sprintf("Objects[%d].ypr", index), object.YPR, 3,
 		)...)
 	}
 
@@ -422,10 +475,7 @@ func checkRandomPresetItemChances(
 				path,
 				fmt.Sprintf(
 					"randompresets %s preset %q item %q chance=%v outside finite non-negative range",
-					group,
-					presetName,
-					item.Name,
-					*item.Chance,
+					group, presetName, item.Name, *item.Chance,
 				),
 			))
 		}
@@ -440,11 +490,9 @@ func checkRandomPresetItemChances(
 					*cargo.Chance,
 				)...)
 			}
+
 			diagnostics = append(diagnostics, checkRandomPresetItemChances(
-				path,
-				group,
-				presetName,
-				cargo.Items,
+				path, group, presetName, cargo.Items,
 			)...)
 		}
 
@@ -458,11 +506,9 @@ func checkRandomPresetItemChances(
 					*attachment.Chance,
 				)...)
 			}
+
 			diagnostics = append(diagnostics, checkRandomPresetItemChances(
-				path,
-				group,
-				presetName,
-				attachment.Items,
+				path, group, presetName, attachment.Items,
 			)...)
 		}
 	}
@@ -502,19 +548,16 @@ func checkNestedSpawnableChances(
 			attachment := &item.Attachments[attachmentIndex]
 			if attachment.Chance != nil {
 				diagnostics = append(diagnostics, checkSpawnableChance(
-					path,
-					typeName,
-					"nested attachments",
-					*attachment.Chance,
+					path, typeName, "nested attachments", *attachment.Chance,
 				)...)
 			}
 
-			diagnostics = append(diagnostics,
-				checkSpawnableItemChances(path, typeName, "nested attachments", attachment.Items)...,
-			)
-			diagnostics = append(diagnostics,
-				checkNestedSpawnableChances(path, typeName, attachment.Items)...,
-			)
+			diagnostics = append(diagnostics, checkSpawnableItemChances(
+				path, typeName, "nested attachments", attachment.Items,
+			)...)
+			diagnostics = append(diagnostics, checkNestedSpawnableChances(
+				path, typeName, attachment.Items,
+			)...)
 		}
 	}
 
@@ -590,23 +633,6 @@ func checkIntEnum(path string, field string, value *int, allowed ...int) []lint.
 		CodeValidateUnknownEnum,
 		path,
 		fmt.Sprintf("%s=%d is not one of %v", field, *value, allowed),
-	)}
-}
-
-// checkFloatEnum reports a floating-point value outside the declared enum values.
-func checkFloatEnum(path string, field string, value *float64, allowed ...float64) []lint.Diagnostic {
-	if value == nil {
-		return nil
-	}
-
-	if slices.Contains(allowed, *value) {
-		return nil
-	}
-
-	return []lint.Diagnostic{newDiagnostic(
-		CodeValidateUnknownEnum,
-		path,
-		fmt.Sprintf("%s=%v is not one of %v", field, *value, allowed),
 	)}
 }
 

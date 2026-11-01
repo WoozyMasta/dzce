@@ -15,7 +15,6 @@ Mission file: `mapgroupproto.xml`.
 ## Contents
 
 * [MapGroupProtoFile](#mapgroupprotofile)
-  * [xml_Name](#xml_name)
   * [MapPrototypeEntry](#mapprototypeentry)
     * [NamedRef](#namedref)
     * [MapPrototypeContainer](#mapprototypecontainer)
@@ -36,25 +35,14 @@ placement, including containers, spawn points, and prototype defaults.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 5 |
+| Properties | 4 |
 | Additional properties | boolean schema=false |
-
-### MapGroupProtoFile.xml_Name
-
-Key: `prototype`
-
-XMLName identifies the required `<prototype>` document root.
-
-| Attribute | Value |
-| --- | --- |
-| Required | yes |
-| Reference | [`xml_Name`](#xml_name) (`#/$defs/xml_Name`) |
 
 ### MapGroupProtoFile.cluster
 
 Key: `cluster`
 
-ClusterGroups defines reusable groups of nearby objects and their loot
+ClusterGroups define reusable groups of nearby objects and their loot
 containers.
 
 | Attribute | Value |
@@ -90,43 +78,13 @@ specify those values directly.
 
 Key: `group`
 
-Groups defines building prototypes and their lootable containers.
+Groups define building prototypes and their lootable containers.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `array` |
 | Required | no |
 | Items reference | [`MapPrototypeEntry`](#mapprototypeentry) (`#/$defs/MapPrototypeEntry`) |
-
-## xml_Name
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Properties | 2 |
-| Additional properties | boolean schema=false |
-
-### xml_Name.Space
-
-Key: `Space`
-
-Path: [`prototype`](#mapgroupprotofilexml_name).`Space`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
-
-### xml_Name.Local
-
-Key: `Local`
-
-Path: [`prototype`](#mapgroupprotofilexml_name).`Local`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
 
 ## MapPrototypeEntry
 
@@ -345,13 +303,12 @@ Paths:
 * [`group`](#mapgroupprotofilegroup).`[]`.[`usage`](#mapprototypeentryusage).`[]`.`name`
 * [`group`](#mapgroupprotofilegroup).`[]`.[`value`](#mapprototypeentryvalue).`[]`.`name`
 
-Name is the identifier referenced by the containing CE element.
+Name refers to an entry in the dictionary selected by the parent element.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `string` |
 | Required | yes |
-| Examples | `Bandage` |
 
 ## MapPrototypeContainer
 
@@ -504,7 +461,8 @@ Paths:
 * [`cluster`](#mapgroupprotofilecluster).`[]`.[`container`](#mapprototypeentrycontainer).`[]`.[`point`](#mapprototypecontainerpoint).`[]`.`flags`
 * [`group`](#mapgroupprotofilegroup).`[]`.[`container`](#mapprototypeentrycontainer).`[]`.[`point`](#mapprototypecontainerpoint).`[]`.`flags`
 
-Flags is the bitmask of CE placement behaviors enabled for this point.
+Flags stores the raw placement mask for this point. The individual bit meanings
+are undocumented.
 
 | Attribute | Value |
 | --- | --- |
@@ -611,7 +569,8 @@ Paths:
 * [`cluster`](#mapgroupprotofilecluster).`[]`.[`dispatch`](#mapprototypeentrydispatch).`[]`.`dechance`
 * [`group`](#mapgroupprotofilegroup).`[]`.[`dispatch`](#mapprototypeentrydispatch).`[]`.`dechance`
 
-DEChance is the probability that CE dispatches this dynamic event.
+DEChance sets the dispatch-level chance, separate from the values on individual
+proxies.
 
 | Attribute | Value |
 | --- | --- |
@@ -656,7 +615,8 @@ Paths:
 * [`cluster`](#mapgroupprotofilecluster).`[]`.[`dispatch`](#mapprototypeentrydispatch).`[]`.[`proxy`](#mapprototypedispatchproxy).`[]`.`dechance`
 * [`group`](#mapgroupprotofilegroup).`[]`.[`dispatch`](#mapprototypeentrydispatch).`[]`.[`proxy`](#mapprototypedispatchproxy).`[]`.`dechance`
 
-DEChance is the probability that this proxy is created by the dispatch.
+DEChance stores the proxy's selection value within a dispatch. Shipped missions
+contain values above one. Preserve them without normalization.
 
 | Attribute | Value |
 | --- | --- |

@@ -87,6 +87,7 @@ type searchExpansion struct {
 // searchExpansionsFor returns direct aliases without following alias chains.
 func searchExpansionsFor(query string) []searchExpansion {
 	var expansions []searchExpansion
+
 	for _, alias := range searchAliases {
 		if alias.query != query {
 			continue

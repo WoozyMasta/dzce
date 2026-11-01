@@ -100,6 +100,12 @@ Notes:
 * map-only restore cannot reconstruct independent `usage=0/value=0` layers
 * if those layers matter, keep source `layers/` as part of artifacts
 * synthetic restore (without template) uses deterministic pseudo-random colors
+* territory XML omits editor names, visibility and the zone attribute `d`.
+  Restore keeps the template's territories when no files are supplied.
+  When importing files, it matches zones by territory type,
+  color and all exported zone attributes.
+  Only unambiguous matches recover `d`.
+  A complete match also recovers the territory name and visibility.
 
 ## EconomyCore Merge
 

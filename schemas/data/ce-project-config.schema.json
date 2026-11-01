@@ -34,11 +34,11 @@
       "properties": {
         "usages": {
           "$ref": "#/$defs/CEProjectAreaUsageList",
-          "description": "Usages defines labels for area usage bits.\nThe list order corresponds to bit positions in `layers/layer@usage_flags`."
+          "description": "Usages define labels for area usage bits. The list order corresponds to bit positions in `layers/layer@usage_flags`."
         },
         "values": {
           "$ref": "#/$defs/CEProjectAreaValueList",
-          "description": "Values defines labels for area value bits, commonly used for loot tiers.\nThe list order corresponds to bit positions in `layers/layer@value_flags`."
+          "description": "Values define labels for area value bits, commonly used for loot tiers. The list order corresponds to bit positions in `layers/layer@value_flags`."
         }
       },
       "type": "object"
@@ -91,7 +91,7 @@
       "properties": {
         "areas": {
           "$ref": "#/$defs/CEProjectAreas",
-          "description": "Areas declares the usage and value labels available in the editor.\nTheir order maps labels to bit positions in layer masks."
+          "description": "Areas declares the usage and value labels available in the editor. Their order maps labels to bit positions in layer masks."
         },
         "brush": {
           "$ref": "#/$defs/CEProjectBrush",
@@ -111,16 +111,9 @@
         },
         "territory-type-list": {
           "$ref": "#/$defs/CEProjectTerritoryTypeList",
-          "description": "TerritoryTypeList embeds territory definitions in the project file.\nCEProject may rewrite this section from the separate territory XML files when saving or exporting the project."
-        },
-        "zg-config": {
-          "$ref": "#/$defs/xml_Name",
-          "description": "XMLName identifies the CEProject document root."
+          "description": "TerritoryTypeList groups the project's territories by export file. Keep the project when exporting because territory XML omits editor metadata."
         }
       },
-      "required": [
-        "zg-config"
-      ],
       "type": "object"
     },
     "CEProjectDimension": {
@@ -144,11 +137,11 @@
         },
         "layer": {
           "$ref": "#/$defs/CEProjectDimension",
-          "description": "Layer.Size is the width and height of the square area-flags raster."
+          "description": "Layer defines the width and height of the square area-flags raster in pixels."
         },
         "world": {
           "$ref": "#/$defs/CEProjectDimension",
-          "description": "World.Size is the world-map extent used to relate raster cells to map coordinates."
+          "description": "World defines the terrain extent used to convert raster cells to world coordinates."
         }
       },
       "type": "object"
@@ -214,11 +207,11 @@
           "type": "string"
         },
         "name": {
-          "description": "Name identifies this territory in the editor and exported XML.",
+          "description": "Name labels the territory in the editor. The exported territory XML omits this label.",
           "type": "string"
         },
         "visible": {
-          "description": "Visible controls whether the territory is drawn in the editor.",
+          "description": "Visible controls whether the editor displays this territory.",
           "type": "string"
         },
         "zone": {
@@ -254,7 +247,7 @@
       "description": "CEProjectTerritoryTypeList stores territory definitions embedded in the editor project.",
       "properties": {
         "territory-type": {
-          "description": "Types stores individual `<territory-type>` entries.\nCEProject save/export may rewrite this section from `territoryTypes/*.xml`.",
+          "description": "Types group territories by the name of their territory XML file.",
           "items": {
             "$ref": "#/$defs/CEProjectTerritoryType"
           },
@@ -268,7 +261,7 @@
       "description": "CEProjectTerritoryZone stores one circular spawn area in a territory.",
       "properties": {
         "d": {
-          "description": "D is an optional CEProject zone attribute.\nIts runtime meaning is not established by the available format references.",
+          "description": "D sets the zone's stacking order in CE Editor. Higher values bring the zone/ forward and brighten its outline. The editor clamps the value to 2–255/ on load and omits it from exported territory XML.",
           "type": "string"
         },
         "dmax": {
@@ -280,7 +273,7 @@
           "type": "string"
         },
         "name": {
-          "description": "Name identifies the zone's role, such as `Graze`, `Rest`, or `Water`.",
+          "description": "Name identifies the zone's role within the territory. Several zones can share a role.",
           "type": "string"
         },
         "r": {
@@ -311,31 +304,12 @@
       "description": "NamedRef stores the name attribute used by CE reference elements such as usage, category, tag, value, type, and group.",
       "properties": {
         "name": {
-          "description": "Name is the identifier referenced by the containing CE element.",
-          "examples": [
-            "Bandage"
-          ],
+          "description": "Name refers to an entry in the dictionary selected by the parent element.",
           "type": "string"
         }
       },
       "required": [
         "name"
-      ],
-      "type": "object"
-    },
-    "xml_Name": {
-      "additionalProperties": false,
-      "properties": {
-        "Local": {
-          "type": "string"
-        },
-        "Space": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "Space",
-        "Local"
       ],
       "type": "object"
     }

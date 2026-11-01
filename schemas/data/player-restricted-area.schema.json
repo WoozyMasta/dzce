@@ -5,12 +5,31 @@
       "description": "PlayerRestrictedAreaFile defines a restricted player area and safe positions for that area.",
       "properties": {
         "PRABoxes": {
-          "description": "PRABoxes defines rotated 3D boxes. Each box contains three XYZ vectors in order: size, rotation, and world position.",
+          "description": "PRABoxes define rotated 3D boxes. Each box contains three XYZ vectors in order: size, rotation, and world position.",
           "items": {
             "items": {
               "items": {
                 "type": "number"
               },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "PRAPolygons": {
+          "description": "PRAPolygons define horizontal boundaries with at least three ordered world X/Z points per polygon.",
+          "items": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
               "type": "array"
             },
             "type": "array"
@@ -24,12 +43,26 @@
           ],
           "type": "string"
         },
-        "safePositions3D": {
-          "description": "SafePositions3D lists explicit XYZ destinations used when selecting a safe position for this area.",
+        "safePositions2D": {
+          "description": "SafePositions2D list world X/Z destinations whose height is taken from the terrain.",
           "items": {
             "items": {
               "type": "number"
             },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "safePositions3D": {
+          "description": "SafePositions3D list explicit XYZ destinations used when selecting a safe position for this area.",
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
             "type": "array"
           },
           "type": "array"

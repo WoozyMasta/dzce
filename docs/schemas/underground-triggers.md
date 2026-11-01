@@ -366,9 +366,6 @@ Key: `Params`
 
 Path: [`Triggers`](#undergroundtriggersfiletriggers).`[]`.[`Breadcrumbs`](#undergroundtriggerbreadcrumbs).`[]`.[`ExternalValueController`](#undergroundbreadcrumbundergroundexternalvaluecontroller).`Params`
 
-Params are arguments interpreted by the selected controller, such as the name of
-a door whose state controls the point.
-
 | Attribute | Value |
 | --- | --- |
 | Type | `array` |

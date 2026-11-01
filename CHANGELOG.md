@@ -14,6 +14,29 @@ and this project adheres to [Semantic Versioning][].
 ### Removed
 -->
 
+## Unreleased
+
+### Added
+
+* Preserve effect area ring, layer and modifier settings,
+  restricted area polygons and 2D safe positions.
+  Validate coordinate shapes and broadcast playback limits.
+* Recover editor metadata from matching CEProject template territories.
+
+### Changed
+
+* Correct field descriptions and document verified gameplay defaults.
+  Allow fractional sandstorm chance multipliers.
+* Model effect area spacing, offsets and timing
+  as integers to match the script input format.
+
+### Removed
+
+* Omit XML root metadata from JSON payloads and schemas.
+  XML files keep their original root elements.
+* Removed duplicate YAML tags from CE models,
+  analysis results, and schema types.
+
 ## [0.3.0][] - 2026-10-22
 
 ### Added

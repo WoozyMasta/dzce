@@ -15,7 +15,6 @@ Mission files matching `env/*_territories.xml`, referenced by `cfgenvironment.xm
 ## Contents
 
 * [TerritoryFile](#territoryfile)
-  * [xml_Name](#xml_name)
   * [TerritoryBlock](#territoryblock)
     * [TerritoryZone](#territoryzone)
 
@@ -27,62 +26,21 @@ TerritoryFile defines named spawn zones used by territory profiles in
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 2 |
+| Properties | 1 |
 | Additional properties | boolean schema=false |
-
-### TerritoryFile.xml_Name
-
-Key: `territory-type`
-
-XMLName identifies the required `<territory-type>` document root.
-
-| Attribute | Value |
-| --- | --- |
-| Required | yes |
-| Reference | [`xml_Name`](#xml_name) (`#/$defs/xml_Name`) |
 
 ### TerritoryFile.territory
 
 Key: `territory`
 
-Territories defines zone positions and static and dynamic entity count limits
-for territory behaviors.
+Territories define zone positions and static and dynamic entity count limits for
+territory behaviors.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `array` |
 | Required | no |
 | Items reference | [`TerritoryBlock`](#territoryblock) (`#/$defs/TerritoryBlock`) |
-
-## xml_Name
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Properties | 2 |
-| Additional properties | boolean schema=false |
-
-### xml_Name.Space
-
-Key: `Space`
-
-Path: [`territory-type`](#territoryfilexml_name).`Space`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
-
-### xml_Name.Local
-
-Key: `Local`
-
-Path: [`territory-type`](#territoryfilexml_name).`Local`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
 
 ## TerritoryBlock
 
@@ -171,7 +129,8 @@ Key: `name`
 
 Path: [`territory`](#territoryfileterritory).`[]`.[`zone`](#territoryblockzone).`[]`.`name`
 
-Name identifies the zone for references and diagnostics.
+Name identifies the zone's role within its territory. Multiple zones may share
+the same name.
 
 | Attribute | Value |
 | --- | --- |

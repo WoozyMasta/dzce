@@ -5,7 +5,7 @@
       "description": "MapGroupProtoFile defines reusable building and cluster prototypes for loot placement, including containers, spawn points, and prototype defaults.",
       "properties": {
         "cluster": {
-          "description": "ClusterGroups defines reusable groups of nearby objects and their loot containers.",
+          "description": "ClusterGroups define reusable groups of nearby objects and their loot containers.",
           "items": {
             "$ref": "#/$defs/MapPrototypeEntry"
           },
@@ -20,20 +20,13 @@
           "description": "Defaults provides shared property values inherited by prototypes that do not specify those values directly."
         },
         "group": {
-          "description": "Groups defines building prototypes and their lootable containers.",
+          "description": "Groups define building prototypes and their lootable containers.",
           "items": {
             "$ref": "#/$defs/MapPrototypeEntry"
           },
           "type": "array"
-        },
-        "prototype": {
-          "$ref": "#/$defs/xml_Name",
-          "description": "XMLName identifies the required `<prototype>` document root."
         }
       },
-      "required": [
-        "prototype"
-      ],
       "type": "object"
     },
     "MapPrototypeContainer": {
@@ -174,7 +167,7 @@
       "description": "MapPrototypeDispatch defines the chance and proxy objects for one dynamic event dispatch from a prototype.",
       "properties": {
         "dechance": {
-          "description": "DEChance is the probability that CE dispatches this dynamic event.",
+          "description": "DEChance sets the dispatch-level chance, separate from the values on individual proxies.",
           "examples": [
             "0.000000"
           ],
@@ -307,7 +300,7 @@
       "description": "MapPrototypePoint defines one candidate loot placement in a prototype's local model coordinates.",
       "properties": {
         "flags": {
-          "description": "Flags is the bitmask of CE placement behaviors enabled for this point.",
+          "description": "Flags stores the raw placement mask for this point. The individual bit meanings are undocumented.",
           "examples": [
             "32"
           ],
@@ -342,7 +335,7 @@
       "description": "MapPrototypeProxy defines one object created by a dynamic-event dispatch.",
       "properties": {
         "dechance": {
-          "description": "DEChance is the probability that this proxy is created by the dispatch.",
+          "description": "DEChance stores the proxy's selection value within a dispatch. Shipped missions contain values above one. Preserve them without normalization.",
           "examples": [
             "0.000000"
           ],
@@ -377,31 +370,12 @@
       "description": "NamedRef stores the name attribute used by CE reference elements such as usage, category, tag, value, type, and group.",
       "properties": {
         "name": {
-          "description": "Name is the identifier referenced by the containing CE element.",
-          "examples": [
-            "Bandage"
-          ],
+          "description": "Name refers to an entry in the dictionary selected by the parent element.",
           "type": "string"
         }
       },
       "required": [
         "name"
-      ],
-      "type": "object"
-    },
-    "xml_Name": {
-      "additionalProperties": false,
-      "properties": {
-        "Local": {
-          "type": "string"
-        },
-        "Space": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "Space",
-        "Local"
       ],
       "type": "object"
     }

@@ -14,9 +14,11 @@ func TestWriteFileAtomicFollowsSymlinks(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "target.json")
 	link := filepath.Join(dir, "link.json")
+
 	if err := os.WriteFile(target, []byte("before"), 0o600); err != nil {
 		t.Fatalf("WriteFile() target error: %v", err)
 	}
+
 	if err := os.Symlink(target, link); err != nil {
 		t.Skipf("Symlink() unavailable: %v", err)
 	}
@@ -35,6 +37,7 @@ func TestWriteFileAtomicFollowsSymlinks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile() target error: %v", err)
 	}
+
 	if string(data) != "after" {
 		t.Fatalf("target content = %q, want %q", data, "after")
 	}
@@ -44,6 +47,7 @@ func TestWriteFileAtomicCreatesDanglingSymlinkTarget(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "new-target.json")
 	link := filepath.Join(dir, "link.json")
+
 	if err := os.Symlink(target, link); err != nil {
 		t.Skipf("Symlink() unavailable: %v", err)
 	}
@@ -62,6 +66,7 @@ func TestWriteFileAtomicCreatesDanglingSymlinkTarget(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile() target error: %v", err)
 	}
+
 	if string(data) != "created" {
 		t.Fatalf("target content = %q, want %q", data, "created")
 	}

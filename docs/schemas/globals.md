@@ -15,7 +15,6 @@ Mission file: `db/globals.xml`.
 ## Contents
 
 * [GlobalsFile](#globalsfile)
-  * [xml_Name](#xml_name)
   * [GlobalVar](#globalvar)
 
 ## GlobalsFile
@@ -26,19 +25,8 @@ including spawn limits, cleanup timing, and persistence-related behavior.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 2 |
+| Properties | 1 |
 | Additional properties | boolean schema=false |
-
-### GlobalsFile.xml_Name
-
-Key: `variables`
-
-XMLName identifies the required `<variables>` document root.
-
-| Attribute | Value |
-| --- | --- |
-| Required | yes |
-| Reference | [`xml_Name`](#xml_name) (`#/$defs/xml_Name`) |
 
 ### GlobalsFile.var
 
@@ -51,36 +39,6 @@ Vars are the CE variables overridden by this mission.
 | Type | `array` |
 | Required | no |
 | Items reference | [`GlobalVar`](#globalvar) (`#/$defs/GlobalVar`) |
-
-## xml_Name
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Properties | 2 |
-| Additional properties | boolean schema=false |
-
-### xml_Name.Space
-
-Key: `Space`
-
-Path: [`variables`](#globalsfilexml_name).`Space`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
-
-### xml_Name.Local
-
-Key: `Local`
-
-Path: [`variables`](#globalsfilexml_name).`Local`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
 
 ## GlobalVar
 

@@ -30,26 +30,14 @@ files that provide their zones in `cfgenvironment.xml`.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 2 |
-| Additional properties | boolean schema=false |
-
-### EnvironmentFile.env
-
-Key: `env`
-
-XMLName identifies the required `<env>` document root.
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Required | yes |
+| Properties | 1 |
 | Additional properties | boolean schema=false |
 
 ### EnvironmentFile.EnvironmentTerritories
 
 Key: `territories`
 
-Territories declares territory behaviors, zone sources, and the agent classes
+Territories declare territory behaviors, zone sources, and the agent classes
 that can populate those territories.
 
 | Attribute | Value |
@@ -74,7 +62,7 @@ Key: `file`
 
 Path: [`territories`](#environmentfileenvironmentterritories).`file`
 
-Files declares territory files that can be referenced by a territory's usable
+Files declare territory files that can be referenced by a territory's usable
 identifier.
 
 | Attribute | Value |
@@ -89,8 +77,8 @@ Key: `territory`
 
 Path: [`territories`](#environmentfileenvironmentterritories).`territory`
 
-Territories bind a territory profile to its script behavior, zone data, agent
-classes, and behavior-specific settings.
+Territories bind each profile to its behavior, zone files, agent classes and
+settings.
 
 | Attribute | Value |
 | --- | --- |
@@ -134,13 +122,13 @@ Paths:
 * [`territories`](#environmentfileenvironmentterritories).[`file`](#environmentterritoriesfile).`[]`.`usable`
 * [`territories`](#environmentfileenvironmentterritories).[`territory`](#environmentterritoriesterritory).`[]`.[`file`](#environmentterritoryfile).`[]`.`usable`
 
-Usable references a reusable territory file declaration by its identifier.
+Usable selects a registered territory file by its filename stem.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `string` |
 | Required | no |
-| Examples | `red_deer_territories` |
+| Examples | `cattle_territories` |
 
 ## EnvironmentTerritory
 
@@ -174,8 +162,8 @@ Key: `behavior`
 
 Path: [`territories`](#environmentfileenvironmentterritories).[`territory`](#environmentterritoriesterritory).`[]`.`behavior`
 
-Behavior is the Enforce Script behavior class that implements this territory's
-runtime logic.
+Behavior names the territory's behavior profile. For Herd territories, CE looks
+it up in a registry.
 
 | Attribute | Value |
 | --- | --- |
@@ -189,8 +177,8 @@ Key: `file`
 
 Path: [`territories`](#environmentfileenvironmentterritories).[`territory`](#environmentterritoriesterritory).`[]`.`file`
 
-Files select the territory-zone data used by this profile. Entries can refer to
-paths directly or to usable identifiers declared above.
+Files select zone data by direct path or by the filename stem of a registered
+file.
 
 | Attribute | Value |
 | --- | --- |

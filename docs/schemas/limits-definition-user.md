@@ -27,19 +27,7 @@ usage or value flags for reuse in item filters.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 3 |
-| Additional properties | boolean schema=false |
-
-### LimitsDefinitionUserFile.user_lists
-
-Key: `user_lists`
-
-XMLName identifies the required `<user_lists>` document root.
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Required | yes |
+| Properties | 2 |
 | Additional properties | boolean schema=false |
 
 ### LimitsDefinitionUserFile.LimitsUserBindingList
@@ -112,7 +100,7 @@ Paths:
 * [`usageflags`](#limitsdefinitionuserfilelimitsuserbindinglist).[`user`](#limitsuserbindinglistuser).`[]`.`name`
 * [`valueflags`](#limitsdefinitionuserfilelimitsuserbindinglist).[`user`](#limitsuserbindinglistuser).`[]`.`name`
 
-Name is the shorthand identifier referenced from an item definition.
+Name identifies a group of base flags. The group does not allocate a new bit.
 
 | Attribute | Value |
 | --- | --- |
@@ -176,10 +164,9 @@ Paths:
 * [`valueflags`](#limitsdefinitionuserfilelimitsuserbindinglist).[`user`](#limitsuserbindinglistuser).`[]`.[`usage`](#limitsuserbindingusage).`[]`.`name`
 * [`valueflags`](#limitsdefinitionuserfilelimitsuserbindinglist).[`user`](#limitsuserbindinglistuser).`[]`.[`value`](#limitsuserbindingvalue).`[]`.`name`
 
-Name is the identifier referenced by the containing CE element.
+Name refers to an entry in the dictionary selected by the parent element.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `string` |
 | Required | yes |
-| Examples | `Bandage` |

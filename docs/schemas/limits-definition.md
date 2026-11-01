@@ -29,26 +29,14 @@ referenced by Central Economy item filters.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 5 |
-| Additional properties | boolean schema=false |
-
-### LimitsDefinitionFile.lists
-
-Key: `lists`
-
-XMLName identifies the required `<lists>` document root.
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Required | yes |
+| Properties | 4 |
 | Additional properties | boolean schema=false |
 
 ### LimitsDefinitionFile.LimitsCategoryList
 
 Key: `categories`
 
-Categories defines the item categories recognized by the economy.
+Categories define the item categories recognized by the economy.
 
 | Attribute | Value |
 | --- | --- |
@@ -59,7 +47,7 @@ Categories defines the item categories recognized by the economy.
 
 Key: `tags`
 
-Tags defines the item tags recognized by the economy.
+Tags define the item tags recognized by the economy.
 
 | Attribute | Value |
 | --- | --- |
@@ -70,7 +58,7 @@ Tags defines the item tags recognized by the economy.
 
 Key: `usageflags`
 
-UsageFlags defines location-purpose flags used to filter spawn locations.
+UsageFlags define location-purpose flags used to filter spawn locations.
 
 | Attribute | Value |
 | --- | --- |
@@ -81,7 +69,7 @@ UsageFlags defines location-purpose flags used to filter spawn locations.
 
 Key: `valueflags`
 
-ValueFlags defines loot-tier flags used to filter spawn locations.
+ValueFlags define loot-tier flags used to filter spawn locations.
 
 | Attribute | Value |
 | --- | --- |
@@ -135,13 +123,12 @@ Paths:
 * [`usageflags`](#limitsdefinitionfilelimitsusagelist).[`usage`](#limitsusagelistusage).`[]`.`name`
 * [`valueflags`](#limitsdefinitionfilelimitsvaluelist).[`value`](#limitsvaluelistvalue).`[]`.`name`
 
-Name is the identifier referenced by the containing CE element.
+Name refers to an entry in the dictionary selected by the parent element.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `string` |
 | Required | yes |
-| Examples | `Bandage` |
 
 ## LimitsTagList
 

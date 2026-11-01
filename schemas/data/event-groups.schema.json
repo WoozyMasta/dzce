@@ -12,7 +12,7 @@
           "type": "array"
         },
         "name": {
-          "description": "Name is the identifier matched by the event spawn's `group` attribute.",
+          "description": "Name is the composition identifier used by the `group` attribute in cfgeventspawns.xml.",
           "examples": [
             "Train_Abandoned_Cherno"
           ],
@@ -29,7 +29,7 @@
       "description": "EventGroupChild defines one object and its placement or loot behavior within an event group.",
       "properties": {
         "a": {
-          "description": "A is the object's yaw rotation in degrees.",
+          "description": "A records the child object's yaw in degrees. Keep it separate from the event anchor's angle.",
           "examples": [
             "78.123"
           ],
@@ -78,7 +78,7 @@
           "type": "string"
         },
         "y": {
-          "description": "Y is the vertical offset from the event spawn position.",
+          "description": "Y is the child's vertical offset from the event anchor. Terrain snapping depends on placement.",
           "examples": [
             "1.9"
           ],
@@ -101,37 +101,14 @@
       "additionalProperties": false,
       "description": "EventGroupsFile is the root of `cfgeventgroups.xml`.",
       "properties": {
-        "eventgroupdef": {
-          "$ref": "#/$defs/xml_Name",
-          "description": "XMLName is XML root marker for `<eventgroupdef>`."
-        },
         "group": {
-          "description": "Groups is list of reusable static object groups.",
+          "description": "Groups define reusable compositions referenced by event spawn positions.",
           "items": {
             "$ref": "#/$defs/EventGroup"
           },
           "type": "array"
         }
       },
-      "required": [
-        "eventgroupdef"
-      ],
-      "type": "object"
-    },
-    "xml_Name": {
-      "additionalProperties": false,
-      "properties": {
-        "Local": {
-          "type": "string"
-        },
-        "Space": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "Space",
-        "Local"
-      ],
       "type": "object"
     }
   },

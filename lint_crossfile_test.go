@@ -69,6 +69,7 @@ func TestAnalyzeLintEconomyCoreTreeCrossRefsAndOverrides(t *testing.T) {
 	root := t.TempDir()
 	corePath := filepath.Join(root, "cfgeconomycore.xml")
 	dbPath := filepath.Join(root, "db")
+
 	if err := os.MkdirAll(dbPath, 0o750); err != nil {
 		t.Fatalf("MkdirAll() error: %v", err)
 	}
@@ -120,9 +121,11 @@ func TestAnalyzeLintEconomyCoreTreeCrossRefsAndOverrides(t *testing.T) {
 			codeToken(CodeMergeDuplicateTypeOverride),
 		)
 	}
+
 	if !hasCode(diagnostics, CodeCrossRefMissingEvent) {
 		t.Fatalf("expected %s code in diagnostics", codeToken(CodeCrossRefMissingEvent))
 	}
+
 	if !hasCode(diagnostics, CodeCrossRefMissingType) {
 		t.Fatalf("expected %s code in diagnostics", codeToken(CodeCrossRefMissingType))
 	}

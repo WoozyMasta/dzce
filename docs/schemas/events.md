@@ -15,7 +15,6 @@ Mission file: `db/events.xml`.
 ## Contents
 
 * [EventsFile](#eventsfile)
-  * [xml_Name](#xml_name)
   * [EventDef](#eventdef)
     * [EventChildren](#eventchildren)
       * [EventChild](#eventchild)
@@ -29,61 +28,20 @@ crash sites, and ambient animal zones.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 2 |
+| Properties | 1 |
 | Additional properties | boolean schema=false |
-
-### EventsFile.xml_Name
-
-Key: `events`
-
-XMLName identifies the required `<events>` document root.
-
-| Attribute | Value |
-| --- | --- |
-| Required | yes |
-| Reference | [`xml_Name`](#xml_name) (`#/$defs/xml_Name`) |
 
 ### EventsFile.event
 
 Key: `event`
 
-Events are the dynamic event definitions processed by CE.
+Events define the rules for each named dynamic event.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `array` |
 | Required | no |
 | Items reference | [`EventDef`](#eventdef) (`#/$defs/EventDef`) |
-
-## xml_Name
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Properties | 2 |
-| Additional properties | boolean schema=false |
-
-### xml_Name.Space
-
-Key: `Space`
-
-Path: [`events`](#eventsfilexml_name).`Space`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
-
-### xml_Name.Local
-
-Key: `Local`
-
-Path: [`events`](#eventsfilexml_name).`Local`
-
-| Attribute | Value |
-| --- | --- |
-| Type | `string` |
-| Required | yes |
 
 ## EventDef
 
@@ -102,7 +60,8 @@ Key: `name`
 
 Path: [`event`](#eventsfileevent).`[]`.`name`
 
-Name is the event identifier referenced by position and group data.
+Name identifies this event in cfgeventspawns.xml and in secondary event
+references.
 
 | Attribute | Value |
 | --- | --- |
@@ -116,7 +75,7 @@ Key: `active`
 
 Path: [`event`](#eventsfileevent).`[]`.`active`
 
-Active enables or disables spawning for this event (`1` or `0`).
+Active controls whether CE spawns instances of this event.
 
 | Attribute | Value |
 | --- | --- |
@@ -145,8 +104,8 @@ Key: `cleanupradius`
 
 Path: [`event`](#eventsfileevent).`[]`.`cleanupradius`
 
-CleanupRadius controls when an event zone may clean up its spawned entities.
-Ambient zones remain active while a player is within this radius.
+CleanupRadius sets the cleanup distance in meters. An ambient zone stays active
+while a player is within it.
 
 | Attribute | Value |
 | --- | --- |
@@ -160,9 +119,9 @@ Key: `distanceradius`
 
 Path: [`event`](#eventsfileevent).`[]`.`distanceradius`
 
-DistanceRadius controls the distance condition for placing event instances. For
-ambient zone events, it is the player distance at which a zone becomes eligible
-to spawn its entities.
+DistanceRadius sets the placement distance in meters. For ambient zones it
+controls how close a player must be for the zone to become eligible to spawn
+entities.
 
 | Attribute | Value |
 | --- | --- |
@@ -204,8 +163,8 @@ Key: `limit`
 
 Path: [`event`](#eventsfileevent).`[]`.`limit`
 
-Limit selects how Min and Max apply to the child entries and their combined
-event count.
+Limit selects how CE interprets population bounds for the event and its
+children. Some ambient events use child minima as selection weights.
 
 | Attribute | Value |
 | --- | --- |
@@ -292,7 +251,7 @@ Key: `saferadius`
 
 Path: [`event`](#eventsfileevent).`[]`.`saferadius`
 
-SafeRadius is the minimum clearance used by CE's event placement rules.
+SafeRadius sets the clearance in meters used during event placement.
 
 | Attribute | Value |
 | --- | --- |

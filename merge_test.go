@@ -29,8 +29,6 @@ func TestKindFromEconomyCoreType(t *testing.T) {
 	}
 
 	for _, tc := range tests {
-		tc := tc
-
 		t.Run(tc.value, func(t *testing.T) {
 			if got := KindFromEconomyCoreType(tc.value); got != tc.want {
 				t.Fatalf(
@@ -46,6 +44,7 @@ func TestKindFromEconomyCoreType(t *testing.T) {
 
 func TestLoadMergedEconomyCore(t *testing.T) {
 	path := filepath.Join("testdata", "merge", "main", "cfgeconomycore.xml")
+
 	result, err := LoadMergedEconomyCore(path)
 	if err != nil {
 		t.Fatalf("LoadMergedEconomyCore(%s) error: %v", path, err)
@@ -102,14 +101,18 @@ func TestLoadMergedEconomyCore(t *testing.T) {
 func TestLoadMergedEconomyCoreRejectsIncludeEscape(t *testing.T) {
 	root := t.TempDir()
 	mission := filepath.Join(root, "mission")
+
 	if err := os.Mkdir(mission, 0o700); err != nil {
 		t.Fatalf("create mission root: %v", err)
 	}
+
 	corePath := filepath.Join(mission, "cfgeconomycore.xml")
 	core := `<economycore><ce folder=".."><file name="outside.xml" type="types" /></ce></economycore>`
+
 	if err := os.WriteFile(corePath, []byte(core), 0o600); err != nil {
 		t.Fatalf("write economycore: %v", err)
 	}
+
 	if err := os.WriteFile(filepath.Join(root, "outside.xml"), []byte(`<types/>`), 0o600); err != nil {
 		t.Fatalf("write outside include: %v", err)
 	}

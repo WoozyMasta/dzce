@@ -34,8 +34,7 @@ destinations used by contaminated-area recovery logic.
 
 Key: `Areas`
 
-Areas define the effect volumes, their script behavior, and optional visual
-effects shown to players.
+Areas define the effect volumes and the script classes that manage them.
 
 | Attribute | Value |
 | --- | --- |
@@ -47,15 +46,16 @@ effects shown to players.
 
 Key: `SafePositions`
 
-SafePositions are global X/Z destination candidates used when a player connects
-inside a contaminated area. The game selects the nearest point in 2D and derives
-its Y coordinate from the terrain.
+SafePositions list world X/Z destinations for players connecting inside a
+contaminated area. The game selects the nearest point in the horizontal plane
+and derives height from the terrain.
 
 | Attribute | Value |
 | --- | --- |
 | Type | `array` |
 | Required | no |
 | Items type | `array` |
+| Items constraints | `minItems=2`; `maxItems=2` |
 
 ## EffectArea
 
@@ -147,7 +147,7 @@ timed-effect parameters consumed by its script class.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 9 |
+| Properties | 15 |
 | Additional properties | boolean schema=false |
 
 ### EffectAreaData.EffectDuration
@@ -161,7 +161,7 @@ area types that implement timed effects.
 
 | Attribute | Value |
 | --- | --- |
-| Type | `number` |
+| Type | `integer` |
 | Required | no |
 | Examples | `180` |
 
@@ -176,9 +176,22 @@ types that implement timed effects.
 
 | Attribute | Value |
 | --- | --- |
-| Type | `number` |
+| Type | `integer` |
 | Required | no |
 | Examples | `7200` |
+
+### EffectAreaData.EffectModifier
+
+Key: `EffectModifier`
+
+Path: [`Areas`](#effectareafileareas).`[]`.[`Data`](#effectareaeffectareadata).`EffectModifier`
+
+EffectModifier enables the behavior variant defined by the area's effect class.
+
+| Attribute | Value |
+| --- | --- |
+| Type | `boolean` |
+| Required | no |
 
 ### EffectAreaData.InnerPartDist
 
@@ -186,14 +199,28 @@ Key: `InnerPartDist`
 
 Path: [`Areas`](#effectareafileareas).`[]`.[`Data`](#effectareaeffectareadata).`InnerPartDist`
 
-InnerPartDist controls particle size when filling the area with emitters. The
-1.28 configuration describes this setting as partSize.
+InnerPartDist sets emitter spacing in meters. Static contaminated areas use it
+to calculate how many rings and emitters fit inside the area.
 
 | Attribute | Value |
 | --- | --- |
-| Type | `number` |
+| Type | `integer` |
 | Required | no |
 | Examples | `80` |
+
+### EffectAreaData.InnerRingCount
+
+Key: `InnerRingCount`
+
+Path: [`Areas`](#effectareafileareas).`[]`.[`Data`](#effectareaeffectareadata).`InnerRingCount`
+
+InnerRingCount sets the number of inner emitter rings for effects using ring
+placement.
+
+| Attribute | Value |
+| --- | --- |
+| Type | `integer` |
+| Required | no |
 
 ### EffectAreaData.NegHeight
 
@@ -215,14 +242,41 @@ Key: `OuterOffset`
 
 Path: [`Areas`](#effectareafileareas).`[]`.[`Data`](#effectareaeffectareadata).`OuterOffset`
 
-OuterOffset extends visible particles beyond the configured area radius, in
-meters.
+OuterOffset adjusts the outer edge of the particle layout in meters. Static fill
+extends coverage outward. Ring placement subtracts the offset from the radius.
 
 | Attribute | Value |
 | --- | --- |
-| Type | `number` |
+| Type | `integer` |
 | Required | no |
 | Examples | `30` |
+
+### EffectAreaData.OuterPartDist
+
+Key: `OuterPartDist`
+
+Path: [`Areas`](#effectareafileareas).`[]`.[`Data`](#effectareaeffectareadata).`OuterPartDist`
+
+OuterPartDist sets the spacing in meters between emitters on the outer ring.
+
+| Attribute | Value |
+| --- | --- |
+| Type | `integer` |
+| Required | no |
+
+### EffectAreaData.OuterRingToggle
+
+Key: `OuterRingToggle`
+
+Path: [`Areas`](#effectareafileareas).`[]`.[`Data`](#effectareaeffectareadata).`OuterRingToggle`
+
+OuterRingToggle enables a separate outer ring of emitters for ring-based
+effects.
+
+| Attribute | Value |
+| --- | --- |
+| Type | `boolean` |
+| Required | no |
 
 ### EffectAreaData.ParticleName
 
@@ -282,6 +336,33 @@ when this value is zero or negative.
 | Type | `number` |
 | Required | no |
 | Examples | `75` |
+
+### EffectAreaData.VerticalLayers
+
+Key: `VerticalLayers`
+
+Path: [`Areas`](#effectareafileareas).`[]`.[`Data`](#effectareaeffectareadata).`VerticalLayers`
+
+VerticalLayers sets the number of additional vertical emitter layers. Zero
+disables stacking.
+
+| Attribute | Value |
+| --- | --- |
+| Type | `integer` |
+| Required | no |
+
+### EffectAreaData.VerticalOffset
+
+Key: `VerticalOffset`
+
+Path: [`Areas`](#effectareafileareas).`[]`.[`Data`](#effectareaeffectareadata).`VerticalOffset`
+
+VerticalOffset sets the vertical separation between emitter layers in meters.
+
+| Attribute | Value |
+| --- | --- |
+| Type | `integer` |
+| Required | no |
 
 ## EffectAreaPlayerData
 

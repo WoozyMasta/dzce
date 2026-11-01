@@ -2,6 +2,7 @@
 defaults:
   mod2schema:
     module: .
+    comments: plain
     package: github.com/woozymasta/dzce
   schema2doc:
     template: table
@@ -219,7 +220,7 @@ mod2schema:
   type: BunkerBroadcastFile
 schema2doc:
   title: cfgbunkerbroadcast.json schema reference
-  description: "Mission file: `cfgbunkerbroadcast.json`; enabled by `bunkerBroadcastEnabled` in `cfggameplay.json`."
+  description: "Mission file: `cfgbunkerbroadcast.json`. Enable broadcasts with `WorldsData.bunkerBroadcastEnabled` in `cfggameplay.json`."
   output: docs/schemas/bunker-broadcast.md
 ---
 schema: schemas/data/external-locks.schema.json

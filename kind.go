@@ -181,6 +181,7 @@ var (
 func KindFromEconomyCoreType(value string) Kind {
 	key := lowerTrim(value)
 	kind, ok := economyCoreIncludeKinds[key]
+
 	if !ok {
 		return KindUnknown
 	}
@@ -194,11 +195,13 @@ func DetectKind(path string) Kind {
 	switch filename {
 	case "cfgbunkerbroadcast.json":
 		return KindBunkerBroadcast
+
 	case "cfgexternallocks.json":
 		return KindExternalLocks
 	}
 
 	result := bimime.Analyze(path, nil, bimime.ProfileFast)
+
 	return kindFromTypeID(string(result.Type))
 }
 
@@ -208,6 +211,7 @@ func kindFromTypeID(typeID string) Kind {
 	if kind == KindUnknown {
 		return KindUnknown
 	}
+
 	if _, ok := DefaultRegistry().Get(kind); !ok {
 		return KindUnknown
 	}

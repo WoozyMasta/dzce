@@ -150,7 +150,10 @@ func (pipeline CEPipeline) Restore(
 		return nil, err
 	}
 
-	ApplyTerritoryFilesToCEProjectConfig(config, territoryFiles)
+	// Without territory exports the template is the only source of zone data.
+	if len(territoryFiles) != 0 {
+		ApplyTerritoryFilesToCEProjectConfig(config, territoryFiles)
+	}
 
 	masks, err := ExportCEProjectLayerMasksFromAreaFlags(config, mapFile)
 	if err != nil {
@@ -200,6 +203,7 @@ func LoadTerritoryFilesFromDir(dir string) (map[string]*TerritoryFile, error) {
 
 	for _, fileName := range names {
 		path := filepath.Join(dir, fileName)
+
 		info, statErr := os.Lstat(path)
 		if statErr != nil {
 			return nil, fmt.Errorf("stat territory path %q: %w", path, statErr)
@@ -254,6 +258,7 @@ func SaveTerritoryFilesToDir(
 	}
 
 	sort.Strings(keys)
+
 	for _, key := range keys {
 		file := files[key]
 		if file == nil {
@@ -442,6 +447,7 @@ func newSyntheticCEProjectConfigFromAreaFlags(
 	for bit := uint32(0); bit < mapFile.Header.UsageBits; bit++ {
 		name := fmt.Sprintf("usage_bit_%02d", bit)
 		mask := uint32(1) << bit
+
 		config.Areas.Usages.Items = append(config.Areas.Usages.Items, NamedRef{
 			Name: name,
 		})
@@ -457,6 +463,7 @@ func newSyntheticCEProjectConfigFromAreaFlags(
 	for bit := range valueBits {
 		name := fmt.Sprintf("value_bit_%02d", bit)
 		mask := uint32(1) << bit
+
 		config.Areas.Values.Items = append(config.Areas.Values.Items, NamedRef{
 			Name: name,
 		})

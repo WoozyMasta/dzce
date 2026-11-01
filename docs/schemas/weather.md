@@ -29,7 +29,7 @@ transition behavior for each weather channel in `cfgweather.xml`.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 10 |
+| Properties | 9 |
 | Additional properties | boolean schema=false |
 
 ### WeatherFile.reset
@@ -50,7 +50,7 @@ values configured in this file.
 
 Key: `enable`
 
-Enable determines whether the server runs the configured weather simulation.
+Enable determines whether the server applies the weather settings in this file.
 
 | Attribute | Value |
 | --- | --- |
@@ -58,18 +58,6 @@ Enable determines whether the server runs the configured weather simulation.
 | Required | yes |
 | Enum | `0`, `1` |
 | Examples | `0` |
-
-### WeatherFile.weather
-
-Key: `weather`
-
-XMLName identifies the required `<weather>` document root.
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Required | yes |
-| Additional properties | boolean schema=false |
 
 ### WeatherFile.WeatherSection
 
@@ -119,8 +107,8 @@ Snowfall configures snowfall behavior.
 
 Key: `storm`
 
-Storm configures when storms can occur and how long their thunder effects remain
-active.
+Storm controls lightning density, the overcast threshold and the delay between
+strikes.
 
 | Attribute | Value |
 | --- | --- |
@@ -131,7 +119,7 @@ active.
 
 Key: `windDirection`
 
-WindDirection configures wind direction behavior.
+WindDirection controls wind direction in radians.
 
 | Attribute | Value |
 | --- | --- |
@@ -142,7 +130,7 @@ WindDirection configures wind direction behavior.
 
 Key: `windMagnitude`
 
-WindMagnitude configures wind speed behavior.
+WindMagnitude controls wind speed in meters per second.
 
 | Attribute | Value |
 | --- | --- |
@@ -255,8 +243,7 @@ Paths:
 * [`windDirection`](#weatherfileweathersection).`timelimits`
 * [`windMagnitude`](#weatherfileweathersection).`timelimits`
 
-TimeLimits sets the minimum and maximum duration, in seconds, between
-transitions to new channel targets.
+TimeLimits bounds the duration of weather transitions in seconds.
 
 | Attribute | Value |
 | --- | --- |
@@ -298,7 +285,8 @@ Paths:
 * [`windMagnitude`](#weatherfileweathersection).[`limits`](#weathersectionweatherminmax).`max`
 * [`windMagnitude`](#weatherfileweathersection).[`timelimits`](#weathersectionweatherminmax).`max`
 
-Max is the upper bound or maximum transition value.
+Max sets the upper bound for the channel value, transition time or change,
+according to the parent element.
 
 | Attribute | Value |
 | --- | --- |
@@ -331,7 +319,8 @@ Paths:
 * [`windMagnitude`](#weatherfileweathersection).[`limits`](#weathersectionweatherminmax).`min`
 * [`windMagnitude`](#weatherfileweathersection).[`timelimits`](#weathersectionweatherminmax).`min`
 
-Min is the lower bound or minimum transition value.
+Min sets the lower bound for the channel value, transition time or change,
+according to the parent element.
 
 | Attribute | Value |
 | --- | --- |

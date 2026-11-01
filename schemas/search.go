@@ -23,6 +23,7 @@ func fieldLiteralMatchScore(query string, field Field) (int, bool) {
 
 	bestScore := 0
 	matched := false
+
 	for _, candidate := range []struct {
 		text      string
 		baseScore int
@@ -42,6 +43,7 @@ func fieldLiteralMatchScore(query string, field Field) (int, bool) {
 	} {
 		candidateLower := strings.ToLower(candidate.text)
 		index := strings.Index(candidateLower, query)
+
 		if index < 0 {
 			continue
 		}
@@ -67,24 +69,29 @@ func loadSchemaIndex() error {
 			data, err := Read(name)
 			if err != nil {
 				schemaIndex.err = err
+
 				return
 			}
 
 			var document schemaDocument
+
 			if err := json.Unmarshal(data, &document); err != nil {
 				schemaIndex.err = fmt.Errorf("decode schema %q: %w", name, err)
+
 				return
 			}
 
 			rootName, ok := strings.CutPrefix(document.Ref, "#/$defs/")
 			if !ok {
 				schemaIndex.err = fmt.Errorf("schema %q has unsupported root reference %q", name, document.Ref)
+
 				return
 			}
 
 			root, ok := document.Definitions[rootName]
 			if !ok {
 				schemaIndex.err = fmt.Errorf("schema %q has no root definition %q", name, rootName)
+
 				return
 			}
 
@@ -134,6 +141,7 @@ func fieldsFromEntry(entry schemaEntry, includeNested bool) ([]Field, error) {
 	if !ok {
 		return nil, fmt.Errorf("schema %q has no root definition %q", entry.Name, entry.rootName)
 	}
+
 	if !includeNested && schemaTypeName(root, entry.document.Definitions) != "object" {
 		return []Field{}, nil
 	}
@@ -186,6 +194,7 @@ func collectSchemaFields(
 	for name := range node.Properties {
 		fieldNames = append(fieldNames, name)
 	}
+
 	sort.Strings(fieldNames)
 
 	required := make(map[string]struct{}, len(node.Required))
@@ -196,6 +205,7 @@ func collectSchemaFields(
 	for _, name := range fieldNames {
 		property := node.Properties[name]
 		fieldPath := schemaFieldPath(path, name)
+
 		if _, exists := seenPaths[fieldPath]; !exists {
 			_, isRequired := required[name]
 			*fields = append(*fields, Field{
@@ -236,6 +246,7 @@ func collectSchemaFields(
 			fields,
 		)
 	}
+
 	for _, item := range node.PrefixItems {
 		collectSchemaFields(
 			entry,
@@ -251,15 +262,18 @@ func collectSchemaFields(
 	for _, alternative := range node.AnyOf {
 		collectSchemaFields(entry, alternative.schemaDefinition, path, visitedDefinitions, seenPaths, true, fields)
 	}
+
 	for _, alternative := range node.OneOf {
 		collectSchemaFields(entry, alternative.schemaDefinition, path, visitedDefinitions, seenPaths, true, fields)
 	}
+
 	for _, alternative := range node.AllOf {
 		collectSchemaFields(entry, alternative.schemaDefinition, path, visitedDefinitions, seenPaths, true, fields)
 	}
 
 	if len(node.AdditionalProperties) > 0 && node.AdditionalProperties[0] == '{' {
 		var additional schemaDefinition
+
 		if json.Unmarshal(node.AdditionalProperties, &additional) == nil {
 			collectSchemaFields(
 				entry,
@@ -286,6 +300,7 @@ func fieldSchemaFromNode(
 
 	reference, hasReference := strings.CutPrefix(node.Ref, "#/$defs/")
 	_, referenceVisited := visitedDefinitions[reference]
+
 	if hasReference && !referenceVisited {
 		visitedDefinitions = cloneDefinitionSet(visitedDefinitions)
 		visitedDefinitions[reference] = struct{}{}
@@ -307,12 +322,15 @@ func fieldSchemaFromNode(
 	if reference, ok := strings.CutPrefix(node.Ref, "#/$defs/"); ok {
 		fieldSchema.Reference = reference
 	}
+
 	if node.Items != nil {
 		itemSchema := fieldSchemaFromNode(node.Items.schemaDefinition, definitions, visitedDefinitions)
 		fieldSchema.Items = &itemSchema
 	}
+
 	if len(node.AdditionalProperties) > 0 {
 		var additionalProperties bool
+
 		if json.Unmarshal(node.AdditionalProperties, &additionalProperties) == nil {
 			fieldSchema.AdditionalProperties = &additionalProperties
 		}
@@ -335,42 +353,55 @@ func mergeFieldSchema(local FieldSchema, referenced FieldSchema) FieldSchema {
 	if local.Description != "" {
 		referenced.Description = local.Description
 	}
+
 	if local.Type != "" {
 		referenced.Type = local.Type
 	}
+
 	if local.Reference != "" {
 		referenced.Reference = local.Reference
 	}
+
 	if local.Enum != nil {
 		referenced.Enum = local.Enum
 	}
+
 	if local.Default != nil {
 		referenced.Default = local.Default
 	}
+
 	if local.Examples != nil {
 		referenced.Examples = local.Examples
 	}
+
 	if local.Minimum != nil {
 		referenced.Minimum = local.Minimum
 	}
+
 	if local.Maximum != nil {
 		referenced.Maximum = local.Maximum
 	}
+
 	if local.MinLength != nil {
 		referenced.MinLength = local.MinLength
 	}
+
 	if local.MaxLength != nil {
 		referenced.MaxLength = local.MaxLength
 	}
+
 	if local.MinItems != nil {
 		referenced.MinItems = local.MinItems
 	}
+
 	if local.MaxItems != nil {
 		referenced.MaxItems = local.MaxItems
 	}
+
 	if local.AdditionalProperties != nil {
 		referenced.AdditionalProperties = local.AdditionalProperties
 	}
+
 	if local.Items != nil {
 		referenced.Items = local.Items
 	}
@@ -403,6 +434,7 @@ func cloneSchemaValue(value any) any {
 		for key, nested := range value {
 			cloned[key] = cloneSchemaValue(nested)
 		}
+
 		return cloned
 
 	default:
@@ -417,6 +449,7 @@ func cloneFloat64(value *float64) *float64 {
 	}
 
 	cloned := *value
+
 	return &cloned
 }
 
@@ -427,6 +460,7 @@ func cloneUint64(value *uint64) *uint64 {
 	}
 
 	cloned := *value
+
 	return &cloned
 }
 
@@ -456,11 +490,13 @@ func schemaArrayPath(parent string) string {
 // schemaTypeName resolves a schema node's declared type or local reference type.
 func schemaTypeName(node schemaDefinition, definitions map[string]schemaDefinition) string {
 	var typeName string
+
 	if json.Unmarshal(node.Type, &typeName) == nil && typeName != "" {
 		return typeName
 	}
 
 	var typeNames []string
+
 	if json.Unmarshal(node.Type, &typeNames) == nil && len(typeNames) > 0 {
 		return strings.Join(typeNames, "|")
 	}
@@ -475,11 +511,13 @@ func schemaTypeName(node schemaDefinition, definitions map[string]schemaDefiniti
 // typeNameWithoutReference returns the explicitly declared type of a definition.
 func (definition schemaDefinition) typeNameWithoutReference() string {
 	var typeName string
+
 	if json.Unmarshal(definition.Type, &typeName) == nil {
 		return typeName
 	}
 
 	var typeNames []string
+
 	if json.Unmarshal(definition.Type, &typeNames) == nil {
 		return strings.Join(typeNames, "|")
 	}
@@ -492,6 +530,7 @@ func searchOptions(options []SearchOptions) (SearchOptions, error) {
 	if len(options) > 1 {
 		return SearchOptions{}, fmt.Errorf("%w: provide at most one options value", ErrInvalidSearchOptions)
 	}
+
 	if len(options) == 0 {
 		return SearchOptions{}, nil
 	}
@@ -562,6 +601,7 @@ func fieldNameMatchScore(query string, name string) (int, bool) {
 func substringMatchScore(query string, candidate string, baseScore int) (int, bool) {
 	candidateLower := strings.ToLower(candidate)
 	index := strings.Index(candidateLower, query)
+
 	if index < 0 {
 		return 0, false
 	}
@@ -573,6 +613,7 @@ func substringMatchScore(query string, candidate string, baseScore int) (int, bo
 func subsequenceMatchScore(query string, candidate string) (int, bool) {
 	queryRunes := []rune(query)
 	candidateRunes := []rune(candidate)
+
 	if len(queryRunes) == 0 || len(queryRunes) > len(candidateRunes) {
 		return 0, false
 	}
@@ -580,6 +621,7 @@ func subsequenceMatchScore(query string, candidate string) (int, bool) {
 	queryIndex := 0
 	previousMatch := -1
 	score := 0
+
 	for index, candidateRune := range candidateRunes {
 		if unicode.ToLower(candidateRune) != queryRunes[queryIndex] {
 			continue
@@ -603,8 +645,10 @@ func subsequenceMatchScore(query string, candidate string) (int, bool) {
 
 		previousMatch = index
 		queryIndex++
+
 		if queryIndex == len(queryRunes) {
 			score -= len(candidateRunes) - index - 1
+
 			return score, true
 		}
 	}

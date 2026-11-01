@@ -31,19 +31,7 @@ fresh-character, server-hop, and travel spawns.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 4 |
-| Additional properties | boolean schema=false |
-
-### PlayerSpawnPointsFile.playerspawnpoints
-
-Key: `playerspawnpoints`
-
-XMLName identifies the required `<playerspawnpoints>` document root.
-
-| Attribute | Value |
-| --- | --- |
-| Type | `object` |
-| Required | yes |
+| Properties | 3 |
 | Additional properties | boolean schema=false |
 
 ### PlayerSpawnPointsFile.PlayerSpawnProfile
@@ -120,7 +108,7 @@ Paths:
 * [`hop`](#playerspawnpointsfileplayerspawnprofile).`generator_posbubbles`
 * [`travel`](#playerspawnpointsfileplayerspawnprofile).`generator_posbubbles`
 
-GeneratorPosBubbles lists the map positions around which the generator builds
+GeneratorPosBubbles list the map positions around which the generator builds
 candidate spawn grids. Positions can be grouped for group-based selection.
 
 | Attribute | Value |
@@ -156,8 +144,8 @@ Paths:
 * [`hop`](#playerspawnpointsfileplayerspawnprofile).`spawn_params`
 * [`travel`](#playerspawnpointsfileplayerspawnprofile).`spawn_params`
 
-SpawnParams scores candidate points by their distance from players, infected,
-buildings, and trigger volumes at spawn time.
+SpawnParams controls how CE rates generated candidates at spawn time using
+distances to nearby entities and geometry.
 
 | Attribute | Value |
 | --- | --- |
@@ -259,8 +247,8 @@ Paths:
 * [`hop`](#playerspawnpointsfileplayerspawnprofile).[`generator_params`](#playerspawnprofileplayergeneratorparams).`max_dist_static`
 * [`travel`](#playerspawnpointsfileplayerspawnprofile).[`generator_params`](#playerspawnprofileplayergeneratorparams).`max_dist_static`
 
-MaxDistStatic is the upper distance from buildings used to rate a valid
-candidate point, in meters.
+MaxDistStatic is the upper distance bound from static geometry in meters during
+candidate generation.
 
 | Attribute | Value |
 | --- | --- |
@@ -296,8 +284,8 @@ Paths:
 * [`hop`](#playerspawnpointsfileplayerspawnprofile).[`generator_params`](#playerspawnprofileplayergeneratorparams).`min_dist_static`
 * [`travel`](#playerspawnpointsfileplayerspawnprofile).[`generator_params`](#playerspawnprofileplayergeneratorparams).`min_dist_static`
 
-MinDistStatic is the minimum distance from buildings required for a candidate
-point to be valid, in meters.
+MinDistStatic is the lower distance bound from static geometry in meters during
+candidate generation.
 
 | Attribute | Value |
 | --- | --- |
@@ -541,8 +529,8 @@ Paths:
 * [`hop`](#playerspawnpointsfileplayerspawnprofile).[`group_params`](#playerspawnprofileplayergroupparams).`lifetime`
 * [`travel`](#playerspawnpointsfileplayerspawnprofile).[`group_params`](#playerspawnprofileplayergroupparams).`lifetime`
 
-Lifetime is how long a selected group remains active before CE rotates to
-another group. A value of -1 disables the timer.
+Lifetime sets the shared group rotation timer in seconds. A value of -1 disables
+the timer.
 
 | Attribute | Value |
 | --- | --- |
@@ -570,8 +558,8 @@ Paths:
 * [`hop`](#playerspawnpointsfileplayerspawnprofile).[`spawn_params`](#playerspawnprofileplayerspawnparams).`max_dist_infected`
 * [`travel`](#playerspawnpointsfileplayerspawnprofile).[`spawn_params`](#playerspawnprofileplayerspawnparams).`max_dist_infected`
 
-MaxDistInfected is the distance from infected beyond which extra distance no
-longer improves the candidate's rating, in meters.
+MaxDistInfected is the upper distance bound in meters for scoring proximity to
+infected.
 
 | Attribute | Value |
 | --- | --- |
@@ -589,8 +577,8 @@ Paths:
 * [`hop`](#playerspawnpointsfileplayerspawnprofile).[`spawn_params`](#playerspawnprofileplayerspawnparams).`max_dist_player`
 * [`travel`](#playerspawnpointsfileplayerspawnprofile).[`spawn_params`](#playerspawnprofileplayerspawnparams).`max_dist_player`
 
-MaxDistPlayer is the distance from other players beyond which extra distance no
-longer improves the candidate's rating, in meters.
+MaxDistPlayer is the upper distance bound in meters for scoring proximity to
+other players.
 
 | Attribute | Value |
 | --- | --- |
@@ -608,8 +596,8 @@ Paths:
 * [`hop`](#playerspawnpointsfileplayerspawnprofile).[`spawn_params`](#playerspawnprofileplayerspawnparams).`max_dist_static`
 * [`travel`](#playerspawnpointsfileplayerspawnprofile).[`spawn_params`](#playerspawnprofileplayerspawnparams).`max_dist_static`
 
-MaxDistStatic is the upper end of the favorable distance band from static
-geometry, in meters.
+MaxDistStatic is the upper distance bound in meters for scoring proximity to
+static geometry.
 
 | Attribute | Value |
 | --- | --- |
@@ -627,8 +615,8 @@ Paths:
 * [`hop`](#playerspawnpointsfileplayerspawnprofile).[`spawn_params`](#playerspawnprofileplayerspawnparams).`max_dist_trigger`
 * [`travel`](#playerspawnpointsfileplayerspawnprofile).[`spawn_params`](#playerspawnprofileplayerspawnparams).`max_dist_trigger`
 
-MaxDistTrigger is the upper end of the favorable distance band from trigger
-volumes, in meters.
+MaxDistTrigger is the upper distance bound in meters for scoring proximity to
+trigger volumes.
 
 | Attribute | Value |
 | --- | --- |
@@ -646,7 +634,8 @@ Paths:
 * [`hop`](#playerspawnpointsfileplayerspawnprofile).[`spawn_params`](#playerspawnprofileplayerspawnparams).`min_dist_infected`
 * [`travel`](#playerspawnpointsfileplayerspawnprofile).[`spawn_params`](#playerspawnprofileplayerspawnparams).`min_dist_infected`
 
-MinDistInfected is the minimum allowed distance from infected, in meters.
+MinDistInfected is the lower distance bound in meters for scoring proximity to
+infected.
 
 | Attribute | Value |
 | --- | --- |
@@ -664,7 +653,8 @@ Paths:
 * [`hop`](#playerspawnpointsfileplayerspawnprofile).[`spawn_params`](#playerspawnprofileplayerspawnparams).`min_dist_player`
 * [`travel`](#playerspawnpointsfileplayerspawnprofile).[`spawn_params`](#playerspawnprofileplayerspawnparams).`min_dist_player`
 
-MinDistPlayer is the minimum allowed distance from other players, in meters.
+MinDistPlayer is the lower distance bound in meters for scoring proximity to
+other players.
 
 | Attribute | Value |
 | --- | --- |
@@ -682,8 +672,8 @@ Paths:
 * [`hop`](#playerspawnpointsfileplayerspawnprofile).[`spawn_params`](#playerspawnprofileplayerspawnparams).`min_dist_static`
 * [`travel`](#playerspawnpointsfileplayerspawnprofile).[`spawn_params`](#playerspawnprofileplayerspawnparams).`min_dist_static`
 
-MinDistStatic is the minimum allowed distance from buildings and other static
-geometry, in meters.
+MinDistStatic is the lower distance bound in meters for scoring proximity to
+static geometry.
 
 | Attribute | Value |
 | --- | --- |
@@ -701,7 +691,8 @@ Paths:
 * [`hop`](#playerspawnpointsfileplayerspawnprofile).[`spawn_params`](#playerspawnprofileplayerspawnparams).`min_dist_trigger`
 * [`travel`](#playerspawnpointsfileplayerspawnprofile).[`spawn_params`](#playerspawnprofileplayerspawnparams).`min_dist_trigger`
 
-MinDistTrigger is the minimum allowed distance from trigger volumes, in meters.
+MinDistTrigger is the lower distance bound in meters for scoring proximity to
+trigger volumes.
 
 | Attribute | Value |
 | --- | --- |

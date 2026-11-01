@@ -53,15 +53,19 @@ func TestDiagnosticCatalogIntegrity(t *testing.T) {
 		if spec.Code == 0 {
 			t.Fatal("diagnostic catalog contains empty code")
 		}
+
 		if spec.Scope == "" {
 			t.Fatalf("diagnostic %d has empty scope", spec.Code)
 		}
+
 		if spec.Severity == "" {
 			t.Fatalf("diagnostic %d has empty severity", spec.Code)
 		}
+
 		if spec.Message == "" {
 			t.Fatalf("diagnostic %d has empty message", spec.Code)
 		}
+
 		if _, ok := seen[spec.Code]; ok {
 			t.Fatalf("diagnostic catalog has duplicate code %d", spec.Code)
 		}
@@ -72,6 +76,7 @@ func TestDiagnosticCatalogIntegrity(t *testing.T) {
 		if !ok {
 			t.Fatalf("DiagnosticByCode(%d) returned not found", spec.Code)
 		}
+
 		if !reflect.DeepEqual(lookup, spec) {
 			t.Fatalf("DiagnosticByCode(%d) returned different spec", spec.Code)
 		}

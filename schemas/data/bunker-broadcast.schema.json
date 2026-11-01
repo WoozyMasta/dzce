@@ -5,7 +5,7 @@
       "description": "BunkerBroadcastBunkerSettings controls bunker selection and access-code generation for each broadcast batch.",
       "properties": {
         "lockCodeLength": {
-          "description": "LockCodeLength is the number of digits in generated access codes. The game accepts values from 3 through 6.",
+          "description": "LockCodeLength sets the number of characters in each generated code.",
           "examples": [
             4
           ],
@@ -14,7 +14,7 @@
           "type": "integer"
         },
         "lockCodeMode": {
-          "description": "LockCodeMode selects the access-code generation mode. The game accepts only 0 or 1.",
+          "description": "LockCodeMode selects digits only (0) or alphanumeric characters (1).",
           "enum": [
             0,
             1
@@ -25,7 +25,7 @@
           "type": "integer"
         },
         "numberOfActive": {
-          "description": "NumberOfActive is how many bunkers receive fresh codes in each batch. The game accepts values from 1 through 30.",
+          "description": "NumberOfActive sets how many bunkers receive fresh codes in each batch.",
           "examples": [
             3
           ],
@@ -49,7 +49,7 @@
           "description": "PlaybackSettings controls Morse tone lengths, pauses, and repetitions."
         },
         "proxies": {
-          "description": "Proxies are world-space positions associated with bunker broadcasts; each position contains X, Y, and Z coordinates.",
+          "description": "Proxies list the world positions associated with bunker broadcasts.",
           "items": {
             "$ref": "#/$defs/BunkerBroadcastProxy"
           },
@@ -67,7 +67,7 @@
       "description": "BunkerBroadcastPeriod defines one allowed window on the in-game clock.",
       "properties": {
         "endTime": {
-          "description": "EndTime is the window end as four digits in HHMM form, such as `1930`.",
+          "description": "EndTime closes the broadcast window at the specified in-game time in HHMM format.",
           "examples": [
             "0600"
           ],
@@ -76,7 +76,7 @@
           "type": "string"
         },
         "startTime": {
-          "description": "StartTime is the window start as four digits in HHMM form, such as `0700`.",
+          "description": "StartTime opens the broadcast window at the specified in-game time in HHMM format.",
           "examples": [
             "1745"
           ],
@@ -92,10 +92,12 @@
       "description": "BunkerBroadcastPlaybackSettings controls the timing and repetition of Morse messages sent by bunker broadcasts.",
       "properties": {
         "bunkerRepetitions": {
-          "description": "BunkerRepetitions is the number of additional times the current bunker's Morse broadcast is played\nbefore playback moves to the next bunker.",
+          "description": "BunkerRepetitions counts additional playbacks for the current bunker before moving to the next.",
           "examples": [
             0
           ],
+          "maximum": 3,
+          "minimum": 0,
           "type": "integer"
         },
         "dashDuration": {
@@ -103,6 +105,8 @@
           "examples": [
             1.5
           ],
+          "maximum": 5,
+          "minimum": 0.1,
           "type": "number"
         },
         "dotDuration": {
@@ -110,13 +114,17 @@
           "examples": [
             0.5
           ],
+          "maximum": 5,
+          "minimum": 0.1,
           "type": "number"
         },
         "messageRepetitions": {
-          "description": "MessageRepetitions is the number of additional times a message is repeated.",
+          "description": "MessageRepetitions counts additional playbacks of the complete message.",
           "examples": [
             1
           ],
+          "maximum": 5,
+          "minimum": 0,
           "type": "integer"
         },
         "pauseBetweenBunkers": {
@@ -124,6 +132,8 @@
           "examples": [
             6
           ],
+          "maximum": 10,
+          "minimum": 0.5,
           "type": "number"
         },
         "symbolGapDuration": {
@@ -131,6 +141,8 @@
           "examples": [
             0.4
           ],
+          "maximum": 5,
+          "minimum": 0.1,
           "type": "number"
         },
         "wordGapDuration": {
@@ -138,6 +150,8 @@
           "examples": [
             2.2
           ],
+          "maximum": 5,
+          "minimum": 0.1,
           "type": "number"
         }
       },
@@ -148,7 +162,7 @@
       "description": "BunkerBroadcastProxy stores a world-space position where the game creates a proxy object for the bunker broadcast system.",
       "properties": {
         "position": {
-          "description": "Position is the proxy's X, Y, and Z world coordinate.\nThe position should correspond to a bunker location that can be activated by the broadcast.",
+          "description": "Position is the proxy's X, Y, and Z world coordinate. The position should correspond to a bunker location that can be activated by the broadcast.",
           "items": {
             "type": "number"
           },
@@ -164,7 +178,7 @@
       "description": "BunkerBroadcastSchedulerSettings configures when broadcasts are scheduled and how long each generated batch remains active.",
       "properties": {
         "batchLifetimeLength": {
-          "description": "BatchLifetimeLength is the batch lifetime in in-game minutes. Valid values are 1 through 1000.",
+          "description": "BatchLifetimeLength sets how long a batch remains active in game minutes.",
           "examples": [
             720
           ],
@@ -173,14 +187,14 @@
           "type": "integer"
         },
         "periods": {
-          "description": "Periods are in-game clock windows during which broadcasts may play.\nThe start and end use HHMM strings, and a window may continue past midnight.",
+          "description": "Periods list in-game broadcast windows. A window may continue past midnight.",
           "items": {
             "$ref": "#/$defs/BunkerBroadcastPeriod"
           },
           "type": "array"
         },
         "reportInterval": {
-          "description": "ReportInterval is the scheduler report interval in in-game minutes. Valid values are 1 through 120.",
+          "description": "ReportInterval sets the time between scheduler reports in game minutes.",
           "examples": [
             10
           ],

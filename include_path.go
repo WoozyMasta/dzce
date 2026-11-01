@@ -18,10 +18,12 @@ func ensureEconomyCoreIncludeWithinRoot(root string, candidate string) error {
 	if err != nil {
 		return fmt.Errorf("resolve mission root: %w", err)
 	}
+
 	absoluteCandidate, err := filepath.Abs(candidate)
 	if err != nil {
 		return fmt.Errorf("resolve economycore include: %w", err)
 	}
+
 	if !pathWithin(absoluteRoot, absoluteCandidate) {
 		return ErrEconomyCoreIncludeEscape
 	}
@@ -30,6 +32,7 @@ func ensureEconomyCoreIncludeWithinRoot(root string, candidate string) error {
 	if err != nil {
 		return fmt.Errorf("resolve mission root symlinks: %w", err)
 	}
+
 	realCandidate, err := filepath.EvalSymlinks(absoluteCandidate)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -38,6 +41,7 @@ func ensureEconomyCoreIncludeWithinRoot(root string, candidate string) error {
 
 		return fmt.Errorf("resolve economycore include symlinks: %w", err)
 	}
+
 	if !pathWithin(realRoot, realCandidate) {
 		return ErrEconomyCoreIncludeEscape
 	}
@@ -51,6 +55,7 @@ func pathWithin(root string, candidate string) bool {
 	if err != nil || filepath.IsAbs(relative) {
 		return false
 	}
+
 	if relative == "." {
 		return true
 	}
