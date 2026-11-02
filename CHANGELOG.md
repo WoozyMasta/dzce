@@ -23,11 +23,16 @@ and this project adheres to [Semantic Versioning][].
   Validate coordinate shapes and broadcast playback limits.
 * Recover editor metadata from matching CEProject template territories,
   including empty territories and repeated zones.
+* Restore named active layers from `cfglimitsdefinition.xml` through
+  `CERestoreOptions.LimitsDefinitionPath`
+  or `BuildCEProjectConfigFromAreaFlags`.
 
 ### Changed
 
 * Match CE Editor section depths, including empty usage and value sections.
   Write signed XML masks and accept legacy unsigned masks.
+* Return an error for a missing explicit restore template
+  instead of silently generating a synthetic project.
 * Preserve source overlay pixels during in-place restore and reject
   inconsistent template dimensions, section depths and layer masks.
 * Correct field descriptions and document verified gameplay defaults.

@@ -86,6 +86,47 @@ Because of this, `map -> layers` is generally not one-to-one:
 So reverse reconstruction can restore logical masks by current bit rules, but
 not always original independent author masks.
 
+## Restoring from flag dictionaries
+
+Use `CERestoreOptions.LimitsDefinitionPath`
+with the mission's `cfglimitsdefinition.xml`.
+For an already decoded map and limits definition,
+the same operation is available in memory.
+
+```go
+config, err := dzce.BuildCEProjectConfigFromAreaFlags(file, limits)
+if err != nil {
+    return err
+}
+
+masks, err := dzce.ExportCEProjectLayerMasksFromAreaFlags(config, file)
+if err != nil {
+    return err
+}
+```
+
+Passing `nil` for `limits` generates `usage_bit_00`,
+`value_bit_00` and similar names for every plane.
+With a dictionary, the project keeps every usage and value
+in source order but creates layers only for bits set in at least one cell.
+Usage layers precede value layers.
+Within each section the layers follow bit order.
+Colors are generated deterministically.
+
+For example, if the usages are Town, Village and Military and Village is unused,
+Military still has mask `4`. Categories,
+tags and aliases from `cfglimitsdefinitionuser.xml` do not allocate bits.
+
+The rounded dictionary depths must match the map.
+Any set bit without a definition is an error.
+Names must be valid filename stems, and active layer names
+must be unique across both sections ignoring case.
+
+Use the dictionary from the same mission revision.
+The map contains no names,
+so swapping two definitions can produce incorrect labels even
+when the rebuilt map is byte-for-byte identical.
+
 ## Special Case: Zero/Zero Layers
 
 Layers with:

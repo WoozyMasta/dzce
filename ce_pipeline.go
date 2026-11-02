@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 )
 
@@ -44,11 +43,13 @@ type CEForwardResult struct {
 
 // CERestoreOptions controls reverse restoration behavior.
 type CERestoreOptions struct {
-	// TemplateConfigPath is optional CEProject config template path
-	// used to preserve custom layer names/flags and UI metadata.
-	// If empty, Restore tries existing pipeline ConfigPath,
-	// then generates synthetic config from map bit planes.
+	// TemplateConfigPath preserves layer definitions and editor metadata from a project.
+	// Without either explicit path, Restore uses an existing ConfigPath or synthetic names.
 	TemplateConfigPath string
+
+	// LimitsDefinitionPath names cfglimitsdefinition.xml for rebuilding active layers.
+	// It takes precedence over an existing ConfigPath and excludes TemplateConfigPath.
+	LimitsDefinitionPath string
 
 	// LayerImageOptions controls output mask image format and options.
 	LayerImageOptions MaskImageEncodeOptions
@@ -132,6 +133,10 @@ func (pipeline CEPipeline) Restore(
 		return nil, err
 	}
 
+	if options.TemplateConfigPath != "" && options.LimitsDefinitionPath != "" {
+		return nil, errors.New("specify either TemplateConfigPath or LimitsDefinitionPath, not both")
+	}
+
 	mapData, err := os.ReadFile(pipeline.AreaFlagsMapPath)
 	if err != nil {
 		return nil, fmt.Errorf("read area flags %q: %w", pipeline.AreaFlagsMapPath, err)
@@ -142,11 +147,7 @@ func (pipeline CEPipeline) Restore(
 		return nil, err
 	}
 
-	config, err := loadRestoreConfigTemplate(
-		mapFile,
-		options.TemplateConfigPath,
-		pipeline.ConfigPath,
-	)
+	config, err := loadRestoreConfig(mapFile, options, pipeline.ConfigPath)
 	if err != nil {
 		return nil, err
 	}
@@ -363,34 +364,46 @@ func normalizeTerritoryFileName(name string) string {
 	return base + ".xml"
 }
 
-// loadRestoreConfigTemplate resolves config template for reverse flow.
-func loadRestoreConfigTemplate(
+// loadRestoreConfig uses an implicit template only when no input path was supplied.
+func loadRestoreConfig(
 	mapFile *AreaFlagsMapFile,
-	templatePath string,
+	options CERestoreOptions,
 	outputPath string,
 ) (*CEProjectConfigFile, error) {
-	path := strings.TrimSpace(templatePath)
-	if path == "" {
-		path = strings.TrimSpace(outputPath)
-	}
-
-	if path != "" {
+	if path := options.LimitsDefinitionPath; path != "" {
 		data, err := os.ReadFile(path)
-		if err == nil {
-			config, decodeErr := DecodeCEProjectConfig(data)
-			if decodeErr != nil {
-				return nil, fmt.Errorf("decode restore template %q: %w", path, decodeErr)
-			}
-
-			return config, nil
+		if err != nil {
+			return nil, fmt.Errorf("read limits definition %q: %w", path, err)
 		}
 
-		if !errors.Is(err, os.ErrNotExist) {
-			return nil, fmt.Errorf("read restore template %q: %w", path, err)
+		limits, err := DecodeLimitsDefinition(data)
+		if err != nil {
+			return nil, fmt.Errorf("decode limits definition %q: %w", path, err)
 		}
+
+		return BuildCEProjectConfigFromAreaFlags(mapFile, limits)
 	}
 
-	return newSyntheticCEProjectConfigFromAreaFlags(mapFile)
+	path := options.TemplateConfigPath
+	if path == "" {
+		path = outputPath
+	}
+
+	data, err := os.ReadFile(path)
+	if options.TemplateConfigPath == "" && errors.Is(err, os.ErrNotExist) {
+		return BuildCEProjectConfigFromAreaFlags(mapFile, nil)
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("read restore template %q: %w", path, err)
+	}
+
+	config, err := DecodeCEProjectConfig(data)
+	if err != nil {
+		return nil, fmt.Errorf("decode restore template %q: %w", path, err)
+	}
+
+	return config, nil
 }
 
 // loadTerritoryFilesForRestore loads territory directory for reverse flow.
@@ -416,82 +429,4 @@ func loadTerritoryFilesForRestore(
 	}
 
 	return nil, err
-}
-
-// newSyntheticCEProjectConfigFromAreaFlags builds minimal CEProject config from map.
-func newSyntheticCEProjectConfigFromAreaFlags(
-	mapFile *AreaFlagsMapFile,
-) (*CEProjectConfigFile, error) {
-	if mapFile == nil {
-		return nil, ErrNilAreaFlagsFile
-	}
-
-	valueBits, err := mapFile.ValueBits()
-	if err != nil {
-		return nil, err
-	}
-
-	config := &CEProjectConfigFile{
-		Selected: &CEProjectSelected{
-			Row: "0",
-		},
-		Global: &CEProjectGlobal{
-			Background: &CEProjectBackground{
-				File: "map.png",
-				RGBA: "16777215",
-			},
-			Layer: &CEProjectDimension{
-				Size: strconv.FormatUint(uint64(mapFile.Header.LayerWidth), 10),
-			},
-			World: &CEProjectDimension{
-				Size: strconv.FormatUint(uint64(mapFile.Header.WorldWidth), 10),
-			},
-		},
-		Areas: &CEProjectAreas{
-			Usages: &CEProjectAreaUsageList{
-				Items: make([]NamedRef, 0, mapFile.Header.UsageBits),
-			},
-			Values: &CEProjectAreaValueList{
-				Items: make([]NamedRef, 0, valueBits),
-			},
-		},
-		Layers: &CEProjectLayers{
-			Layers: make([]CEProjectLayer, 0, mapFile.Header.UsageBits+valueBits),
-		},
-		TerritoryTypeList: &CEProjectTerritoryTypeList{},
-	}
-
-	for bit := uint32(0); bit < mapFile.Header.UsageBits; bit++ {
-		name := fmt.Sprintf("usage_bit_%02d", bit)
-		mask := uint32(1) << bit
-
-		config.Areas.Usages.Items = append(config.Areas.Usages.Items, NamedRef{
-			Name: name,
-		})
-		config.Layers.Layers = append(config.Layers.Layers, CEProjectLayer{
-			Name:       name,
-			UsageFlags: formatProjectMask(mask),
-			ValueFlags: "0",
-			Color:      syntheticLayerColor(name, mask, 0),
-			Visible:    "1",
-		})
-	}
-
-	for bit := range valueBits {
-		name := fmt.Sprintf("value_bit_%02d", bit)
-		mask := uint32(1) << bit
-
-		config.Areas.Values.Items = append(config.Areas.Values.Items, NamedRef{
-			Name: name,
-		})
-		config.Layers.Layers = append(config.Layers.Layers, CEProjectLayer{
-			Name:       name,
-			UsageFlags: "0",
-			ValueFlags: formatProjectMask(mask),
-			Color:      syntheticLayerColor(name, 0, mask),
-			Visible:    "1",
-		})
-	}
-
-	return config, nil
 }
