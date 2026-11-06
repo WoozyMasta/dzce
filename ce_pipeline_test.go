@@ -11,6 +11,7 @@ import (
 	"testing"
 )
 
+// TestCEPipelineForward checks the map and territory files produced from a project and its masks.
 func TestCEPipelineForward(t *testing.T) {
 	configData := readFixture(t, filepath.Join("positive", "ceproject-config.xml"))
 	configPath := filepath.Join(t.TempDir(), "project.xml")
@@ -127,6 +128,7 @@ func TestCEPipelineForward(t *testing.T) {
 	}
 }
 
+// TestCEPipelineRestoreWithTemplate checks mask recovery with and without territory files.
 func TestCEPipelineRestoreWithTemplate(t *testing.T) {
 	templateData := readFixture(t, filepath.Join("positive", "ceproject-config.xml"))
 	templatePath := filepath.Join(t.TempDir(), "template.xml")

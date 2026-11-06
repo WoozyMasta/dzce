@@ -13,6 +13,7 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
+// TestValidateContentReportsDecodeFailures checks format-specific diagnostics for malformed data.
 func TestValidateContentReportsDecodeFailures(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -88,6 +89,7 @@ func TestValidateContentInvalidGlobalsType(t *testing.T) {
 	}
 }
 
+// TestValidateContentUnknownKind checks that an unidentified format is reported as unsupported.
 func TestValidateContentUnknownKind(t *testing.T) {
 	result := ValidateContent("unknown.bin", []byte{0, 1, 2})
 	if result.Status != AnalysisStatusUnsupported {
@@ -99,6 +101,7 @@ func TestValidateContentUnknownKind(t *testing.T) {
 	}
 }
 
+// TestValidateContentUnknownXMLRootIsUnsupported checks that the root diagnostic is retained.
 func TestValidateContentUnknownXMLRootIsUnsupported(t *testing.T) {
 	result := ValidateContent("unknown.xml", []byte(`<unsupported/>`))
 	if result.Status != AnalysisStatusUnsupported {
@@ -110,6 +113,7 @@ func TestValidateContentUnknownXMLRootIsUnsupported(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentReturnsAnalysisResult checks status and diagnostics for invalid JSON.
 func TestAnalyzeLintContentReturnsAnalysisResult(t *testing.T) {
 	result := AnalyzeLintContent("cfggameplay.json", []byte(`{"version":`))
 	if result.Status != AnalysisStatusInvalid || result.ErrorCount != 1 {
@@ -121,6 +125,7 @@ func TestAnalyzeLintContentReturnsAnalysisResult(t *testing.T) {
 	}
 }
 
+// TestValidateContentCountsErrorSeverity checks that warnings alone do not invalidate a result.
 func TestValidateContentCountsErrorSeverity(t *testing.T) {
 	result := makeAnalysisResult([]lint.Diagnostic{
 		{Severity: lint.SeverityWarning},
@@ -142,6 +147,7 @@ func TestValidateContentCountsErrorSeverity(t *testing.T) {
 	}
 }
 
+// TestValidateFile checks a valid catalog and propagation of a missing file error.
 func TestValidateFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "types.xml")
 	if err := os.WriteFile(path, []byte(`<types/>`), 0o600); err != nil {

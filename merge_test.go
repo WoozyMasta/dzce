@@ -11,6 +11,7 @@ import (
 	"testing"
 )
 
+// TestKindFromEconomyCoreType checks the mapping from include type labels to document kinds.
 func TestKindFromEconomyCoreType(t *testing.T) {
 	tests := []struct {
 		value string
@@ -42,6 +43,7 @@ func TestKindFromEconomyCoreType(t *testing.T) {
 	}
 }
 
+// TestLoadMergedEconomyCore checks the source count and merged data across the include tree.
 func TestLoadMergedEconomyCore(t *testing.T) {
 	path := filepath.Join("testdata", "merge", "main", "cfgeconomycore.xml")
 
@@ -127,6 +129,7 @@ func TestLoadMergedEconomyCoreRejectsIncludeEscape(t *testing.T) {
 	}
 }
 
+// TestLoadMergedEconomyCoreIncludeOrderPriority checks that later overrides retain omitted fields.
 func TestLoadMergedEconomyCoreIncludeOrderPriority(t *testing.T) {
 	// Match the loader's resolved root even when the temp path uses different casing or symlinks.
 	root, err := filepath.EvalSymlinks(t.TempDir())
@@ -210,6 +213,7 @@ func TestLoadMergedEconomyCoreIncludeOrderPriority(t *testing.T) {
 	}
 }
 
+// TestLoadMergedEconomyCoreUnknownType expects ErrUnknownFileKind for unsupported include types.
 func TestLoadMergedEconomyCoreUnknownType(t *testing.T) {
 	path := filepath.Join(
 		"testdata",
@@ -345,6 +349,7 @@ func TestLoadMergedEconomyCoreRelaxedByFilename(t *testing.T) {
 	}
 }
 
+// TestLoadMergedEconomyCoreCycle checks that recursive includes stop the merge.
 func TestLoadMergedEconomyCoreCycle(t *testing.T) {
 	root := t.TempDir()
 	aPath := filepath.Join(root, "a.xml")
@@ -381,6 +386,7 @@ func TestLoadMergedEconomyCoreCycle(t *testing.T) {
 	}
 }
 
+// TestMergeTypesValueOverridesByName checks that overrides retain omitted tags.
 func TestMergeTypesValueOverridesByName(t *testing.T) {
 	current := &TypesFile{
 		Types: []TypeDef{
@@ -429,6 +435,7 @@ func TestMergeTypesValueOverridesByName(t *testing.T) {
 	}
 }
 
+// TestMergeSpawnableTypesValueOverridesByName checks flag resets and cargo replacement.
 func TestMergeSpawnableTypesValueOverridesByName(t *testing.T) {
 	current := &SpawnableTypesFile{
 		Types: []SpawnableTypeDef{
@@ -488,6 +495,7 @@ func TestMergeSpawnableTypesValueOverridesByName(t *testing.T) {
 	}
 }
 
+// TestMergeEventsValueMergesChildren checks updates to existing children and appends of new types.
 func TestMergeEventsValueMergesChildren(t *testing.T) {
 	current := &EventsFile{
 		Events: []EventDef{
@@ -539,6 +547,7 @@ func TestMergeEventsValueMergesChildren(t *testing.T) {
 	}
 }
 
+// TestMergeGlobalsValueTypeConflict expects ErrMergeConflict when a global changes type.
 func TestMergeGlobalsValueTypeConflict(t *testing.T) {
 	current := &GlobalsFile{
 		Vars: []GlobalVar{

@@ -10,6 +10,7 @@ import (
 	"testing"
 )
 
+// TestWriteFileAtomicReplacesAndPreservesPermissions checks file mode retention on replacement.
 func TestWriteFileAtomicReplacesAndPreservesPermissions(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	if err := os.WriteFile(path, []byte("old"), 0o640); err != nil {
@@ -53,6 +54,7 @@ func TestWriteFileAtomicReplacesAndPreservesPermissions(t *testing.T) {
 	}
 }
 
+// TestWriteFileAtomicCreatesWithPrivatePermissions compares modes with a private reference file.
 func TestWriteFileAtomicCreatesWithPrivatePermissions(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "new.json")

@@ -7,8 +7,13 @@ package dzce
 import "testing"
 
 const (
+	// benchmarkLayerSize is the side length in pixels of the square benchmark raster.
 	benchmarkLayerSize = 512
+
+	// benchmarkUsageBits sets the number of usage planes in the benchmark map.
 	benchmarkUsageBits = 32
+
+	// benchmarkValueBits sets the number of value planes following the usage planes.
 	benchmarkValueBits = 8
 )
 
@@ -67,6 +72,7 @@ func buildBenchmarkAreaFlagsFixture(b *testing.B) benchmarkAreaFlagsFixture {
 	}
 }
 
+// BenchmarkAreaFlagsDecode measures unpacking map bytes into bit planes.
 func BenchmarkAreaFlagsDecode(b *testing.B) {
 	fixture := buildBenchmarkAreaFlagsFixture(b)
 	b.SetBytes(int64(len(fixture.Data)))
@@ -80,6 +86,7 @@ func BenchmarkAreaFlagsDecode(b *testing.B) {
 	}
 }
 
+// BenchmarkAreaFlagsEncode measures packing prebuilt bit planes into map bytes.
 func BenchmarkAreaFlagsEncode(b *testing.B) {
 	fixture := buildBenchmarkAreaFlagsFixture(b)
 	b.SetBytes(int64(len(fixture.Data)))
@@ -93,6 +100,7 @@ func BenchmarkAreaFlagsEncode(b *testing.B) {
 	}
 }
 
+// BenchmarkAreaFlagsDecodeEncodeRoundtrip measures decoding and re-encoding the same map.
 func BenchmarkAreaFlagsDecodeEncodeRoundtrip(b *testing.B) {
 	fixture := buildBenchmarkAreaFlagsFixture(b)
 	b.SetBytes(int64(len(fixture.Data)))

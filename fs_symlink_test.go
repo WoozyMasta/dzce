@@ -10,6 +10,7 @@ import (
 	"testing"
 )
 
+// TestWriteFileAtomicFollowsSymlinks checks that replacing the target preserves the symbolic link.
 func TestWriteFileAtomicFollowsSymlinks(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "target.json")
@@ -43,6 +44,7 @@ func TestWriteFileAtomicFollowsSymlinks(t *testing.T) {
 	}
 }
 
+// TestWriteFileAtomicCreatesDanglingSymlinkTarget checks creation of the missing link target.
 func TestWriteFileAtomicCreatesDanglingSymlinkTarget(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "new-target.json")

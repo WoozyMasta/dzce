@@ -25,6 +25,7 @@ func readFixture(t *testing.T, rel string) []byte {
 	return data
 }
 
+// TestFixturesPositive checks that valid documents retain their kind and data after saving.
 func TestFixturesPositive(t *testing.T) {
 	tests := []struct {
 		rel  string
@@ -97,6 +98,7 @@ func TestFixturesPositive(t *testing.T) {
 	}
 }
 
+// TestFixturesNegative checks that both Decode and LoadFile reject malformed samples.
 func TestFixturesNegative(t *testing.T) {
 	tests := []struct {
 		rel  string

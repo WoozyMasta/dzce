@@ -15,8 +15,13 @@ import (
 )
 
 const (
+	// areaFlagsFixedHeaderSize is the byte count of the four raster and world dimensions.
 	areaFlagsFixedHeaderSize = 16
+
+	// areaFlagsSectionBitsSize is the byte width of each section's bit depth marker.
 	areaFlagsSectionBitsSize = 4
+
+	// areaFlagsUsageBitsOffset locates the usage depth marker immediately after the dimensions.
 	areaFlagsUsageBitsOffset = areaFlagsFixedHeaderSize
 )
 

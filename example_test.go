@@ -12,6 +12,7 @@ import (
 	"github.com/woozymasta/dzce"
 )
 
+// ExampleDecode shows how to decode a types catalog and encode the typed result.
 func ExampleDecode() {
 	kind := dzce.DetectKind("db/types.xml")
 
@@ -32,6 +33,7 @@ func ExampleDecode() {
 	// Output: bi.ce.db.types 0 true
 }
 
+// ExampleLoadFile shows how to inspect the detected kind and the concrete model type.
 func ExampleLoadFile() {
 	dir, err := os.MkdirTemp("", "dzce-example-")
 	if err != nil {
@@ -58,6 +60,7 @@ func ExampleLoadFile() {
 	// Output: bi.ce.db.types *dzce.TypesFile
 }
 
+// ExampleLoadFileAs loads a gear preset file by supplying its kind explicitly.
 func ExampleLoadFileAs() {
 	dir, err := os.MkdirTemp("", "dzce-example-")
 	if err != nil {
@@ -81,6 +84,7 @@ func ExampleLoadFileAs() {
 	// Output: 1 Survivor
 }
 
+// ExampleValidateContent shows the status and diagnostics for malformed gameplay JSON.
 func ExampleValidateContent() {
 	result := dzce.ValidateContent(
 		"cfgGameplay.json",
@@ -91,6 +95,7 @@ func ExampleValidateContent() {
 	// Output: invalid 1 true
 }
 
+// ExampleBuildAreaFlagsFromCEProjectMasks encodes an empty map using project dimensions.
 func ExampleBuildAreaFlagsFromCEProjectMasks() {
 	config := &dzce.CEProjectConfigFile{
 		Global: &dzce.CEProjectGlobal{
@@ -115,6 +120,7 @@ func ExampleBuildAreaFlagsFromCEProjectMasks() {
 	// Output: 8 true
 }
 
+// ExampleRegisterMaskImageCodec demonstrates automatic detection of a custom mask format.
 func ExampleRegisterMaskImageCodec() {
 	const format = "example-mask"
 
@@ -142,6 +148,7 @@ func ExampleRegisterMaskImageCodec() {
 	// Output: example-mask 1 1
 }
 
+// ExampleLoadMergedEconomyCore inspects the merged types catalog and its source list.
 func ExampleLoadMergedEconomyCore() {
 	dir, err := os.MkdirTemp("", "dzce-example-")
 	if err != nil {

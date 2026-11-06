@@ -16,6 +16,7 @@ import (
 	"github.com/woozymasta/dzce/schemas"
 )
 
+// ExampleRead reads an embedded schema by its catalog name.
 func ExampleRead() {
 	data, err := schemas.Read("economy")
 	if err != nil {
@@ -27,6 +28,7 @@ func ExampleRead() {
 	// Output: true
 }
 
+// ExampleLookup retrieves a nested field's path, type, description and example.
 func ExampleLookup() {
 	field, err := schemas.Lookup(
 		"types",
@@ -45,6 +47,7 @@ func ExampleLookup() {
 	// Example: 14400
 }
 
+// ExampleSearch finds a nested field using an abbreviated query.
 func ExampleSearch() {
 	results, err := schemas.Search(
 		"lft",
@@ -66,6 +69,7 @@ func ExampleSearch() {
 	// Output: types lifetime $.type[].lifetime
 }
 
+// TestNames checks the ordering and contents of the embedded schema list.
 func TestNames(t *testing.T) {
 	t.Parallel()
 
@@ -89,6 +93,7 @@ func TestNames(t *testing.T) {
 	}
 }
 
+// TestCatalog checks catalog coverage and the description of the types schema.
 func TestCatalog(t *testing.T) {
 	t.Parallel()
 
@@ -114,6 +119,7 @@ func TestCatalog(t *testing.T) {
 	t.Fatal("Catalog() has no types schema")
 }
 
+// TestRead checks embedded schema access and the error for an unknown name.
 func TestRead(t *testing.T) {
 	t.Parallel()
 
@@ -135,6 +141,7 @@ func TestRead(t *testing.T) {
 	}
 }
 
+// TestFields checks section metadata and excludes the XML root from the field list.
 func TestFields(t *testing.T) {
 	t.Parallel()
 
@@ -174,6 +181,7 @@ func TestFields(t *testing.T) {
 	}
 }
 
+// TestLookup checks nested lookup scope and ambiguity errors.
 func TestLookup(t *testing.T) {
 	t.Parallel()
 
@@ -211,6 +219,7 @@ func TestLookup(t *testing.T) {
 	}
 }
 
+// TestLookupExposesTypedSchemaKeywords checks field constraints and isolation from cached data.
 func TestLookupExposesTypedSchemaKeywords(t *testing.T) {
 	t.Parallel()
 
@@ -313,6 +322,7 @@ func TestModelSchemas(t *testing.T) {
 	}
 }
 
+// TestSearch checks result ranking for field names and descriptions.
 func TestSearch(t *testing.T) {
 	t.Parallel()
 
@@ -416,6 +426,7 @@ func TestSearch(t *testing.T) {
 	}
 }
 
+// TestSearchAliases checks that alternate terms resolve to the expected schema paths.
 func TestSearchAliases(t *testing.T) {
 	t.Parallel()
 
@@ -455,6 +466,7 @@ func TestSearchAliases(t *testing.T) {
 	}
 }
 
+// TestSearchDirectMatchesRankAboveAliases checks that a literal field name outranks an alias.
 func TestSearchDirectMatchesRankAboveAliases(t *testing.T) {
 	t.Parallel()
 

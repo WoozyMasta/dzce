@@ -6,6 +6,7 @@ import (
 	"testing"
 )
 
+// TestAnalyzeLintEconomyCoreTreeMissingInclude checks reporting of missing include files.
 func TestAnalyzeLintEconomyCoreTreeMissingInclude(t *testing.T) {
 	t.Parallel()
 
@@ -29,6 +30,7 @@ func TestAnalyzeLintEconomyCoreTreeMissingInclude(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintEconomyCoreTreeCycle checks that recursive includes produce a cycle diagnostic.
 func TestAnalyzeLintEconomyCoreTreeCycle(t *testing.T) {
 	t.Parallel()
 
@@ -63,6 +65,7 @@ func TestAnalyzeLintEconomyCoreTreeCycle(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintEconomyCoreTreeCrossRefsAndOverrides checks overrides and unresolved references.
 func TestAnalyzeLintEconomyCoreTreeCrossRefsAndOverrides(t *testing.T) {
 	t.Parallel()
 

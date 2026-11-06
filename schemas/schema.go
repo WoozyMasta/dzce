@@ -15,6 +15,7 @@ import (
 	"sync"
 )
 
+// schemaSuffix is the filename suffix omitted from public schema names.
 const schemaSuffix = ".schema.json"
 
 // embeddedFiles stores the schema documents under the data directory.

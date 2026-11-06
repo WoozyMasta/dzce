@@ -9,6 +9,7 @@ import "fmt"
 // mergeValueFunc is one per-kind merge implementation.
 type mergeValueFunc func(current any, incoming any) (any, error)
 
+// mergeHandlers selects the merge policy for subsequent documents of each kind.
 var mergeHandlers = map[Kind]mergeValueFunc{
 	KindTypes:                mergeTypesValue,
 	KindEvents:               mergeEventsValue,

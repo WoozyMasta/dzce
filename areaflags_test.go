@@ -13,6 +13,7 @@ import (
 	"testing"
 )
 
+// TestAreaFlagsEncodeDecodeRoundtrip checks that packing preserves the header and bit planes.
 func TestAreaFlagsEncodeDecodeRoundtrip(t *testing.T) {
 	file := &AreaFlagsMapFile{
 		Header: AreaFlagsHeader{
@@ -54,6 +55,7 @@ func TestAreaFlagsEncodeDecodeRoundtrip(t *testing.T) {
 	}
 }
 
+// TestAreaFlagsDecodeEncodeInterleavedLayout checks slot order against hand-packed bytes.
 func TestAreaFlagsDecodeEncodeInterleavedLayout(t *testing.T) {
 	payload := make([]byte, 16+4+16+4+4)
 	binary.LittleEndian.PutUint32(payload[0:4], 8)
@@ -136,6 +138,7 @@ func TestAreaFlagsDecodeEncodeInterleavedLayout(t *testing.T) {
 	}
 }
 
+// TestAreaFlagsMaskAndTGARoundtrip checks that grayscale RLE preserves mask pixels.
 func TestAreaFlagsMaskAndTGARoundtrip(t *testing.T) {
 	mask, err := NewMaskImage(8, 8)
 	if err != nil {
@@ -174,6 +177,7 @@ func TestAreaFlagsMaskAndTGARoundtrip(t *testing.T) {
 	}
 }
 
+// TestMaskImageCustomCodecRoundtrip checks explicit and automatic decoding of a registered format.
 func TestMaskImageCustomCodecRoundtrip(t *testing.T) {
 	const codecFormat = "rawmask"
 
@@ -230,6 +234,7 @@ func TestMaskImageCustomCodecRoundtrip(t *testing.T) {
 	}
 }
 
+// TestSaveAndLoadMaskImageFileWithCustomCodec checks format detection and pixel fidelity.
 func TestSaveAndLoadMaskImageFileWithCustomCodec(t *testing.T) {
 	const codecFormat = "rawmask-file"
 
@@ -273,6 +278,7 @@ func TestSaveAndLoadMaskImageFileWithCustomCodec(t *testing.T) {
 	}
 }
 
+// TestEncodeMaskImageUnknownFormat expects ErrUnsupportedImageFormat for an unregistered encoder.
 func TestEncodeMaskImageUnknownFormat(t *testing.T) {
 	mask, err := NewMaskImage(1, 1)
 	if err != nil {
@@ -285,6 +291,7 @@ func TestEncodeMaskImageUnknownFormat(t *testing.T) {
 	}
 }
 
+// TestBuildAreaFlagsFromCEProjectMasks checks flag placement after the Y-axis flip.
 func TestBuildAreaFlagsFromCEProjectMasks(t *testing.T) {
 	config, err := DecodeCEProjectConfig(readFixture(t, filepath.Join("positive", "ceproject-config.xml")))
 	if err != nil {
@@ -890,6 +897,7 @@ func TestSaveLayerMasksReusesBlankFile(t *testing.T) {
 	}
 }
 
+// TestAreaFlagsLoadFileByKind checks that LoadFile returns an AreaFlagsMapFile for areaflags.map.
 func TestAreaFlagsLoadFileByKind(t *testing.T) {
 	mask, err := NewMaskImage(8, 8)
 	if err != nil {
@@ -948,6 +956,7 @@ func TestAreaFlagsLoadFileByKind(t *testing.T) {
 	}
 }
 
+// encodeRawMaskCodec writes the RMK1 marker, dimensions and uncompressed test pixels.
 func encodeRawMaskCodec(mask *MaskImage, _ MaskImageEncodeOptions) ([]byte, error) {
 	if mask == nil {
 		return nil, errors.New("nil mask")
@@ -966,6 +975,7 @@ func encodeRawMaskCodec(mask *MaskImage, _ MaskImageEncodeOptions) ([]byte, erro
 	return data, nil
 }
 
+// decodeRawMaskCodec checks the RMK1 header and payload size before copying test pixels.
 func decodeRawMaskCodec(data []byte) (*MaskImage, error) {
 	if len(data) < 12 {
 		return nil, errors.New("payload too short")

@@ -8,6 +8,7 @@ import (
 	"github.com/woozymasta/lintkit/linting"
 )
 
+// TestNewLintProviderRegistersCatalog checks that the provider installs rules in the lint engine.
 func TestNewLintProviderRegistersCatalog(t *testing.T) {
 	t.Parallel()
 
@@ -26,6 +27,7 @@ func TestNewLintProviderRegistersCatalog(t *testing.T) {
 	}
 }
 
+// TestProviderConvertsFindings checks the rule ID derived from a prefixed finding code.
 func TestProviderConvertsFindings(t *testing.T) {
 	t.Parallel()
 

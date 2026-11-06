@@ -8,6 +8,7 @@ import (
 	"github.com/woozymasta/lintkit/linttest"
 )
 
+// TestLintRuleSpecsMatchCatalog checks the lintkit contract for the diagnostic catalog.
 func TestLintRuleSpecsMatchCatalog(t *testing.T) {
 	t.Parallel()
 
@@ -19,6 +20,7 @@ func TestLintRuleSpecsMatchCatalog(t *testing.T) {
 	linttest.AssertCodeCatalogContract(t, catalog)
 }
 
+// TestLintRuleIDMatchesCodeCatalog checks that public rule IDs agree with the catalog mapping.
 func TestLintRuleIDMatchesCodeCatalog(t *testing.T) {
 	t.Parallel()
 
@@ -40,6 +42,7 @@ func TestLintRuleIDMatchesCodeCatalog(t *testing.T) {
 	}
 }
 
+// TestDiagnosticCatalogIntegrity checks diagnostic codes for uniqueness and required metadata.
 func TestDiagnosticCatalogIntegrity(t *testing.T) {
 	t.Parallel()
 
@@ -83,6 +86,7 @@ func TestDiagnosticCatalogIntegrity(t *testing.T) {
 	}
 }
 
+// TestDiagnosticByCodeUnknown checks that the reserved zero code has no catalog entry.
 func TestDiagnosticByCodeUnknown(t *testing.T) {
 	t.Parallel()
 

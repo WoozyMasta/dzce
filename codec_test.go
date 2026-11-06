@@ -15,6 +15,7 @@ import (
 	"testing"
 )
 
+// sampleFixtureByKind maps each tested document kind to a valid sample under testdata.
 var sampleFixtureByKind = map[Kind]string{
 	KindTypes:                filepath.Join("positive", "db", "types.xml"),
 	KindEvents:               filepath.Join("positive", "db", "events.xml"),
@@ -58,6 +59,7 @@ func readSampleByKind(t *testing.T, kind Kind) []byte {
 	return readFixture(t, rel)
 }
 
+// TestDetectKind checks which mission paths identify a format and which remain unknown.
 func TestDetectKind(t *testing.T) {
 	tests := []struct {
 		path string
@@ -102,6 +104,7 @@ func TestDetectKind(t *testing.T) {
 	}
 }
 
+// TestDecodeEncodeRoundtripByKind checks byte stability across repeated encoding.
 func TestDecodeEncodeRoundtripByKind(t *testing.T) {
 	for kind := range sampleFixtureByKind {
 		t.Run(string(kind), func(t *testing.T) {
@@ -139,6 +142,7 @@ func TestDecodeEncodeRoundtripByKind(t *testing.T) {
 	}
 }
 
+// TestDecodeNegativeByKind checks that each codec rejects malformed input for its format.
 func TestDecodeNegativeByKind(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -171,6 +175,7 @@ func TestDecodeNegativeByKind(t *testing.T) {
 	}
 }
 
+// TestTypedDecodeFunctions checks representative fields returned by format-specific decoders.
 func TestTypedDecodeFunctions(t *testing.T) {
 	typesFile, err := DecodeTypes(readSampleByKind(t, KindTypes))
 	if err != nil {
@@ -352,6 +357,7 @@ func TestTypedDecodeFunctions(t *testing.T) {
 	}
 }
 
+// TestEncodeWrongValueType checks that a model of the wrong kind yields ErrUnsupportedValue.
 func TestEncodeWrongValueType(t *testing.T) {
 	_, err := Encode(KindTypes, &EventsFile{})
 	if err == nil {
@@ -363,6 +369,7 @@ func TestEncodeWrongValueType(t *testing.T) {
 	}
 }
 
+// TestLoadSaveFile checks that automatic detection preserves both kind and value across a save.
 func TestLoadSaveFile(t *testing.T) {
 	tests := []struct {
 		fileName string
@@ -545,6 +552,7 @@ func TestLoadSaveFile(t *testing.T) {
 	}
 }
 
+// TestLoadFileDetectCEProjectByContent recognizes zg-config under a custom map filename.
 func TestLoadFileDetectCEProjectByContent(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "my-custom-map.xml")
 	data := readFixture(t, filepath.Join("positive", "ceproject-config.xml"))
@@ -567,6 +575,7 @@ func TestLoadFileDetectCEProjectByContent(t *testing.T) {
 	}
 }
 
+// TestSaveFileDetectByValueType checks encoder selection for a custom project filename.
 func TestSaveFileDetectByValueType(t *testing.T) {
 	cfg, err := DecodeCEProjectConfig(
 		readFixture(t, filepath.Join("positive", "ceproject-config.xml")),
@@ -594,6 +603,7 @@ func TestSaveFileDetectByValueType(t *testing.T) {
 	}
 }
 
+// TestLoadSaveFileAs checks that explicit format selection preserves the decoded value.
 func TestLoadSaveFileAs(t *testing.T) {
 	tests := []struct {
 		fileName string
@@ -653,6 +663,7 @@ func TestLoadSaveFileAs(t *testing.T) {
 	}
 }
 
+// TestLoadFileUnknownKind checks the error for an unrecognized path and payload.
 func TestLoadFileUnknownKind(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "unknown.xml")
 	if err := os.WriteFile(path, []byte("<root/>"), 0o600); err != nil {

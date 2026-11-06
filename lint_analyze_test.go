@@ -11,6 +11,7 @@ func analyzeLintDiagnostics(path string, data []byte) []lint.Diagnostic {
 	return AnalyzeLintContent(path, data).Diagnostics
 }
 
+// TestAnalyzeLintContentUnknownRoot checks the diagnostic for an unrecognized XML root.
 func TestAnalyzeLintContentUnknownRoot(t *testing.T) {
 	t.Parallel()
 
@@ -22,6 +23,7 @@ func TestAnalyzeLintContentUnknownRoot(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentJSONDecodeError checks the parse diagnostic for malformed gameplay JSON.
 func TestAnalyzeLintContentJSONDecodeError(t *testing.T) {
 	t.Parallel()
 
@@ -31,6 +33,7 @@ func TestAnalyzeLintContentJSONDecodeError(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentGlobalsTypeAndRange checks invalid type tags and numeric bounds.
 func TestAnalyzeLintContentGlobalsTypeAndRange(t *testing.T) {
 	t.Parallel()
 
@@ -55,6 +58,7 @@ func TestAnalyzeLintContentGlobalsTypeAndRange(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentEconomyCoreDuplicateDefaults checks repeated names in the defaults list.
 func TestAnalyzeLintContentEconomyCoreDuplicateDefaults(t *testing.T) {
 	t.Parallel()
 
@@ -77,6 +81,7 @@ func TestAnalyzeLintContentEconomyCoreDuplicateDefaults(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentEconomyCoreRange checks numeric bounds on economy defaults.
 func TestAnalyzeLintContentEconomyCoreRange(t *testing.T) {
 	t.Parallel()
 
@@ -100,6 +105,7 @@ func TestAnalyzeLintContentEconomyCoreRange(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentEconomySectionFlags guards against duplicate boolean diagnostics.
 func TestAnalyzeLintContentEconomySectionFlags(t *testing.T) {
 	t.Parallel()
 
@@ -129,6 +135,7 @@ func TestAnalyzeLintContentEconomySectionFlags(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentTypesRules checks duplicate names, negative targets and quantity bounds.
 func TestAnalyzeLintContentTypesRules(t *testing.T) {
 	t.Parallel()
 
@@ -166,6 +173,7 @@ func TestAnalyzeLintContentTypesRules(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentEventsRules checks duplicate names, flags, positions and limit modes.
 func TestAnalyzeLintContentEventsRules(t *testing.T) {
 	t.Parallel()
 
@@ -199,6 +207,7 @@ func TestAnalyzeLintContentEventsRules(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentSpawnableRules checks damage bounds and child item chances.
 func TestAnalyzeLintContentSpawnableRules(t *testing.T) {
 	t.Parallel()
 
@@ -224,6 +233,7 @@ func TestAnalyzeLintContentSpawnableRules(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentSpawnableChanceModes distinguishes probabilities from percentage weights.
 func TestAnalyzeLintContentSpawnableChanceModes(t *testing.T) {
 	t.Parallel()
 
@@ -334,6 +344,7 @@ func TestAnalyzeLintContentSpawnableItemNaNChance(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentNonFiniteFloatValues checks range validation of non-finite numbers.
 func TestAnalyzeLintContentNonFiniteFloatValues(t *testing.T) {
 	t.Parallel()
 
@@ -368,6 +379,7 @@ func TestAnalyzeLintContentNonFiniteFloatValues(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentValidateRequiredAttrs checks for missing required XML attributes.
 func TestAnalyzeLintContentValidateRequiredAttrs(t *testing.T) {
 	t.Parallel()
 
@@ -389,6 +401,7 @@ func TestAnalyzeLintContentValidateRequiredAttrs(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentNewSemanticRules checks minimum counts and incomplete type flags.
 func TestAnalyzeLintContentNewSemanticRules(t *testing.T) {
 	t.Parallel()
 
@@ -419,6 +432,7 @@ func TestAnalyzeLintContentNewSemanticRules(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentEconomyCoreUnknownAndBool checks for an invalid boolean default.
 func TestAnalyzeLintContentEconomyCoreUnknownAndBool(t *testing.T) {
 	t.Parallel()
 
@@ -440,6 +454,7 @@ func TestAnalyzeLintContentEconomyCoreUnknownAndBool(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentEventsLimitWindow checks inconsistent event population bounds.
 func TestAnalyzeLintContentEventsLimitWindow(t *testing.T) {
 	t.Parallel()
 
@@ -463,6 +478,7 @@ func TestAnalyzeLintContentEventsLimitWindow(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentEventsZeroSentinels allows zero as a nominal or maximum sentinel.
 func TestAnalyzeLintContentEventsZeroSentinels(t *testing.T) {
 	t.Parallel()
 
@@ -488,6 +504,7 @@ func TestAnalyzeLintContentEventsZeroSentinels(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentTypesZeroNominal skips the minimum comparison when nominal is zero.
 func TestAnalyzeLintContentTypesZeroNominal(t *testing.T) {
 	t.Parallel()
 
@@ -507,6 +524,7 @@ func TestAnalyzeLintContentTypesZeroNominal(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentSpawnableDuplicateChild checks duplicate items within a cargo list.
 func TestAnalyzeLintContentSpawnableDuplicateChild(t *testing.T) {
 	t.Parallel()
 
@@ -531,6 +549,7 @@ func TestAnalyzeLintContentSpawnableDuplicateChild(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentValidateCodes checks when specific diagnostics replace generic ones.
 func TestAnalyzeLintContentValidateCodes(t *testing.T) {
 	t.Parallel()
 
@@ -602,6 +621,7 @@ func TestAnalyzeLintContentValidateCodes(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentRandomPresetsRules checks repeated preset names and presets without items.
 func TestAnalyzeLintContentRandomPresetsRules(t *testing.T) {
 	t.Parallel()
 
@@ -632,6 +652,7 @@ func TestAnalyzeLintContentRandomPresetsRules(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentSchemaConstraints checks bounds, enums and vector lengths in JSON.
 func TestAnalyzeLintContentSchemaConstraints(t *testing.T) {
 	t.Parallel()
 
@@ -713,6 +734,7 @@ func TestAnalyzeLintContentSchemaConstraints(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentEconomyCoreStringEnums checks reportMemoryLOD and act independently.
 func TestAnalyzeLintContentEconomyCoreStringEnums(t *testing.T) {
 	t.Parallel()
 
@@ -727,6 +749,7 @@ func TestAnalyzeLintContentEconomyCoreStringEnums(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentGearPresetBounds checks nested quickbar slots and spawn weights.
 func TestAnalyzeLintContentGearPresetBounds(t *testing.T) {
 	t.Parallel()
 
@@ -751,6 +774,7 @@ func TestAnalyzeLintContentGearPresetBounds(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentObjectSpawnerOptionalYPR distinguishes empty and incomplete rotations.
 func TestAnalyzeLintContentObjectSpawnerOptionalYPR(t *testing.T) {
 	t.Parallel()
 
@@ -773,6 +797,7 @@ func TestAnalyzeLintContentObjectSpawnerOptionalYPR(t *testing.T) {
 	}
 }
 
+// TestAnalyzeLintContentSchemaConstraintsInXML checks message constraints and weather toggles.
 func TestAnalyzeLintContentSchemaConstraintsInXML(t *testing.T) {
 	t.Parallel()
 
