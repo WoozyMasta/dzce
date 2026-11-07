@@ -624,16 +624,13 @@ func detectKindByValue(value any) Kind {
 
 // detectKindByXMLRoot maps XML root tag to CE kind for dynamic file names.
 func detectKindByXMLRoot(data []byte) Kind {
-	var root struct {
-		// XMLName stores parsed XML root tag.
-		XMLName xml.Name
-	}
+	var root xml.Name
 
 	if err := xml.Unmarshal(data, &root); err != nil {
 		return KindUnknown
 	}
 
-	switch strings.ToLower(strings.TrimSpace(root.XMLName.Local)) {
+	switch strings.ToLower(strings.TrimSpace(root.Local)) {
 	case "types":
 		return KindTypes
 

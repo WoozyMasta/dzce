@@ -365,10 +365,7 @@ func analyzeUnknownKindXML(path string, data []byte) []lint.Diagnostic {
 		return nil
 	}
 
-	var root struct {
-		// XMLName stores root tag name.
-		XMLName xml.Name
-	}
+	var root xml.Name
 
 	if err := xml.Unmarshal(data, &root); err != nil {
 		return []lint.Diagnostic{
@@ -384,7 +381,7 @@ func analyzeUnknownKindXML(path string, data []byte) []lint.Diagnostic {
 		newDiagnostic(
 			CodeParseUnknownRoot,
 			path,
-			fmt.Sprintf("unsupported XML root <%s>", root.XMLName.Local),
+			fmt.Sprintf("unsupported XML root <%s>", root.Local),
 		),
 	}
 }
