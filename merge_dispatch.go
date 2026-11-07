@@ -6,9 +6,6 @@ package dzce
 
 import "fmt"
 
-// mergeValueFunc is one per-kind merge implementation.
-type mergeValueFunc func(current any, incoming any) (any, error)
-
 // mergeHandlers selects the merge policy for subsequent documents of each kind.
 var mergeHandlers = map[Kind]mergeValueFunc{
 	KindTypes:                mergeTypesValue,
@@ -40,6 +37,9 @@ var mergeHandlers = map[Kind]mergeValueFunc{
 	KindMapGroupDirt:         mergeMapGroupDirtValue,
 	KindMapGroupCluster:      mergeMapGroupClusterValue,
 }
+
+// mergeValueFunc is one per-kind merge implementation.
+type mergeValueFunc func(current any, incoming any) (any, error)
 
 // mergeKindValue merges source payload into already merged payload by kind.
 func mergeKindValue(kind Kind, current any, incoming any) (any, error) {

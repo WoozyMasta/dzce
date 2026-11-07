@@ -14,6 +14,21 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
+// includeRef stores one parsed include entry.
+type includeRef struct {
+	kind Kind   // kind stores resolved include kind.
+	path string // path stores normalized include file path.
+}
+
+// economyCoreIncludeCollector traverses include graph and stores diagnostics.
+type economyCoreIncludeCollector struct {
+	visited     map[string]struct{} // visited stores already visited economycore files.
+	stack       map[string]struct{} // stack stores current recursion stack for cycle detection.
+	rootDir     string              // rootDir bounds all include reads to this mission tree.
+	diagnostics []lint.Diagnostic   // diagnostics stores collected include traversal diagnostics.
+	includes    []includeRef        // includes stores non-economycore include entries.
+}
+
 // AnalyzeLintEconomyCoreTree runs cross-file CE lint checks for economycore tree.
 func AnalyzeLintEconomyCoreTree(path string) []lint.Diagnostic {
 	rootPath := strings.TrimSpace(path)
@@ -38,21 +53,6 @@ func AnalyzeLintEconomyCoreTree(path string) []lint.Diagnostic {
 	diagnostics = append(diagnostics, analyzeMergedCrossRefs(rootPath, merged)...)
 
 	return diagnostics
-}
-
-// includeRef stores one parsed include entry.
-type includeRef struct {
-	kind Kind   // kind stores resolved include kind.
-	path string // path stores normalized include file path.
-}
-
-// economyCoreIncludeCollector traverses include graph and stores diagnostics.
-type economyCoreIncludeCollector struct {
-	visited     map[string]struct{} // visited stores already visited economycore files.
-	stack       map[string]struct{} // stack stores current recursion stack for cycle detection.
-	rootDir     string              // rootDir bounds all include reads to this mission tree.
-	diagnostics []lint.Diagnostic   // diagnostics stores collected include traversal diagnostics.
-	includes    []includeRef        // includes stores non-economycore include entries.
 }
 
 // newEconomyCoreIncludeCollector constructs include traversal collector.

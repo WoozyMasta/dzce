@@ -11,20 +11,6 @@ import (
 	"testing"
 )
 
-// readFixture reads one test fixture file by relative path.
-func readFixture(t *testing.T, rel string) []byte {
-	t.Helper()
-
-	path := filepath.Join("testdata", rel)
-
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("ReadFile(%s) error: %v", path, err)
-	}
-
-	return data
-}
-
 // TestFixturesPositive checks that valid documents retain their kind and data after saving.
 func TestFixturesPositive(t *testing.T) {
 	tests := []struct {
@@ -139,4 +125,18 @@ func TestFixturesNegative(t *testing.T) {
 			}
 		})
 	}
+}
+
+// readFixture reads one test fixture file by relative path.
+func readFixture(t *testing.T, rel string) []byte {
+	t.Helper()
+
+	path := filepath.Join("testdata", rel)
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("ReadFile(%s) error: %v", path, err)
+	}
+
+	return data
 }

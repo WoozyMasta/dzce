@@ -47,18 +47,6 @@ var sampleFixtureByKind = map[Kind]string{
 	KindMapGroupCluster:      filepath.Join("positive", "mapgroupcluster.xml"),
 }
 
-// readSampleByKind loads one positive fixture payload for a known Kind.
-func readSampleByKind(t *testing.T, kind Kind) []byte {
-	t.Helper()
-
-	rel, ok := sampleFixtureByKind[kind]
-	if !ok {
-		t.Fatalf("sample fixture path is not defined for kind %q", kind)
-	}
-
-	return readFixture(t, rel)
-}
-
 // TestDetectKind checks which mission paths identify a format and which remain unknown.
 func TestDetectKind(t *testing.T) {
 	tests := []struct {
@@ -678,4 +666,16 @@ func TestLoadFileUnknownKind(t *testing.T) {
 	if !errors.Is(err, ErrUnknownFileKind) {
 		t.Fatalf("LoadFile(unknown.xml) error = %v, want ErrUnknownFileKind", err)
 	}
+}
+
+// readSampleByKind loads one positive fixture payload for a known Kind.
+func readSampleByKind(t *testing.T, kind Kind) []byte {
+	t.Helper()
+
+	rel, ok := sampleFixtureByKind[kind]
+	if !ok {
+		t.Fatalf("sample fixture path is not defined for kind %q", kind)
+	}
+
+	return readFixture(t, rel)
 }

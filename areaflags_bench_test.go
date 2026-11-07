@@ -23,6 +23,53 @@ type benchmarkAreaFlagsFixture struct {
 	Data []byte
 }
 
+// BenchmarkAreaFlagsDecode measures unpacking map bytes into bit planes.
+func BenchmarkAreaFlagsDecode(b *testing.B) {
+	fixture := buildBenchmarkAreaFlagsFixture(b)
+	b.SetBytes(int64(len(fixture.Data)))
+
+	b.ResetTimer()
+
+	for b.Loop() {
+		if _, err := DecodeAreaFlagsMap(fixture.Data); err != nil {
+			b.Fatalf("DecodeAreaFlagsMap() error: %v", err)
+		}
+	}
+}
+
+// BenchmarkAreaFlagsEncode measures packing prebuilt bit planes into map bytes.
+func BenchmarkAreaFlagsEncode(b *testing.B) {
+	fixture := buildBenchmarkAreaFlagsFixture(b)
+	b.SetBytes(int64(len(fixture.Data)))
+
+	b.ResetTimer()
+
+	for b.Loop() {
+		if _, err := EncodeAreaFlagsMap(fixture.File); err != nil {
+			b.Fatalf("EncodeAreaFlagsMap() error: %v", err)
+		}
+	}
+}
+
+// BenchmarkAreaFlagsDecodeEncodeRoundtrip measures decoding and re-encoding the same map.
+func BenchmarkAreaFlagsDecodeEncodeRoundtrip(b *testing.B) {
+	fixture := buildBenchmarkAreaFlagsFixture(b)
+	b.SetBytes(int64(len(fixture.Data)))
+
+	b.ResetTimer()
+
+	for b.Loop() {
+		file, err := DecodeAreaFlagsMap(fixture.Data)
+		if err != nil {
+			b.Fatalf("DecodeAreaFlagsMap() error: %v", err)
+		}
+
+		if _, err = EncodeAreaFlagsMap(file); err != nil {
+			b.Fatalf("EncodeAreaFlagsMap() error: %v", err)
+		}
+	}
+}
+
 // buildBenchmarkAreaFlagsFixture creates deterministic binary benchmark data.
 func buildBenchmarkAreaFlagsFixture(b *testing.B) benchmarkAreaFlagsFixture {
 	b.Helper()
@@ -69,52 +116,5 @@ func buildBenchmarkAreaFlagsFixture(b *testing.B) benchmarkAreaFlagsFixture {
 	return benchmarkAreaFlagsFixture{
 		File: file,
 		Data: data,
-	}
-}
-
-// BenchmarkAreaFlagsDecode measures unpacking map bytes into bit planes.
-func BenchmarkAreaFlagsDecode(b *testing.B) {
-	fixture := buildBenchmarkAreaFlagsFixture(b)
-	b.SetBytes(int64(len(fixture.Data)))
-
-	b.ResetTimer()
-
-	for b.Loop() {
-		if _, err := DecodeAreaFlagsMap(fixture.Data); err != nil {
-			b.Fatalf("DecodeAreaFlagsMap() error: %v", err)
-		}
-	}
-}
-
-// BenchmarkAreaFlagsEncode measures packing prebuilt bit planes into map bytes.
-func BenchmarkAreaFlagsEncode(b *testing.B) {
-	fixture := buildBenchmarkAreaFlagsFixture(b)
-	b.SetBytes(int64(len(fixture.Data)))
-
-	b.ResetTimer()
-
-	for b.Loop() {
-		if _, err := EncodeAreaFlagsMap(fixture.File); err != nil {
-			b.Fatalf("EncodeAreaFlagsMap() error: %v", err)
-		}
-	}
-}
-
-// BenchmarkAreaFlagsDecodeEncodeRoundtrip measures decoding and re-encoding the same map.
-func BenchmarkAreaFlagsDecodeEncodeRoundtrip(b *testing.B) {
-	fixture := buildBenchmarkAreaFlagsFixture(b)
-	b.SetBytes(int64(len(fixture.Data)))
-
-	b.ResetTimer()
-
-	for b.Loop() {
-		file, err := DecodeAreaFlagsMap(fixture.Data)
-		if err != nil {
-			b.Fatalf("DecodeAreaFlagsMap() error: %v", err)
-		}
-
-		if _, err = EncodeAreaFlagsMap(file); err != nil {
-			b.Fatalf("EncodeAreaFlagsMap() error: %v", err)
-		}
 	}
 }

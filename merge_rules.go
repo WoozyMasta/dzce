@@ -6,6 +6,18 @@ package dzce
 
 import "fmt"
 
+// mapPrototypeAccess provides a shared interface for map prototype merge.
+type mapPrototypeAccess interface {
+	getDefaults() *MapPrototypeDefaults
+	setDefaults(*MapPrototypeDefaults)
+	getClusters() *MapPrototypeExports
+	setClusters(*MapPrototypeExports)
+	getGroups() []MapPrototypeEntry
+	setGroups([]MapPrototypeEntry)
+	getClusterGroups() []MapPrototypeEntry
+	setClusterGroups([]MapPrototypeEntry)
+}
+
 // mergeTypesValue merges `types.xml` by type name with override semantics.
 func mergeTypesValue(current any, incoming any) (any, error) {
 	left, ok := castValue[TypesFile](current)
@@ -817,18 +829,6 @@ func mergeMapGroupClusterValue(current any, incoming any) (any, error) {
 	left.Groups = append(left.Groups, right.Groups...)
 
 	return left, nil
-}
-
-// mapPrototypeAccess provides a shared interface for map prototype merge.
-type mapPrototypeAccess interface {
-	getDefaults() *MapPrototypeDefaults
-	setDefaults(*MapPrototypeDefaults)
-	getClusters() *MapPrototypeExports
-	setClusters(*MapPrototypeExports)
-	getGroups() []MapPrototypeEntry
-	setGroups([]MapPrototypeEntry)
-	getClusterGroups() []MapPrototypeEntry
-	setClusterGroups([]MapPrototypeEntry)
 }
 
 // getDefaults returns defaults pointer.

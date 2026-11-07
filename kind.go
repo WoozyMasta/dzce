@@ -115,9 +115,6 @@ const (
 	KindMapGroupCluster Kind = "bi.ce.mapgroupcluster"
 )
 
-// Kind describes supported CE configuration file kind.
-type Kind string
-
 var (
 	// economyCoreIncludeKinds stores strict include type mapping from economycore.
 	economyCoreIncludeKinds = map[string]Kind{
@@ -172,6 +169,9 @@ var (
 		"mapgroupcluster":      KindMapGroupCluster,
 	}
 )
+
+// Kind describes supported CE configuration file kind.
+type Kind string
 
 // KindFromEconomyCoreType maps `<file type="...">` from economycore to Kind.
 //

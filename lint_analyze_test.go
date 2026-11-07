@@ -6,11 +6,6 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
-// analyzeLintDiagnostics keeps individual rule tests focused on finding contents.
-func analyzeLintDiagnostics(path string, data []byte) []lint.Diagnostic {
-	return AnalyzeLintContent(path, data).Diagnostics
-}
-
 // TestAnalyzeLintContentUnknownRoot checks the diagnostic for an unrecognized XML root.
 func TestAnalyzeLintContentUnknownRoot(t *testing.T) {
 	t.Parallel()
@@ -866,6 +861,11 @@ func TestAnalyzeLintContentRandomPresetChance(t *testing.T) {
 	if got := countCode(nested, CodeSpawnableChanceRange); got != 2 {
 		t.Fatalf("nested chance diagnostics = %d, want 2; diagnostics: %#v", got, nested)
 	}
+}
+
+// analyzeLintDiagnostics keeps individual rule tests focused on finding contents.
+func analyzeLintDiagnostics(path string, data []byte) []lint.Diagnostic {
+	return AnalyzeLintContent(path, data).Diagnostics
 }
 
 // hasCode checks whether diagnostic list contains one numeric code.

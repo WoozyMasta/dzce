@@ -28,34 +28,6 @@ type VariableType int
 // Text decoding accepts 0/1, true/false, yes/no, and on/off; an empty value decodes as false.
 type WeatherToggle uint8
 
-// UnmarshalText decodes a trimmed, case-insensitive WeatherToggle value.
-// Values other than the supported boolean forms return an error.
-func (toggle *WeatherToggle) UnmarshalText(text []byte) error {
-	value := strings.ToLower(strings.TrimSpace(string(text)))
-
-	switch value {
-	case "1", "true", "yes", "on":
-		*toggle = 1
-
-	case "0", "false", "no", "off", "":
-		*toggle = 0
-
-	default:
-		return fmt.Errorf("unsupported weather toggle %q", value)
-	}
-
-	return nil
-}
-
-// MarshalText encodes zero as 0 and every non-zero value as 1.
-func (toggle WeatherToggle) MarshalText() ([]byte, error) {
-	if toggle == 0 {
-		return []byte("0"), nil
-	}
-
-	return []byte("1"), nil
-}
-
 // EconomyCoreCEFile registers one mission file in an economycore.xml <ce> block.
 // The parent block supplies the folder;
 // this entry supplies the file name and the CE document type to load.
@@ -92,3 +64,31 @@ type NamedRef struct {
 // A non-nil value means the flag element is present;
 // it has no attributes or text content.
 type EmptyElement struct{}
+
+// UnmarshalText decodes a trimmed, case-insensitive WeatherToggle value.
+// Values other than the supported boolean forms return an error.
+func (toggle *WeatherToggle) UnmarshalText(text []byte) error {
+	value := strings.ToLower(strings.TrimSpace(string(text)))
+
+	switch value {
+	case "1", "true", "yes", "on":
+		*toggle = 1
+
+	case "0", "false", "no", "off", "":
+		*toggle = 0
+
+	default:
+		return fmt.Errorf("unsupported weather toggle %q", value)
+	}
+
+	return nil
+}
+
+// MarshalText encodes zero as 0 and every non-zero value as 1.
+func (toggle WeatherToggle) MarshalText() ([]byte, error) {
+	if toggle == 0 {
+		return []byte("0"), nil
+	}
+
+	return []byte("1"), nil
+}

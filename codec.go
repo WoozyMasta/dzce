@@ -72,6 +72,19 @@ type MapRegistry struct {
 	formats map[Kind]Format
 }
 
+// areaFlagsMapFormat decodes and encodes `areaflags.map` binary payload.
+type areaFlagsMapFormat struct{}
+
+// jsonFormat decodes and encodes JSON payload for one root type.
+type jsonFormat[T any] struct {
+	kind Kind
+}
+
+// xmlFormat decodes and encodes XML payload for one root type.
+type xmlFormat[T any] struct {
+	kind Kind
+}
+
 // NewRegistry creates a map registry from provided formats.
 func NewRegistry(formats ...Format) *MapRegistry {
 	items := make(map[Kind]Format, len(formats))
@@ -222,130 +235,6 @@ func SaveFile(path string, value any) error {
 	}
 
 	return nil
-}
-
-// detectKindByContent detects known dynamic-name CE formats by payload.
-func detectKindByContent(path string, data []byte) Kind {
-	result := bimime.Analyze(path, data, bimime.ProfileNormal)
-	kind := kindFromTypeID(string(result.Type))
-
-	if kind != KindUnknown {
-		return kind
-	}
-
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".json":
-		// Gameplay references can give restricted areas arbitrary filenames.
-		// Only top-level shape keys distinguish them from other mission data.
-		if bytes.Contains(data, []byte(`"PRABoxes"`)) ||
-			bytes.Contains(data, []byte(`"PRAPolygons"`)) {
-			var fields map[string]json.RawMessage
-
-			if json.Unmarshal(data, &fields) == nil &&
-				(fields["PRABoxes"] != nil || fields["PRAPolygons"] != nil) {
-				return KindPlayerRestrictedArea
-			}
-		}
-
-	case ".xml":
-		return detectKindByXMLRoot(data)
-	}
-
-	return KindUnknown
-}
-
-// detectKindByValue detects known dynamic-name CE formats by value type.
-func detectKindByValue(value any) Kind {
-	switch value.(type) {
-	case *BunkerBroadcastFile:
-		return KindBunkerBroadcast
-
-	case *ExternalLocksFile:
-		return KindExternalLocks
-
-	case *PlayerRestrictedAreaFile:
-		return KindPlayerRestrictedArea
-
-	case *CEProjectConfigFile:
-		return KindCEProjectConfig
-
-	case *AreaFlagsMapFile:
-		return KindAreaFlagsMap
-
-	default:
-		return KindUnknown
-	}
-}
-
-// detectKindByXMLRoot maps XML root tag to CE kind for dynamic file names.
-func detectKindByXMLRoot(data []byte) Kind {
-	var root struct {
-		// XMLName stores parsed XML root tag.
-		XMLName xml.Name
-	}
-
-	if err := xml.Unmarshal(data, &root); err != nil {
-		return KindUnknown
-	}
-
-	switch strings.ToLower(strings.TrimSpace(root.XMLName.Local)) {
-	case "types":
-		return KindTypes
-
-	case "events":
-		return KindEvents
-
-	case "economy":
-		return KindEconomy
-
-	case "variables":
-		return KindGlobals
-
-	case "messages":
-		return KindMessages
-
-	case "spawnabletypes":
-		return KindSpawnableTypes
-
-	case "randompresets":
-		return KindRandomPresets
-
-	case "economycore":
-		return KindEconomyCore
-
-	case "env":
-		return KindEnvironment
-
-	case "eventposdef":
-		return KindEventSpawns
-
-	case "eventgroupdef":
-		return KindEventGroups
-
-	case "playerspawnpoints":
-		return KindPlayerSpawnPoints
-
-	case "weather":
-		return KindWeather
-
-	case "lists":
-		return KindLimitsDefinition
-
-	case "user_lists":
-		return KindLimitsDefinitionUser
-
-	case "ignore":
-		return KindIgnoreList
-
-	case "territory-type":
-		return KindTerritories
-
-	case "zg-config":
-		return KindCEProjectConfig
-
-	default:
-		return KindUnknown
-	}
 }
 
 // SaveFileAs stores CE file using explicit kind.
@@ -680,8 +569,129 @@ func EncodeObjectSpawner(value *ObjectSpawnerFile) ([]byte, error) {
 	return encodeJSON(value)
 }
 
-// areaFlagsMapFormat decodes and encodes `areaflags.map` binary payload.
-type areaFlagsMapFormat struct{}
+// detectKindByContent detects known dynamic-name CE formats by payload.
+func detectKindByContent(path string, data []byte) Kind {
+	result := bimime.Analyze(path, data, bimime.ProfileNormal)
+	kind := kindFromTypeID(string(result.Type))
+
+	if kind != KindUnknown {
+		return kind
+	}
+
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".json":
+		// Gameplay references can give restricted areas arbitrary filenames.
+		// Only top-level shape keys distinguish them from other mission data.
+		if bytes.Contains(data, []byte(`"PRABoxes"`)) ||
+			bytes.Contains(data, []byte(`"PRAPolygons"`)) {
+			var fields map[string]json.RawMessage
+
+			if json.Unmarshal(data, &fields) == nil &&
+				(fields["PRABoxes"] != nil || fields["PRAPolygons"] != nil) {
+				return KindPlayerRestrictedArea
+			}
+		}
+
+	case ".xml":
+		return detectKindByXMLRoot(data)
+	}
+
+	return KindUnknown
+}
+
+// detectKindByValue detects known dynamic-name CE formats by value type.
+func detectKindByValue(value any) Kind {
+	switch value.(type) {
+	case *BunkerBroadcastFile:
+		return KindBunkerBroadcast
+
+	case *ExternalLocksFile:
+		return KindExternalLocks
+
+	case *PlayerRestrictedAreaFile:
+		return KindPlayerRestrictedArea
+
+	case *CEProjectConfigFile:
+		return KindCEProjectConfig
+
+	case *AreaFlagsMapFile:
+		return KindAreaFlagsMap
+
+	default:
+		return KindUnknown
+	}
+}
+
+// detectKindByXMLRoot maps XML root tag to CE kind for dynamic file names.
+func detectKindByXMLRoot(data []byte) Kind {
+	var root struct {
+		// XMLName stores parsed XML root tag.
+		XMLName xml.Name
+	}
+
+	if err := xml.Unmarshal(data, &root); err != nil {
+		return KindUnknown
+	}
+
+	switch strings.ToLower(strings.TrimSpace(root.XMLName.Local)) {
+	case "types":
+		return KindTypes
+
+	case "events":
+		return KindEvents
+
+	case "economy":
+		return KindEconomy
+
+	case "variables":
+		return KindGlobals
+
+	case "messages":
+		return KindMessages
+
+	case "spawnabletypes":
+		return KindSpawnableTypes
+
+	case "randompresets":
+		return KindRandomPresets
+
+	case "economycore":
+		return KindEconomyCore
+
+	case "env":
+		return KindEnvironment
+
+	case "eventposdef":
+		return KindEventSpawns
+
+	case "eventgroupdef":
+		return KindEventGroups
+
+	case "playerspawnpoints":
+		return KindPlayerSpawnPoints
+
+	case "weather":
+		return KindWeather
+
+	case "lists":
+		return KindLimitsDefinition
+
+	case "user_lists":
+		return KindLimitsDefinitionUser
+
+	case "ignore":
+		return KindIgnoreList
+
+	case "territory-type":
+		return KindTerritories
+
+	case "zg-config":
+		return KindCEProjectConfig
+
+	default:
+		return KindUnknown
+	}
+}
 
 // newAreaFlagsMapFormat creates `areaflags.map` format implementation.
 func newAreaFlagsMapFormat() areaFlagsMapFormat {
@@ -718,11 +728,6 @@ func (areaFlagsMapFormat) Encode(value any) ([]byte, error) {
 	return data, nil
 }
 
-// jsonFormat decodes and encodes JSON payload for one root type.
-type jsonFormat[T any] struct {
-	kind Kind
-}
-
 // newJSONFormat creates JSON format implementation for a CE kind.
 func newJSONFormat[T any](kind Kind) jsonFormat[T] {
 	return jsonFormat[T]{kind: kind}
@@ -756,11 +761,6 @@ func (f jsonFormat[T]) Encode(value any) ([]byte, error) {
 	}
 
 	return data, nil
-}
-
-// xmlFormat decodes and encodes XML payload for one root type.
-type xmlFormat[T any] struct {
-	kind Kind
 }
 
 // newXMLFormat creates XML format implementation for a CE kind.

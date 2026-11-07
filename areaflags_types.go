@@ -205,6 +205,24 @@ func (file *AreaFlagsMapFile) Validate() error {
 	return nil
 }
 
+// NewMaskImage allocates a new grayscale mask.
+func NewMaskImage(width uint32, height uint32) (*MaskImage, error) {
+	if width == 0 || height == 0 {
+		return nil, fmt.Errorf("invalid mask size %dx%d", width, height)
+	}
+
+	size := uint64(width) * uint64(height)
+	if size > uint64(^uint(0)>>1) {
+		return nil, errors.New("mask size overflow")
+	}
+
+	return &MaskImage{
+		Width:  width,
+		Height: height,
+		Pixels: make([]byte, int(size)),
+	}, nil
+}
+
 // PixelIndex returns flat pixel index for coordinates.
 func (img *MaskImage) PixelIndex(x uint32, y uint32) (int, error) {
 	if img == nil {
@@ -257,24 +275,6 @@ func (img *MaskImage) Set(x uint32, y uint32, value byte) error {
 	img.Pixels[index] = value
 
 	return nil
-}
-
-// NewMaskImage allocates a new grayscale mask.
-func NewMaskImage(width uint32, height uint32) (*MaskImage, error) {
-	if width == 0 || height == 0 {
-		return nil, fmt.Errorf("invalid mask size %dx%d", width, height)
-	}
-
-	size := uint64(width) * uint64(height)
-	if size > uint64(^uint(0)>>1) {
-		return nil, errors.New("mask size overflow")
-	}
-
-	return &MaskImage{
-		Width:  width,
-		Height: height,
-		Pixels: make([]byte, int(size)),
-	}, nil
 }
 
 // ToGrayImage converts mask payload to `*image.Gray`.

@@ -19,6 +19,17 @@ import (
 )
 
 const (
+	// AnalysisStatusOK means the content was checked without error-severity findings.
+	AnalysisStatusOK AnalysisStatus = "ok"
+
+	// AnalysisStatusInvalid means parsing or checks produced an error-severity finding.
+	AnalysisStatusInvalid AnalysisStatus = "invalid"
+
+	// AnalysisStatusUnsupported means the content kind could not be identified.
+	AnalysisStatusUnsupported AnalysisStatus = "unsupported"
+)
+
+const (
 	// globalsVarLootDamageMin stores globals.xml key name.
 	globalsVarLootDamageMin = "lootdamagemin"
 
@@ -73,14 +84,6 @@ const (
 	// economyCoreDefaultDynDMax stores defaults key.
 	economyCoreDefaultDynDMax = "dyn_dmax"
 )
-
-// globalsRangeSpec stores baseline range constraints for one globals key.
-type globalsRangeSpec struct {
-	min    float64 // min stores minimum accepted value.
-	max    float64 // max stores maximum accepted value.
-	hasMin bool    // hasMin reports whether minimum bound is enabled.
-	hasMax bool    // hasMax reports whether maximum bound is enabled.
-}
 
 var (
 	// globalsRangeBaseline stores known range checks by lower-cased key.
@@ -165,17 +168,6 @@ var (
 // AnalysisStatus reports whether content was recognized and passed CE checks.
 type AnalysisStatus string
 
-const (
-	// AnalysisStatusOK means the content was checked without error-severity findings.
-	AnalysisStatusOK AnalysisStatus = "ok"
-
-	// AnalysisStatusInvalid means parsing or checks produced an error-severity finding.
-	AnalysisStatusInvalid AnalysisStatus = "invalid"
-
-	// AnalysisStatusUnsupported means the content kind could not be identified.
-	AnalysisStatusUnsupported AnalysisStatus = "unsupported"
-)
-
 // AnalysisResult contains the status, error count, and diagnostics for CE content.
 type AnalysisResult struct {
 	// Status reports whether the content was recognized and passed checks.
@@ -186,6 +178,14 @@ type AnalysisResult struct {
 
 	// ErrorCount is the number of diagnostics with error severity.
 	ErrorCount int `json:"errorCount"`
+}
+
+// globalsRangeSpec stores baseline range constraints for one globals key.
+type globalsRangeSpec struct {
+	min    float64 // min stores minimum accepted value.
+	max    float64 // max stores maximum accepted value.
+	hasMin bool    // hasMin reports whether minimum bound is enabled.
+	hasMax bool    // hasMax reports whether maximum bound is enabled.
 }
 
 // ValidateContent decodes one CE file and runs its structural and semantic checks.
