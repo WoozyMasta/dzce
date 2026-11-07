@@ -967,7 +967,7 @@ func encodeRawMaskCodec(mask *MaskImage, _ MaskImageEncodeOptions) ([]byte, erro
 	}
 
 	data := make([]byte, 12+len(mask.Pixels))
-	copy(data[0:4], []byte("RMK1"))
+	copy(data[0:4], "RMK1")
 	binary.LittleEndian.PutUint32(data[4:8], mask.Width)
 	binary.LittleEndian.PutUint32(data[8:12], mask.Height)
 	copy(data[12:], mask.Pixels)

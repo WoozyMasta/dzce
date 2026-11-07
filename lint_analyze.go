@@ -205,8 +205,8 @@ func ValidateContent(path string, data []byte) AnalysisResult {
 		diagnostics := analyzeUnknownKindXML(normalizedPath, data)
 		result := makeAnalysisResult(diagnostics)
 
-		for _, diagnostic := range diagnostics {
-			if diagnostic.Code == lint.ApplyCodePrefix("DZCE", CodeParseInvalidXML) {
+		for i := range diagnostics {
+			if diagnostics[i].Code == lint.ApplyCodePrefix("DZCE", CodeParseInvalidXML) {
 				return result
 			}
 		}
@@ -288,8 +288,8 @@ func makeAnalysisResult(diagnostics []lint.Diagnostic) AnalysisResult {
 		Diagnostics: diagnostics,
 	}
 
-	for _, diagnostic := range diagnostics {
-		if diagnostic.Severity == lint.SeverityError {
+	for i := range diagnostics {
+		if diagnostics[i].Severity == lint.SeverityError {
 			result.ErrorCount++
 		}
 	}

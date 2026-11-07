@@ -29,6 +29,8 @@ var (
 )
 
 // DiagnosticRuleSpec converts one diagnostic spec into lint rule metadata.
+//
+//nolint:gocritic // Preserve the public by-value CodeSpec signature.
 func DiagnosticRuleSpec(spec lint.CodeSpec) (lint.RuleSpec, error) {
 	if diagnosticCodeCatalogErr != nil {
 		return lint.RuleSpec{}, diagnosticCodeCatalogErr

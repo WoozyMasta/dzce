@@ -97,7 +97,7 @@ func (pipeline CEPipeline) Forward() (*CEForwardResult, error) {
 		return nil, err
 	}
 
-	if err = ensureParentDirForFile(pipeline.AreaFlagsMapPath); err != nil {
+	if err := ensureParentDirForFile(pipeline.AreaFlagsMapPath); err != nil {
 		return nil, err
 	}
 
@@ -107,7 +107,7 @@ func (pipeline CEPipeline) Forward() (*CEForwardResult, error) {
 
 	territoryFiles := ExtractTerritoryFilesFromCEProjectConfig(config)
 	if pipeline.TerritoriesDir != "" {
-		if err = SaveTerritoryFilesToDir(territoryFiles, pipeline.TerritoriesDir); err != nil {
+		if err := SaveTerritoryFilesToDir(territoryFiles, pipeline.TerritoriesDir); err != nil {
 			return nil, err
 		}
 	}
@@ -178,7 +178,7 @@ func (pipeline CEPipeline) Restore(
 		return nil, err
 	}
 
-	if err = SaveCEProjectLayerMasksToDirWithOptions(
+	if err := SaveCEProjectLayerMasksToDirWithOptions(
 		masks,
 		pipeline.LayersDir,
 		options.LayerImageOptions,
@@ -191,7 +191,7 @@ func (pipeline CEPipeline) Restore(
 		return nil, err
 	}
 
-	if err = ensureParentDirForFile(pipeline.ConfigPath); err != nil {
+	if err := ensureParentDirForFile(pipeline.ConfigPath); err != nil {
 		return nil, err
 	}
 

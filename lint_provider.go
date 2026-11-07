@@ -19,11 +19,11 @@ type Provider struct {
 
 // diagnosticFinding pairs a native code with its shared diagnostic payload.
 type diagnosticFinding struct {
+	// diagnostic points to the original input during conversion.
+	diagnostic *lint.Diagnostic
+
 	// code selects the catalog entry for the diagnostic.
 	code lint.Code
-
-	// diagnostic stores the location, severity, and message to preserve.
-	diagnostic lint.Diagnostic
 }
 
 // NewProvider creates a converter for DZCE findings.
@@ -97,8 +97,8 @@ func (provider *Provider) Convert(
 		}
 
 		findings[index] = diagnosticFinding{
+			diagnostic: &diagnostics[index],
 			code:       code,
-			diagnostic: diagnostics[index],
 		}
 	}
 
@@ -107,5 +107,5 @@ func (provider *Provider) Convert(
 
 // convertDiagnosticFinding returns the validated catalog code and payload.
 func convertDiagnosticFinding(item diagnosticFinding) (lint.Code, lint.Diagnostic) {
-	return item.code, item.diagnostic
+	return item.code, *item.diagnostic
 }

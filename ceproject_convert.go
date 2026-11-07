@@ -581,7 +581,8 @@ func ExtractTerritoryFilesFromCEProjectConfig(
 				Color: strings.TrimSpace(territory.Color),
 			}
 
-			for _, zone := range territory.Zones {
+			for i := range territory.Zones {
+				zone := &territory.Zones[i]
 				block.Zones = append(block.Zones, TerritoryZone{
 					Name: zone.Name,
 					SMin: zone.SMin,
@@ -659,7 +660,8 @@ func ApplyTerritoryFilesToCEProjectConfig(
 				Color:   color,
 			}
 
-			for _, zone := range block.Zones {
+			for i := range block.Zones {
+				zone := &block.Zones[i]
 				territory.Zones = append(territory.Zones, CEProjectTerritoryZone{
 					Name: zone.Name,
 					SMin: zone.SMin,

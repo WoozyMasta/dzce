@@ -7,6 +7,8 @@ package dzce
 import "github.com/woozymasta/lintkit/lint"
 
 // withDescription attaches optional documentation text to one catalog spec.
+//
+//nolint:gocritic // lintkit constructors return values. Decorate each spec once at package initialization.
 func withDescription(spec lint.CodeSpec, description string) lint.CodeSpec {
 	spec.Description = description
 

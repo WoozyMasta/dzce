@@ -298,14 +298,15 @@ func Lookup(
 		return Field{}, err
 	}
 
-	var found Field
+	var found *Field
 
-	for _, field := range fields {
+	for i := range fields {
+		field := &fields[i]
 		if field.Name != key {
 			continue
 		}
 
-		if found.Name != "" {
+		if found != nil {
 			return Field{}, fmt.Errorf(
 				"%w: %q occurs at %s and %s",
 				ErrAmbiguousField,
@@ -318,11 +319,11 @@ func Lookup(
 		found = field
 	}
 
-	if found.Name == "" {
+	if found == nil {
 		return Field{}, fmt.Errorf("%w: schema=%q key=%q", ErrFieldNotFound, schemaName, key)
 	}
 
-	return found, nil
+	return *found, nil
 }
 
 // Search returns fields matching query, ordered from strongest to weakest match.
@@ -357,9 +358,9 @@ func Search(query string, options ...SearchOptions) ([]Field, error) {
 	}
 
 	type scoredField struct {
-		field Field // field is the matching schema property.
-		score int   // score determines this result's position within its match tier.
-		tier  int   // tier ranks literal, alias, then subsequence matches.
+		field *Field // field is the matching schema property.
+		score int    // score determines this result's position within its match tier.
+		tier  int    // tier ranks literal, alias, then subsequence matches.
 	}
 
 	scored := make([]scoredField, 0)
@@ -371,7 +372,9 @@ func Search(query string, options ...SearchOptions) ([]Field, error) {
 			return nil, fieldsErr
 		}
 
-		for _, field := range fields {
+		for i := range fields {
+			field := &fields[i]
+
 			score, literalMatched := fieldLiteralMatchScore(query, field)
 			if literalMatched {
 				score, _ = fieldMatchScore(query, field)
@@ -421,8 +424,8 @@ func Search(query string, options ...SearchOptions) ([]Field, error) {
 	})
 
 	result := make([]Field, len(scored))
-	for index, item := range scored {
-		result[index] = item.field
+	for index := range scored {
+		result[index] = *scored[index].field
 	}
 
 	return result, nil

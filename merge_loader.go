@@ -81,7 +81,7 @@ func LoadMergedEconomyCoreWithOptions(
 		Values: make(map[Kind]any),
 	}
 
-	if err = loadEconomyCoreRecursive(
+	if err := loadEconomyCoreRecursive(
 		absPath,
 		filepath.Dir(absPath),
 		result,
@@ -150,7 +150,7 @@ func loadEconomyCoreRecursive(
 			}
 
 			if kind == KindEconomyCore {
-				if err = loadEconomyCoreRecursive(
+				if err := loadEconomyCoreRecursive(
 					includePath,
 					root,
 					result,
@@ -163,7 +163,7 @@ func loadEconomyCoreRecursive(
 				continue
 			}
 
-			if err = loadAndMergeInclude(includePath, kind, result); err != nil {
+			if err := loadAndMergeInclude(includePath, kind, result); err != nil {
 				return err
 			}
 		}

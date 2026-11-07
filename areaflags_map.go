@@ -186,7 +186,7 @@ func DecodeAreaFlagsMap(data []byte) (*AreaFlagsMapFile, error) {
 		Layers: layers,
 	}
 
-	if err = file.Validate(); err != nil {
+	if err := file.Validate(); err != nil {
 		return nil, err
 	}
 
@@ -429,7 +429,7 @@ func (file *AreaFlagsMapFile) SetLayerFromMask(
 			}
 
 			mapY := file.Header.LayerHeight - 1 - y
-			if err = setPackedBit(
+			if err := setPackedBit(
 				file.Layers[layerIndex].Bits,
 				file.Header.LayerWidth,
 				x,

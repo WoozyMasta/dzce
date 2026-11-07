@@ -18,15 +18,17 @@ func mergeTypesValue(current any, incoming any) (any, error) {
 		return nil, fmt.Errorf("%w for %s", ErrUnsupportedValue, KindTypes)
 	}
 
-	for _, inType := range right.Types {
+	for i := range right.Types {
+		inType := &right.Types[i]
+
 		index := findTypeDefByName(left.Types, inType.Name)
 		if index == -1 {
-			left.Types = append(left.Types, inType)
+			left.Types = append(left.Types, *inType)
 
 			continue
 		}
 
-		left.Types[index] = mergeTypeDef(left.Types[index], inType)
+		mergeTypeDef(&left.Types[index], inType)
 	}
 
 	return left, nil
@@ -44,15 +46,17 @@ func mergeEventsValue(current any, incoming any) (any, error) {
 		return nil, fmt.Errorf("%w for %s", ErrUnsupportedValue, KindEvents)
 	}
 
-	for _, inEvent := range right.Events {
+	for i := range right.Events {
+		inEvent := &right.Events[i]
+
 		index := findEventDefByName(left.Events, inEvent.Name)
 		if index == -1 {
-			left.Events = append(left.Events, inEvent)
+			left.Events = append(left.Events, *inEvent)
 
 			continue
 		}
 
-		left.Events[index] = mergeEventDef(left.Events[index], inEvent)
+		mergeEventDef(&left.Events[index], inEvent)
 	}
 
 	return left, nil
@@ -173,8 +177,7 @@ func findTypeDefByName(items []TypeDef, name string) int {
 }
 
 // mergeTypeDef overlays one type definition with include payload values.
-func mergeTypeDef(current TypeDef, incoming TypeDef) TypeDef {
-	merged := current
+func mergeTypeDef(merged, incoming *TypeDef) {
 	merged.Name = incoming.Name
 
 	replaceIfNonNil(&merged.Nominal, incoming.Nominal)
@@ -201,8 +204,6 @@ func mergeTypeDef(current TypeDef, incoming TypeDef) TypeDef {
 	if len(incoming.Values) > 0 {
 		merged.Values = incoming.Values
 	}
-
-	return merged
 }
 
 // findEventDefByName returns index of event entry by name.
@@ -217,8 +218,7 @@ func findEventDefByName(items []EventDef, name string) int {
 }
 
 // mergeEventDef overlays one event definition with include payload values.
-func mergeEventDef(current EventDef, incoming EventDef) EventDef {
-	merged := current
+func mergeEventDef(merged, incoming *EventDef) {
 	merged.Name = incoming.Name
 
 	replaceIfNonNil(&merged.Nominal, incoming.Nominal)
@@ -236,7 +236,7 @@ func mergeEventDef(current EventDef, incoming EventDef) EventDef {
 	replaceIfNonNil(&merged.Active, incoming.Active)
 
 	if incoming.Children == nil {
-		return merged
+		return
 	}
 
 	if merged.Children == nil {
@@ -256,8 +256,6 @@ func mergeEventDef(current EventDef, incoming EventDef) EventDef {
 			inChild,
 		)
 	}
-
-	return merged
 }
 
 // findEventChildByType returns child index by type name.

@@ -14,7 +14,7 @@ import (
 )
 
 // fieldLiteralMatchScore matches aliases without fuzzy subsequence matching.
-func fieldLiteralMatchScore(query string, field Field) (int, bool) {
+func fieldLiteralMatchScore(query string, field *Field) (int, bool) {
 	const (
 		nameMatchScore        = 800_000
 		pathMatchScore        = 500_000
@@ -142,7 +142,7 @@ func fieldsFromEntry(entry schemaEntry, includeNested bool) ([]Field, error) {
 		return nil, fmt.Errorf("schema %q has no root definition %q", entry.Name, entry.rootName)
 	}
 
-	if !includeNested && schemaTypeName(root, entry.document.Definitions) != "object" {
+	if !includeNested && schemaTypeName(&root, entry.document.Definitions) != "object" {
 		return []Field{}, nil
 	}
 
@@ -151,7 +151,7 @@ func fieldsFromEntry(entry schemaEntry, includeNested bool) ([]Field, error) {
 	fields := make([]Field, 0, len(root.Properties))
 	collectSchemaFields(
 		entry,
-		root,
+		&root,
 		"$",
 		visitedDefinitions,
 		seenPaths,
@@ -165,7 +165,7 @@ func fieldsFromEntry(entry schemaEntry, includeNested bool) ([]Field, error) {
 // collectSchemaFields walks one schema node while stopping recursive references.
 func collectSchemaFields(
 	entry schemaEntry,
-	node schemaDefinition,
+	node *schemaDefinition,
 	path string,
 	visitedDefinitions map[string]struct{},
 	seenPaths map[string]struct{},
@@ -179,7 +179,7 @@ func collectSchemaFields(
 				nextVisited[reference] = struct{}{}
 				collectSchemaFields(
 					entry,
-					definition,
+					&definition,
 					path,
 					nextVisited,
 					seenPaths,
@@ -213,7 +213,7 @@ func collectSchemaFields(
 				Name:        name,
 				Path:        fieldPath,
 				Required:    isRequired,
-				FieldSchema: fieldSchemaFromNode(property.schemaDefinition, entry.document.Definitions, nil),
+				FieldSchema: fieldSchemaFromNode(&property.schemaDefinition, entry.document.Definitions, nil),
 			})
 			seenPaths[fieldPath] = struct{}{}
 		}
@@ -221,7 +221,7 @@ func collectSchemaFields(
 		if includeNested {
 			collectSchemaFields(
 				entry,
-				property.schemaDefinition,
+				&property.schemaDefinition,
 				fieldPath,
 				visitedDefinitions,
 				seenPaths,
@@ -238,7 +238,7 @@ func collectSchemaFields(
 	if node.Items != nil {
 		collectSchemaFields(
 			entry,
-			node.Items.schemaDefinition,
+			&node.Items.schemaDefinition,
 			schemaArrayPath(path),
 			visitedDefinitions,
 			seenPaths,
@@ -247,10 +247,10 @@ func collectSchemaFields(
 		)
 	}
 
-	for _, item := range node.PrefixItems {
+	for i := range node.PrefixItems {
 		collectSchemaFields(
 			entry,
-			item.schemaDefinition,
+			&node.PrefixItems[i].schemaDefinition,
 			schemaArrayPath(path),
 			visitedDefinitions,
 			seenPaths,
@@ -259,16 +259,11 @@ func collectSchemaFields(
 		)
 	}
 
-	for _, alternative := range node.AnyOf {
-		collectSchemaFields(entry, alternative.schemaDefinition, path, visitedDefinitions, seenPaths, true, fields)
-	}
-
-	for _, alternative := range node.OneOf {
-		collectSchemaFields(entry, alternative.schemaDefinition, path, visitedDefinitions, seenPaths, true, fields)
-	}
-
-	for _, alternative := range node.AllOf {
-		collectSchemaFields(entry, alternative.schemaDefinition, path, visitedDefinitions, seenPaths, true, fields)
+	for _, alternatives := range [][]schemaProperty{node.AnyOf, node.OneOf, node.AllOf} {
+		for i := range alternatives {
+			alternative := &alternatives[i].schemaDefinition
+			collectSchemaFields(entry, alternative, path, visitedDefinitions, seenPaths, true, fields)
+		}
 	}
 
 	if len(node.AdditionalProperties) > 0 && node.AdditionalProperties[0] == '{' {
@@ -277,7 +272,7 @@ func collectSchemaFields(
 		if json.Unmarshal(node.AdditionalProperties, &additional) == nil {
 			collectSchemaFields(
 				entry,
-				additional,
+				&additional,
 				path+".*",
 				visitedDefinitions,
 				seenPaths,
@@ -290,7 +285,7 @@ func collectSchemaFields(
 
 // fieldSchemaFromNode resolves one schema node into the public field contract.
 func fieldSchemaFromNode(
-	node schemaDefinition,
+	node *schemaDefinition,
 	definitions map[string]schemaDefinition,
 	visitedDefinitions map[string]struct{},
 ) FieldSchema {
@@ -324,7 +319,7 @@ func fieldSchemaFromNode(
 	}
 
 	if node.Items != nil {
-		itemSchema := fieldSchemaFromNode(node.Items.schemaDefinition, definitions, visitedDefinitions)
+		itemSchema := fieldSchemaFromNode(&node.Items.schemaDefinition, definitions, visitedDefinitions)
 		fieldSchema.Items = &itemSchema
 	}
 
@@ -338,10 +333,10 @@ func fieldSchemaFromNode(
 
 	if hasReference && !referenceVisited {
 		if definition, exists := definitions[reference]; exists {
-			fieldSchema = mergeFieldSchema(
-				fieldSchema,
-				fieldSchemaFromNode(definition, definitions, visitedDefinitions),
-			)
+			referenced := fieldSchemaFromNode(&definition, definitions, visitedDefinitions)
+			mergeFieldSchema(&fieldSchema, &referenced)
+
+			return referenced
 		}
 	}
 
@@ -349,7 +344,7 @@ func fieldSchemaFromNode(
 }
 
 // mergeFieldSchema gives inline property metadata precedence over its reference.
-func mergeFieldSchema(local FieldSchema, referenced FieldSchema) FieldSchema {
+func mergeFieldSchema(local, referenced *FieldSchema) {
 	if local.Description != "" {
 		referenced.Description = local.Description
 	}
@@ -405,8 +400,6 @@ func mergeFieldSchema(local FieldSchema, referenced FieldSchema) FieldSchema {
 	if local.Items != nil {
 		referenced.Items = local.Items
 	}
-
-	return referenced
 }
 
 // cloneSchemaValues copies schema values so callers cannot mutate cached data.
@@ -488,7 +481,7 @@ func schemaArrayPath(parent string) string {
 }
 
 // schemaTypeName resolves a schema node's declared type or local reference type.
-func schemaTypeName(node schemaDefinition, definitions map[string]schemaDefinition) string {
+func schemaTypeName(node *schemaDefinition, definitions map[string]schemaDefinition) string {
 	var typeName string
 
 	if json.Unmarshal(node.Type, &typeName) == nil && typeName != "" {
@@ -502,14 +495,16 @@ func schemaTypeName(node schemaDefinition, definitions map[string]schemaDefiniti
 	}
 
 	if reference, ok := strings.CutPrefix(node.Ref, "#/$defs/"); ok {
-		return definitions[reference].typeNameWithoutReference()
+		definition := definitions[reference]
+
+		return definition.typeNameWithoutReference()
 	}
 
 	return ""
 }
 
 // typeNameWithoutReference returns the explicitly declared type of a definition.
-func (definition schemaDefinition) typeNameWithoutReference() string {
+func (definition *schemaDefinition) typeNameWithoutReference() string {
 	var typeName string
 
 	if json.Unmarshal(definition.Type, &typeName) == nil {
@@ -539,7 +534,7 @@ func searchOptions(options []SearchOptions) (SearchOptions, error) {
 }
 
 // fieldMatchScore prioritizes field names, then paths, then descriptions.
-func fieldMatchScore(query string, field Field) (int, bool) {
+func fieldMatchScore(query string, field *Field) (int, bool) {
 	bestScore := 0
 	matched := false
 
