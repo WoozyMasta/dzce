@@ -102,7 +102,7 @@ func buildBenchmarkAreaFlagsFixture(b *testing.B) benchmarkAreaFlagsFixture {
 			seed *= 0x94D049BB133111EB
 			seed ^= seed >> 31
 
-			bits[i] = byte(seed)
+			bits[i] = byte(seed & 0xff)
 		}
 
 		file.Layers[layerIndex].Bits = bits

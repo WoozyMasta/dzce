@@ -13,6 +13,7 @@ import (
 // TestWriteFileAtomicReplacesAndPreservesPermissions checks file mode retention on replacement.
 func TestWriteFileAtomicReplacesAndPreservesPermissions(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
+	// #nosec G306 -- Use a mode distinct from the 0600 default to detect permission resets.
 	if err := os.WriteFile(path, []byte("old"), 0o640); err != nil {
 		t.Fatalf("WriteFile() error: %v", err)
 	}

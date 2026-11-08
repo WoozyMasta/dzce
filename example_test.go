@@ -39,7 +39,12 @@ func ExampleLoadFile() {
 	if err != nil {
 		panic(err)
 	}
-	defer os.RemoveAll(dir)
+
+	defer func() {
+		if err := os.RemoveAll(dir); err != nil {
+			panic(err)
+		}
+	}()
 
 	path := filepath.Join(dir, "db", "types.xml")
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -66,7 +71,12 @@ func ExampleLoadFileAs() {
 	if err != nil {
 		panic(err)
 	}
-	defer os.RemoveAll(dir)
+
+	defer func() {
+		if err := os.RemoveAll(dir); err != nil {
+			panic(err)
+		}
+	}()
 
 	path := filepath.Join(dir, "custom-presets.json")
 	if err := os.WriteFile(path, []byte(`[{"name":"Survivor","spawnWeight":1}]`), 0o600); err != nil {
@@ -154,7 +164,12 @@ func ExampleLoadMergedEconomyCore() {
 	if err != nil {
 		panic(err)
 	}
-	defer os.RemoveAll(dir)
+
+	defer func() {
+		if err := os.RemoveAll(dir); err != nil {
+			panic(err)
+		}
+	}()
 
 	coreDir := filepath.Join(dir, "db")
 	if err := os.MkdirAll(coreDir, 0o700); err != nil {

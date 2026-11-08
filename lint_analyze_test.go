@@ -302,6 +302,8 @@ func TestAnalyzeLintContentSpawnableChanceModes(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
 			diagnostics := analyzeLintDiagnostics(
 				"cfgspawnabletypes.xml",
 				[]byte(test.content),
@@ -721,6 +723,8 @@ func TestAnalyzeLintContentSchemaConstraints(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
 			diagnostics := analyzeLintDiagnostics(test.path, []byte(test.content))
 			if !hasCode(diagnostics, test.wantCode) {
 				t.Fatalf("expected %s in diagnostics, got %#v", codeToken(test.wantCode), diagnostics)
