@@ -16,8 +16,8 @@ FUZZ_TIME       ?= 20s
 .PHONY: check-fast check ci ci-debian
 
 check-fast: markdown-lint verify tidy vet align-fix lint-fix test
-check: check-fast test-386 test-race test-compat vulncheck fuzz
-ci: download tools-ci verify tidy-check vulncheck vet align lint test-all
+check: generate check-fast test-386 test-race test-compat vulncheck fuzz
+ci: download tools-ci verify tidy-check generate-check vulncheck vet align lint test-all
 
 ci-debian:
 	MSYS_NO_PATHCONV=1 docker run --rm -v "$(CURDIR):/ci" -w /ci docker.io/golang:1-trixie \
