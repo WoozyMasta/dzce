@@ -152,4 +152,10 @@ const (
 
 	// CodeMergeIncludePathEscape reports an include resolving outside the mission root.
 	CodeMergeIncludePathEscape lint.Code = 4006
+
+	// CodeMergeUnknownIncludeType reports unsupported economycore file types.
+	CodeMergeUnknownIncludeType lint.Code = 4007
+
+	// CodeMergeLoadFailed reports other failures to read or merge CE files.
+	CodeMergeLoadFailed lint.Code = 4008
 )

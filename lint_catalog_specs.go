@@ -381,6 +381,26 @@ var diagnosticCatalog = []lint.CodeSpec{
 		"`cfgeconomycore.xml` references an include outside the selected mission root. "+
 			"Keep economy includes within the mission directory tree.",
 	),
+	withDescription(
+		lint.ErrorCodeSpec(
+			CodeMergeUnknownIncludeType,
+			ScopeMerge,
+			"unknown-include-type",
+			"unknown economycore include type",
+		),
+		"An economycore file entry has a missing or unsupported type. "+
+			"Use a supported CE include type or economycore for a nested include list.",
+	),
+	withDescription(
+		lint.ErrorCodeSpec(
+			CodeMergeLoadFailed,
+			ScopeMerge,
+			"load-failed",
+			"economycore load failed",
+		),
+		"An economycore file or include could not be read or merged. "+
+			"Check the reported file and any conflicting definitions.",
+	),
 }
 
 // withDescription attaches optional documentation text to one catalog spec.

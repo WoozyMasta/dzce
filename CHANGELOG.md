@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning][].
 
 * Keep other blank layers intact
   when saving a previously shared CEProject mask or exporting layers again.
+* Report economycore include failures once and continue checking siblings.
+  Check secondary event references even when no types file is included.
 
 ### Removed
 

@@ -5,7 +5,7 @@
 
 This document contains the current registry of lint rules.
 
-Total rules: 39.
+Total rules: 41.
 
 ## dzce
 
@@ -66,6 +66,8 @@ Codes:
 [DZCE4004](#dzce4004),
 [DZCE4005](#dzce4005),
 [DZCE4006](#dzce4006),
+[DZCE4007](#dzce4007),
+[DZCE4008](#dzce4008),
 
 #### `DZCE4003`
 
@@ -120,6 +122,34 @@ Include escapes mission root
 | Field | Value |
 | --- | --- |
 | Rule ID | `dzce.merge.include-path-escape` |
+| Scope | `merge` |
+| Severity | `error` |
+| Enabled | `true` (implicit) |
+
+#### `DZCE4007`
+
+Unknown economycore include type
+
+> An economycore file entry has a missing or unsupported type. Use a supported
+> CE include type or economycore for a nested include list.
+
+| Field | Value |
+| --- | --- |
+| Rule ID | `dzce.merge.unknown-include-type` |
+| Scope | `merge` |
+| Severity | `error` |
+| Enabled | `true` (implicit) |
+
+#### `DZCE4008`
+
+Economycore load failed
+
+> An economycore file or include could not be read or merged. Check the
+> reported file and any conflicting definitions.
+
+| Field | Value |
+| --- | --- |
+| Rule ID | `dzce.merge.load-failed` |
 | Scope | `merge` |
 | Severity | `error` |
 | Enabled | `true` (implicit) |

@@ -124,7 +124,7 @@ func TestLoadMergedEconomyCoreRejectsIncludeEscape(t *testing.T) {
 	}
 
 	diagnostics := AnalyzeLintEconomyCoreTree(corePath)
-	if !hasCode(diagnostics, CodeMergeIncludePathEscape) {
+	if len(diagnostics) != 1 || !hasCode(diagnostics, CodeMergeIncludePathEscape) {
 		t.Fatalf("cross-file diagnostics = %+v, want include path escape", diagnostics)
 	}
 }

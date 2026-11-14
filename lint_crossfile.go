@@ -8,216 +8,48 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/woozymasta/lintkit/lint"
 )
 
-// includeRef stores one parsed include entry.
-type includeRef struct {
-	kind Kind   // kind stores resolved include kind.
-	path string // path stores normalized include file path.
+// economyCoreAnalysis collects findings without changing the loader's merge order.
+type economyCoreAnalysis struct {
+	typeSources map[string]map[string]struct{} // typeSources tracks distinct files per type.
+	failures    map[includeFailure]struct{}    // failures suppresses repeated reports through shared branches.
+	diagnostics []lint.Diagnostic              // diagnostics contains the first report of each failure.
 }
 
-// economyCoreIncludeCollector traverses include graph and stores diagnostics.
-type economyCoreIncludeCollector struct {
-	visited     map[string]struct{} // visited stores already visited economycore files.
-	stack       map[string]struct{} // stack stores current recursion stack for cycle detection.
-	rootDir     string              // rootDir bounds all include reads to this mission tree.
-	diagnostics []lint.Diagnostic   // diagnostics stores collected include traversal diagnostics.
-	includes    []includeRef        // includes stores non-economycore include entries.
+// includeFailure identifies a failed operation at its diagnostic location.
+type includeFailure struct {
+	path    string // path identifies the file to correct.
+	message string // message distinguishes different references in the same file.
 }
 
-// AnalyzeLintEconomyCoreTree runs cross-file CE lint checks for economycore tree.
+// AnalyzeLintEconomyCoreTree checks includes and overrides across the entire tree.
+// It continues after failed includes and checks cross-references only after a complete merge.
 func AnalyzeLintEconomyCoreTree(path string) []lint.Diagnostic {
 	rootPath := strings.TrimSpace(path)
 	if rootPath == "" {
 		return nil
 	}
 
-	collector := newEconomyCoreIncludeCollector(rootPath)
-	collector.collect(rootPath)
+	analysis := economyCoreAnalysis{
+		typeSources: make(map[string]map[string]struct{}),
+		failures:    make(map[includeFailure]struct{}),
+	}
+	loader := economyCoreLoader{
+		onError: analysis.recordFailure,
+		onTypes: analysis.recordTypes,
+	}
 
-	diagnostics := make([]lint.Diagnostic, 0, 32)
-	diagnostics = append(diagnostics, collector.diagnostics...)
-	diagnostics = append(diagnostics, analyzeTypeOverrideIncludes(collector.includes)...)
-
-	merged, err := LoadMergedEconomyCore(rootPath)
+	merged, err := loader.load(rootPath)
 	if err != nil {
-		diagnostics = append(diagnostics, mapMergedLoadError(rootPath, err)...)
-
-		return diagnostics
+		analysis.recordFailure(rootPath, rootPath, err)
 	}
 
-	diagnostics = append(diagnostics, analyzeMergedCrossRefs(rootPath, merged)...)
-
-	return diagnostics
-}
-
-// newEconomyCoreIncludeCollector constructs include traversal collector.
-func newEconomyCoreIncludeCollector(rootPath string) economyCoreIncludeCollector {
-	rootDir := filepath.Dir(filepath.Clean(rootPath))
-
-	return economyCoreIncludeCollector{
-		rootDir:     rootDir,
-		diagnostics: make([]lint.Diagnostic, 0, 8),
-		includes:    make([]includeRef, 0, 64),
-		visited:     make(map[string]struct{}),
-		stack:       make(map[string]struct{}),
-	}
-}
-
-// collect recursively walks one economycore file and nested includes.
-func (collector *economyCoreIncludeCollector) collect(path string) {
-	cleanPath := filepath.Clean(path)
-	if _, exists := collector.stack[cleanPath]; exists {
-		collector.diagnostics = append(collector.diagnostics, newDiagnostic(
-			CodeMergeIncludeCycle,
-			cleanPath,
-			fmt.Sprintf("include cycle detected at %q", cleanPath),
-		))
-
-		return
-	}
-
-	if _, visited := collector.visited[cleanPath]; visited {
-		return
-	}
-
-	raw, err := os.ReadFile(cleanPath)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			collector.diagnostics = append(collector.diagnostics, newDiagnostic(
-				CodeMergeMissingIncludeFile,
-				cleanPath,
-				fmt.Sprintf("include file not found: %q", cleanPath),
-			))
-		}
-
-		return
-	}
-
-	core, err := DecodeEconomyCore(raw)
-	if err != nil {
-		return
-	}
-
-	collector.visited[cleanPath] = struct{}{}
-	collector.stack[cleanPath] = struct{}{}
-
-	defer delete(collector.stack, cleanPath)
-
-	baseDir := filepath.Dir(cleanPath)
-
-	for index := range core.CE {
-		folder := strings.TrimSpace(core.CE[index].Folder)
-		for includeIndex := range core.CE[index].Files {
-			include := core.CE[index].Files[includeIndex]
-			includePath := filepath.Clean(
-				filepath.Join(baseDir, folder, strings.TrimSpace(include.Name)),
-			)
-
-			if err := ensureEconomyCoreIncludeWithinRoot(collector.rootDir, includePath); err != nil {
-				collector.diagnostics = append(collector.diagnostics, newDiagnostic(
-					CodeMergeIncludePathEscape,
-					cleanPath,
-					fmt.Sprintf("include path escapes mission root: %q", includePath),
-				))
-
-				continue
-			}
-
-			kind := resolveIncludeKind(include.Type, includePath, MergeOptions{})
-
-			if _, err = os.Stat(includePath); err != nil {
-				if errors.Is(err, os.ErrNotExist) {
-					collector.diagnostics = append(collector.diagnostics, newDiagnostic(
-						CodeMergeMissingIncludeFile,
-						cleanPath,
-						fmt.Sprintf(
-							"missing include file %q referenced from %q",
-							includePath,
-							cleanPath,
-						),
-					))
-				}
-
-				continue
-			}
-
-			if kind == KindEconomyCore {
-				collector.collect(includePath)
-
-				continue
-			}
-
-			if kind == KindUnknown {
-				continue
-			}
-
-			collector.includes = append(collector.includes, includeRef{
-				kind: kind,
-				path: includePath,
-			})
-		}
-	}
-}
-
-// analyzeTypeOverrideIncludes reports duplicate type names across include files.
-func analyzeTypeOverrideIncludes(includes []includeRef) []lint.Diagnostic {
-	type typeSource struct {
-		// name stores lower-cased type name.
-		name string
-
-		// source stores include file path.
-		source string
-	}
-
-	typeSources := make([]typeSource, 0, 256)
-
-	for index := range includes {
-		if includes[index].kind != KindTypes {
-			continue
-		}
-
-		raw, err := os.ReadFile(includes[index].path)
-		if err != nil {
-			continue
-		}
-
-		parsed, err := DecodeTypes(raw)
-		if err != nil {
-			continue
-		}
-
-		for typeIndex := range parsed.Types {
-			nameKey := strings.ToLower(strings.TrimSpace(parsed.Types[typeIndex].Name))
-			if nameKey == "" {
-				continue
-			}
-
-			typeSources = append(typeSources, typeSource{
-				name:   nameKey,
-				source: includes[index].path,
-			})
-		}
-	}
-
-	byName := make(map[string]map[string]struct{}, len(typeSources))
-	for index := range typeSources {
-		sources, ok := byName[typeSources[index].name]
-		if !ok {
-			sources = make(map[string]struct{})
-			byName[typeSources[index].name] = sources
-		}
-
-		sources[typeSources[index].source] = struct{}{}
-	}
-
-	diagnostics := make([]lint.Diagnostic, 0, 8)
-
-	for name, sources := range byName {
+	diagnostics := analysis.diagnostics
+	for name, sources := range analysis.typeSources {
 		if len(sources) <= 1 {
 			continue
 		}
@@ -233,45 +65,60 @@ func analyzeTypeOverrideIncludes(includes []includeRef) []lint.Diagnostic {
 		))
 	}
 
+	if len(analysis.failures) == 0 {
+		diagnostics = append(diagnostics, analyzeMergedCrossRefs(rootPath, merged)...)
+	}
+
 	return diagnostics
 }
 
-// mapMergedLoadError converts merged loader failures to lint diagnostics.
-func mapMergedLoadError(path string, err error) []lint.Diagnostic {
-	if err == nil {
-		return nil
-	}
+// recordFailure attributes invalid references to the declaring file and content errors to the target.
+func (analysis *economyCoreAnalysis) recordFailure(parent, target string, err error) {
+	var decodeErr *economyCoreDecodeError
+
+	code := CodeMergeLoadFailed
 
 	switch {
 	case errors.Is(err, ErrEconomyCoreCycle):
-		return []lint.Diagnostic{
-			newDiagnostic(
-				CodeMergeIncludeCycle,
-				path,
-				err.Error(),
-			),
-		}
+		code = CodeMergeIncludeCycle
 
 	case errors.Is(err, os.ErrNotExist):
-		return []lint.Diagnostic{
-			newDiagnostic(
-				CodeMergeMissingIncludeFile,
-				path,
-				err.Error(),
-			),
-		}
+		code = CodeMergeMissingIncludeFile
 
 	case errors.Is(err, ErrEconomyCoreIncludeEscape):
-		return []lint.Diagnostic{
-			newDiagnostic(
-				CodeMergeIncludePathEscape,
-				path,
-				err.Error(),
-			),
+		code = CodeMergeIncludePathEscape
+		target = parent
+
+	case errors.Is(err, ErrUnknownFileKind):
+		code = CodeMergeUnknownIncludeType
+		target = parent
+
+	case errors.As(err, &decodeErr):
+		code = CodeParseInvalidXML
+	}
+
+	key := includeFailure{path: target, message: err.Error()}
+	if _, seen := analysis.failures[key]; seen {
+		return
+	}
+
+	analysis.failures[key] = struct{}{}
+	analysis.diagnostics = append(analysis.diagnostics, newDiagnostic(code, target, key.message))
+}
+
+// recordTypes captures source names before later includes modify the merged document.
+func (analysis *economyCoreAnalysis) recordTypes(path string, file *TypesFile) {
+	for i := range file.Types {
+		name := strings.ToLower(strings.TrimSpace(file.Types[i].Name))
+		if name == "" {
+			continue
 		}
 
-	default:
-		return nil
+		if analysis.typeSources[name] == nil {
+			analysis.typeSources[name] = make(map[string]struct{})
+		}
+
+		analysis.typeSources[name][path] = struct{}{}
 	}
 }
 
@@ -283,15 +130,8 @@ func analyzeMergedCrossRefs(path string, merged *MergedConfig) []lint.Diagnostic
 
 	diagnostics := make([]lint.Diagnostic, 0, 16)
 
-	typesValue, okTypes := merged.Get(KindTypes)
-	eventsValue, okEvents := merged.Get(KindEvents)
-
-	if !okTypes || !okEvents {
-		return diagnostics
-	}
-
-	typesFile, ok := castValue[TypesFile](typesValue)
-	if !ok || typesFile == nil {
+	eventsValue, ok := merged.Get(KindEvents)
+	if !ok {
 		return diagnostics
 	}
 
@@ -300,14 +140,20 @@ func analyzeMergedCrossRefs(path string, merged *MergedConfig) []lint.Diagnostic
 		return diagnostics
 	}
 
-	typeSet := make(map[string]struct{}, len(typesFile.Types))
-	for index := range typesFile.Types {
-		nameKey := strings.ToLower(strings.TrimSpace(typesFile.Types[index].Name))
-		if nameKey == "" {
-			continue
-		}
+	// An absent types include provides no baseline for checking event children.
+	var typeSet map[string]struct{}
 
-		typeSet[nameKey] = struct{}{}
+	if typesValue, exists := merged.Get(KindTypes); exists {
+		typesFile, valid := castValue[TypesFile](typesValue)
+		if valid && typesFile != nil {
+			typeSet = make(map[string]struct{}, len(typesFile.Types))
+			for index := range typesFile.Types {
+				name := strings.ToLower(strings.TrimSpace(typesFile.Types[index].Name))
+				if name != "" {
+					typeSet[name] = struct{}{}
+				}
+			}
+		}
 	}
 
 	eventSet := make(map[string]struct{}, len(eventsFile.Events))
@@ -339,7 +185,7 @@ func analyzeMergedCrossRefs(path string, merged *MergedConfig) []lint.Diagnostic
 			}
 		}
 
-		if event.Children == nil {
+		if typeSet == nil || event.Children == nil {
 			continue
 		}
 

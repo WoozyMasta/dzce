@@ -40,6 +40,22 @@ type MergedConfig struct {
 	Sources []MergeSource
 }
 
+// economyCoreLoader walks includes in merge order.
+// Optional callbacks let the analyzer observe definitions and recover from individual failures.
+type economyCoreLoader struct {
+	stack   map[string]struct{}                    // stack contains only the active recursion chain.
+	result  *MergedConfig                          // result accumulates successfully merged documents.
+	onError func(parent, target string, err error) // onError receives recoverable include failures.
+	onTypes func(string, *TypesFile)               // onTypes records names before subsequent merges.
+	root    string                                 // root bounds all includes to the resolved mission directory.
+	options MergeOptions                           // options controls include type resolution.
+}
+
+// economyCoreDecodeError distinguishes malformed documents from read and merge failures.
+type economyCoreDecodeError struct {
+	error // error includes the source path and decoder context.
+}
+
 // Get returns merged payload for requested kind.
 func (config *MergedConfig) Get(kind Kind) (any, bool) {
 	if config == nil || config.Values == nil {
@@ -67,6 +83,18 @@ func LoadMergedEconomyCoreWithOptions(
 	path string,
 	options MergeOptions,
 ) (*MergedConfig, error) {
+	loader := economyCoreLoader{options: options}
+
+	return loader.load(path)
+}
+
+// Unwrap preserves the original decoder error for errors.Is and errors.As.
+func (e *economyCoreDecodeError) Unwrap() error {
+	return e.error
+}
+
+// load resolves the root once for both loading and analysis.
+func (loader *economyCoreLoader) load(path string) (*MergedConfig, error) {
 	absolutePath, err := filepath.Abs(path)
 	if err != nil {
 		return nil, fmt.Errorf("resolve economycore path %q: %w", path, err)
@@ -77,99 +105,72 @@ func LoadMergedEconomyCoreWithOptions(
 		return nil, fmt.Errorf("resolve economycore path symlinks %q: %w", path, err)
 	}
 
-	result := &MergedConfig{
-		Values: make(map[Kind]any),
-	}
+	loader.root = filepath.Dir(absPath)
+	loader.stack = make(map[string]struct{})
+	loader.result = &MergedConfig{Values: make(map[Kind]any)}
 
-	if err := loadEconomyCoreRecursive(
-		absPath,
-		filepath.Dir(absPath),
-		result,
-		map[string]struct{}{},
-		options,
-	); err != nil {
+	if err := loader.walk(absPath); err != nil {
 		return nil, err
 	}
 
-	return result, nil
+	return loader.result, nil
 }
 
-// loadEconomyCoreRecursive walks one economycore file and nested includes.
-func loadEconomyCoreRecursive(
-	path string,
-	root string,
-	result *MergedConfig,
-	stack map[string]struct{},
-	options MergeOptions,
-) error {
-	cleanPath := filepath.Clean(path)
-
-	if _, exists := stack[cleanPath]; exists {
-		return fmt.Errorf("%w: %s", ErrEconomyCoreCycle, cleanPath)
+// walk follows each occurrence of a core file so later includes retain priority.
+func (loader *economyCoreLoader) walk(path string) error {
+	if _, exists := loader.stack[path]; exists {
+		return fmt.Errorf("%w: %s", ErrEconomyCoreCycle, path)
 	}
 
-	stack[cleanPath] = struct{}{}
-	defer delete(stack, cleanPath)
+	loader.stack[path] = struct{}{}
+	defer delete(loader.stack, path)
 
-	raw, err := os.ReadFile(cleanPath)
+	raw, err := os.ReadFile(path)
 	if err != nil {
-		return fmt.Errorf("read economycore %q: %w", cleanPath, err)
+		return fmt.Errorf("read economycore %q: %w", path, err)
 	}
 
 	core, err := DecodeEconomyCore(raw)
 	if err != nil {
-		return fmt.Errorf("decode economycore %q: %w", cleanPath, err)
+		return &economyCoreDecodeError{fmt.Errorf("decode economycore %q: %w", path, err)}
 	}
 
-	baseDir := filepath.Dir(cleanPath)
+	baseDir := filepath.Dir(path)
 
-	for _, includeGroup := range core.CE {
-		folder := strings.TrimSpace(includeGroup.Folder)
+	for _, group := range core.CE {
+		folder := strings.TrimSpace(group.Folder)
 
-		for _, include := range includeGroup.Files {
-			includePath := filepath.Join(
-				baseDir,
-				folder,
-				strings.TrimSpace(include.Name),
-			)
-			includePath = filepath.Clean(includePath)
-
-			if err = ensureEconomyCoreIncludeWithinRoot(root, includePath); err != nil {
-				return fmt.Errorf("validate economycore include %q: %w", include.Name, err)
-			}
-
-			kind := resolveIncludeKind(include.Type, includePath, options)
-			if kind == KindUnknown {
-				return fmt.Errorf(
-					"%w: type=%q file=%q in %q",
-					ErrUnknownFileKind,
-					include.Type,
-					include.Name,
-					cleanPath,
-				)
-			}
-
-			if kind == KindEconomyCore {
-				if err := loadEconomyCoreRecursive(
-					includePath,
-					root,
-					result,
-					stack,
-					options,
-				); err != nil {
+		for _, include := range group.Files {
+			target := filepath.Join(baseDir, folder, strings.TrimSpace(include.Name))
+			if err := loader.include(path, target, include); err != nil {
+				if loader.onError == nil {
 					return err
 				}
 
-				continue
-			}
-
-			if err := loadAndMergeInclude(includePath, kind, result); err != nil {
-				return err
+				loader.onError(path, target, err)
 			}
 		}
 	}
 
 	return nil
+}
+
+// include validates a reference before descending into a core file or merging a leaf.
+func (loader *economyCoreLoader) include(parent, path string, include EconomyCoreCEFile) error {
+	if err := ensureEconomyCoreIncludeWithinRoot(loader.root, path); err != nil {
+		return fmt.Errorf("validate economycore include %q: %w", path, err)
+	}
+
+	kind := resolveIncludeKind(include.Type, path, loader.options)
+	switch kind {
+	case KindUnknown:
+		return fmt.Errorf("%w: type=%q file=%q in %q", ErrUnknownFileKind, include.Type, include.Name, parent)
+
+	case KindEconomyCore:
+		return loader.walk(path)
+	}
+
+	return loader.loadAndMergeInclude(path, kind)
 }
 
 // resolveIncludeKind resolves include kind according to selected mode.
@@ -209,7 +210,7 @@ func parseRegisteredKind(value string) Kind {
 }
 
 // loadAndMergeInclude reads one include file and merges it into result.
-func loadAndMergeInclude(path string, kind Kind, result *MergedConfig) error {
+func (loader *economyCoreLoader) loadAndMergeInclude(path string, kind Kind) error {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("read include %q: %w", path, err)
@@ -217,8 +218,14 @@ func loadAndMergeInclude(path string, kind Kind, result *MergedConfig) error {
 
 	value, err := Decode(kind, raw)
 	if err != nil {
-		return fmt.Errorf("decode include %q as %q: %w", path, kind, err)
+		return &economyCoreDecodeError{fmt.Errorf("decode include %q as %q: %w", path, kind, err)}
 	}
+
+	if types, ok := value.(*TypesFile); ok && loader.onTypes != nil {
+		loader.onTypes(path, types)
+	}
+
+	result := loader.result
 
 	merged, err := mergeKindValue(kind, result.Values[kind], value)
 	if err != nil {
