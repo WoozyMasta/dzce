@@ -109,6 +109,16 @@ var diagnosticCatalog = []lint.CodeSpec{
 		"Array or string length does not match the constraint declared for its CE field.",
 	),
 	withDescription(
+		lint.ErrorCodeSpec(
+			CodeValidateXMLNameCase,
+			ScopeValidate,
+			"xml-name-case",
+			"incorrect XML name casing",
+		),
+		"The XML decoder ignores an element or attribute whose name differs in case "+
+			"from the expected CE field. Use the spelling shown in the diagnostic.",
+	),
+	withDescription(
 		lint.WarningCodeSpec(
 			CodeTypesDuplicateName,
 			ScopeSemantic,

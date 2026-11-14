@@ -5,7 +5,7 @@
 
 This document contains the current registry of lint rules.
 
-Total rules: 41.
+Total rules: 42.
 
 ## dzce
 
@@ -568,6 +568,7 @@ Codes:
 [DZCE2005](#dzce2005),
 [DZCE2006](#dzce2006),
 [DZCE2007](#dzce2007),
+[DZCE2008](#dzce2008),
 
 #### `DZCE2001`
 
@@ -661,4 +662,18 @@ Value length is invalid
 | Rule ID | `dzce.validate.invalid-length` |
 | Scope | `validate` |
 | Severity | `warning` |
+| Enabled | `true` (implicit) |
+
+#### `DZCE2008`
+
+Incorrect XML name casing
+
+> The XML decoder ignores an element or attribute whose name differs in case
+> from the expected CE field. Use the spelling shown in the diagnostic.
+
+| Field | Value |
+| --- | --- |
+| Rule ID | `dzce.validate.xml-name-case` |
+| Scope | `validate` |
+| Severity | `error` |
 | Enabled | `true` (implicit) |

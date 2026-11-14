@@ -63,6 +63,9 @@ const (
 
 	// CodeValidateInvalidLength reports arrays or strings with an unsupported length.
 	CodeValidateInvalidLength lint.Code = 2007
+
+	// CodeValidateXMLNameCase reports CE names ignored due to incorrect XML casing.
+	CodeValidateXMLNameCase lint.Code = 2008
 )
 
 const (

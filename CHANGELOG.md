@@ -48,6 +48,8 @@ and this project adheres to [Semantic Versioning][].
   Check secondary event references even when no types file is included.
 * Match class and event names exactly in merge and lint checks.
   Report type overrides in stable name order with their source files.
+* Validate XML field casing in context and reject duplicate attributes
+  and multiple roots even in unrecognized XML documents.
 
 ### Removed
 

@@ -71,6 +71,65 @@ func TestValidateContentReportsDecodeFailures(t *testing.T) {
 	}
 }
 
+// TestValidateXMLStructure checks the full document even when the root is unsupported.
+func TestValidateXMLStructure(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		path    string
+		content string
+		code    lint.Code
+	}{
+		{"types.xml", `<types><type Name="A"/></types>`, CodeValidateMissingRequiredAttr},
+		{"types.xml", `<types><type name="A" Name="B"/></types>`, CodeValidateXMLNameCase},
+		{"types.xml", `<types><Type name="A"/></types>`, CodeValidateXMLNameCase},
+		{"types.xml", `<types><type name="A"><Nominal>1</Nominal></type></types>`, CodeValidateXMLNameCase},
+		{"cfgweather.xml", `<weather Enable="1"/>`, CodeValidateXMLNameCase},
+		{"cfgeconomycore.xml", `<economycore><CE><file/></CE></economycore>`, CodeValidateXMLNameCase},
+		{"types.xml", `<types><type name="A" name="B"/></types>`, CodeParseInvalidXML},
+		{"types.xml", `<types><other x="1" x="2"/></types>`, CodeParseInvalidXML},
+		{"custom.xml", `<custom/><other/>`, CodeParseInvalidXML},
+		{"custom.xml", `<custom/>text`, CodeParseInvalidXML},
+		{"custom.xml", `<!-- empty -->`, CodeParseInvalidXML},
+		{"custom.xml", `<custom xmlns:a="urn:x" xmlns:b="urn:x" a:id="1" b:id="2"/>`, CodeParseInvalidXML},
+	}
+
+	for _, test := range tests {
+		result := ValidateContent(test.path, []byte(test.content))
+		if result.Status != AnalysisStatusInvalid ||
+			result.ErrorCount != 1 ||
+			len(result.Diagnostics) != 1 ||
+			!hasCode(result.Diagnostics, test.code) {
+			t.Errorf("%s: want one %s error, got %+v", test.content, codeToken(test.code), result)
+		}
+	}
+}
+
+// TestValidateXMLContext checks that only fields of the current model get CE checks.
+func TestValidateXMLContext(t *testing.T) {
+	t.Parallel()
+
+	for path, content := range map[string]string{
+		"types.xml":      `<types><extension><type/></extension><type name="A" extra="1" Extra="2"/></types>`,
+		"cfgweather.xml": `<weather><windMagnitude/></weather>`,
+		"cfgrandompresets.xml": `<randompresets><cargo name="p"><item name="A">
+			<cargo chance="1"><item name="B"/></cargo>
+		</item></cargo></randompresets>`,
+	} {
+		result := ValidateContent(path, []byte(content))
+		if result.Status != AnalysisStatusOK || len(result.Diagnostics) != 0 {
+			t.Errorf("%s: unexpected result %+v", path, result)
+		}
+	}
+
+	content := `<custom xmlns:a="urn:a" xmlns:b="urn:b" a:id="1" b:id="2"/><!-- end -->`
+
+	result := ValidateContent("custom.xml", []byte(content))
+	if result.Status != AnalysisStatusUnsupported || !hasCode(result.Diagnostics, CodeParseUnknownRoot) {
+		t.Fatalf("unexpected result for distinct namespaces: %+v", result)
+	}
+}
+
 // TestValidateContentInvalidGlobalsType checks semantic diagnostics after successful XML decoding.
 func TestValidateContentInvalidGlobalsType(t *testing.T) {
 	content := []byte(

@@ -5,11 +5,7 @@
 package dzce
 
 import (
-	"bytes"
-	"encoding/xml"
-	"errors"
 	"fmt"
-	"io"
 	"math"
 	"os"
 	"strconv"
@@ -189,7 +185,7 @@ type globalsRangeSpec struct {
 }
 
 // ValidateContent decodes one CE file and runs its structural and semantic checks.
-// XML must be well formed and have one root.
+// XML must have one root and unique attributes. Known CE names are case-sensitive.
 // JSON decodes into its Go model without strict unknown-field or generated JSON Schema validation.
 // Parse and check failures appear in the returned result;
 // unsupported kinds have status [AnalysisStatusUnsupported].
@@ -201,36 +197,31 @@ func ValidateContent(path string, data []byte) AnalysisResult {
 		kind = detectKindByContent(normalizedPath, data)
 	}
 
-	if kind == KindUnknown {
-		diagnostics := analyzeUnknownKindXML(normalizedPath, data)
-		result := makeAnalysisResult(diagnostics)
+	format, _ := DefaultRegistry().Get(kind)
+	model, isXML := format.(xmlModel)
 
-		for i := range diagnostics {
-			if diagnostics[i].Code == lint.ApplyCodePrefix("DZCE", CodeParseInvalidXML) {
-				return result
-			}
-		}
+	var diagnostics []lint.Diagnostic
 
-		result.Status = AnalysisStatusUnsupported
-
-		return result
-	}
-
-	diagnostics := make([]lint.Diagnostic, 0, 16)
-
-	if isXMLKind(kind) {
+	if isXML || (kind == KindUnknown && strings.EqualFold(fileExt(normalizedPath), ".xml")) {
 		var err error
 
-		diagnostics, err = checkRequiredAttributes(normalizedPath, kind, data)
+		diagnostics, err = checkXMLDocument(normalizedPath, data, model)
 		if err != nil {
 			diagnostics = append(diagnostics, newDiagnostic(
 				CodeParseInvalidXML,
 				normalizedPath,
-				fmt.Sprintf("failed to decode XML kind %s: %v", kind, err),
+				fmt.Sprintf("failed to parse XML payload: %v", err),
 			))
 
 			return makeAnalysisResult(diagnostics)
 		}
+	}
+
+	if kind == KindUnknown {
+		result := makeAnalysisResult(diagnostics)
+		result.Status = AnalysisStatusUnsupported
+
+		return result
 	}
 
 	value, err := Decode(kind, data)
@@ -243,7 +234,7 @@ func ValidateContent(path string, data []byte) AnalysisResult {
 				fmt.Sprintf("failed to decode JSON kind %s: %v", kind, err),
 			))
 
-		case isXMLKind(kind):
+		case isXML:
 			diagnostics = append(diagnostics, newDiagnostic(
 				CodeParseInvalidXML,
 				normalizedPath,
@@ -357,33 +348,6 @@ func analyzeDecodedValue(path string, value any) []lint.Diagnostic {
 	}
 
 	return diagnostics
-}
-
-// analyzeUnknownKindXML tries to classify unknown XML payload parse issues.
-func analyzeUnknownKindXML(path string, data []byte) []lint.Diagnostic {
-	if strings.ToLower(strings.TrimSpace(fileExt(path))) != ".xml" {
-		return nil
-	}
-
-	var root xml.Name
-
-	if err := xml.Unmarshal(data, &root); err != nil {
-		return []lint.Diagnostic{
-			newDiagnostic(
-				CodeParseInvalidXML,
-				path,
-				fmt.Sprintf("failed to parse XML payload: %v", err),
-			),
-		}
-	}
-
-	return []lint.Diagnostic{
-		newDiagnostic(
-			CodeParseUnknownRoot,
-			path,
-			fmt.Sprintf("unsupported XML root <%s>", root.Local),
-		),
-	}
 }
 
 // lintEntityName preserves the exact merge key for classes and events.
@@ -1470,133 +1434,6 @@ func checkEconomySectionFlags(
 	return diagnostics
 }
 
-// checkRequiredAttributes validates XML document shape and required attributes.
-func checkRequiredAttributes(path string, kind Kind, data []byte) ([]lint.Diagnostic, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
-	diagnostics := make([]lint.Diagnostic, 0, 4)
-	rootCount := 0
-	depth := 0
-
-	for {
-		token, err := decoder.Token()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-
-		if err != nil {
-			return diagnostics, err
-		}
-
-		switch element := token.(type) {
-		case xml.StartElement:
-			if depth == 0 {
-				rootCount++
-				if rootCount > 1 {
-					return diagnostics, ErrXMLMultipleRootElements
-				}
-			}
-
-			depth++
-
-			required := requiredAttrsForElement(kind, strings.ToLower(element.Name.Local))
-			if len(required) == 0 {
-				continue
-			}
-
-			attributes := make(map[string]string, len(element.Attr))
-			for index := range element.Attr {
-				attributes[strings.ToLower(element.Attr[index].Name.Local)] = strings.TrimSpace(
-					element.Attr[index].Value,
-				)
-			}
-
-			for index := range required {
-				value, exists := attributes[required[index]]
-				if !exists {
-					diagnostics = append(diagnostics, newDiagnostic(
-						CodeValidateMissingRequiredAttr,
-						path,
-						fmt.Sprintf(
-							"<%s> is missing required attribute @%s",
-							element.Name.Local,
-							required[index],
-						),
-					))
-
-					continue
-				}
-
-				if value == "" {
-					diagnostics = append(diagnostics, newDiagnostic(
-						CodeValidateEmptyRequiredAttr,
-						path,
-						fmt.Sprintf(
-							"<%s> has empty required attribute @%s",
-							element.Name.Local,
-							required[index],
-						),
-					))
-				}
-			}
-
-		case xml.EndElement:
-			depth--
-
-		case xml.CharData:
-			if depth == 0 && strings.TrimSpace(string(element)) != "" {
-				return diagnostics, ErrXMLTextOutsideRoot
-			}
-		}
-	}
-
-	if rootCount != 1 {
-		return diagnostics, ErrXMLRootCount
-	}
-
-	return diagnostics, nil
-}
-
-// requiredAttrsForElement returns required attributes for one kind/element.
-func requiredAttrsForElement(kind Kind, element string) []string {
-	switch kind {
-	case KindTypes:
-		if element == "type" {
-			return []string{"name"}
-		}
-
-	case KindEvents:
-		if element == "event" {
-			return []string{"name"}
-		}
-
-	case KindGlobals:
-		if element == "var" {
-			return []string{"name", "type", "value"}
-		}
-
-	case KindSpawnableTypes:
-		if element == "type" || element == "item" {
-			return []string{"name"}
-		}
-
-	case KindRandomPresets:
-		if element == "cargo" || element == "attachments" || element == "item" {
-			return []string{"name"}
-		}
-
-	case KindEconomyCore:
-		if element == "default" {
-			return []string{"name", "value"}
-		}
-
-		if element == "file" {
-			return []string{"name", "type"}
-		}
-	}
-
-	return nil
-}
-
 // checkTypeFlag validates one `<flags />` value in types.xml.
 func checkTypeFlag(
 	path string,
@@ -1677,40 +1514,6 @@ func checkSpawnableDuplicateItems(
 func isBoolToken(value string) bool {
 	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "0", "1", "true", "false":
-		return true
-
-	default:
-		return false
-	}
-}
-
-// isXMLKind reports whether one CE kind is XML-based.
-func isXMLKind(kind Kind) bool {
-	switch kind {
-	case
-		KindTypes,
-		KindEvents,
-		KindEconomy,
-		KindGlobals,
-		KindMessages,
-		KindSpawnableTypes,
-		KindRandomPresets,
-		KindEconomyCore,
-		KindEnvironment,
-		KindEventSpawns,
-		KindEventGroups,
-		KindPlayerSpawnPoints,
-		KindWeather,
-		KindLimitsDefinition,
-		KindLimitsDefinitionUser,
-		KindIgnoreList,
-		KindTerritories,
-		KindCEProjectConfig,
-		KindMapGroupProto,
-		KindMapClusterProto,
-		KindMapGroupPos,
-		KindMapGroupDirt,
-		KindMapGroupCluster:
 		return true
 
 	default:
