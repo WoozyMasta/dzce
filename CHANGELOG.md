@@ -40,6 +40,11 @@ and this project adheres to [Semantic Versioning][].
 * Model effect area spacing, offsets and timing
   as integers to match the script input format.
 
+### Fixed
+
+* Keep other blank layers intact
+  when saving a previously shared CEProject mask or exporting layers again.
+
 ### Removed
 
 * Omit XML root metadata from JSON payloads and schemas.

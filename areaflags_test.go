@@ -897,6 +897,63 @@ func TestSaveLayerMasksReusesBlankFile(t *testing.T) {
 	}
 }
 
+// TestReexportBlankLayers checks that editing a shared mask leaves its siblings blank.
+func TestReexportBlankLayers(t *testing.T) {
+	dir := t.TempDir()
+	options := MaskImageEncodeOptions{
+		ReuseBlankLayerFile: true,
+		BlankLayerFileName:  "Shared",
+	}
+
+	blank, err := NewMaskImage(4, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	masks := map[string]*MaskImage{"A": blank, "B": blank}
+	if err := SaveCEProjectLayerMasksToDirWithOptions(masks, dir, options); err != nil {
+		t.Fatal(err)
+	}
+
+	filled, err := NewMaskImage(4, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := filled.Set(1, 1, 255); err != nil {
+		t.Fatal(err)
+	}
+
+	masks["A"] = filled
+	if err := SaveCEProjectLayerMasksToDirWithOptions(masks, dir, options); err != nil {
+		t.Fatal(err)
+	}
+
+	for name, want := range map[string]*MaskImage{"A": filled, "B": blank, "Shared": blank} {
+		got, err := LoadTGAMaskFile(filepath.Join(dir, name+".tga"))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s after re-export = %+v, want %+v", name, got, want)
+		}
+	}
+
+	if err := SaveTGAMaskFile(filepath.Join(dir, "B.tga"), filled); err != nil {
+		t.Fatal(err)
+	}
+
+	shared, err := LoadTGAMaskFile(filepath.Join(dir, "Shared.tga"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !reflect.DeepEqual(shared, blank) {
+		t.Error("saving B directly changed the shared blank mask")
+	}
+}
+
 // TestAreaFlagsLoadFileByKind checks that LoadFile returns an AreaFlagsMapFile for areaflags.map.
 func TestAreaFlagsLoadFileByKind(t *testing.T) {
 	mask, err := NewMaskImage(8, 8)

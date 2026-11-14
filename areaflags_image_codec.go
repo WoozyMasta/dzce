@@ -215,7 +215,8 @@ func SaveMaskImageFileWithOptions(
 		return fmt.Errorf("encode image %q: %w", path, err)
 	}
 
-	if err = writeFile600(path, data); err != nil {
+	// A previously blank layer may still share its file with other masks.
+	if err = writeFileAtomic(path, data); err != nil {
 		return fmt.Errorf("write image %q: %w", path, err)
 	}
 
@@ -244,7 +245,7 @@ func SaveTGAMaskFile(path string, mask *MaskImage) error {
 		return fmt.Errorf("encode tga %q: %w", path, err)
 	}
 
-	if err = writeFile600(path, data); err != nil {
+	if err = writeFileAtomic(path, data); err != nil {
 		return fmt.Errorf("write tga %q: %w", path, err)
 	}
 
