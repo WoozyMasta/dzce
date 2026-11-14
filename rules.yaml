@@ -41,7 +41,7 @@ rules:
     scope_description: Include graph and merge diagnostics for economycore trees.
     code: DZCE4005
     message: duplicate type override across includes
-    description: The same CE type name is defined in multiple included `types.xml` files. This can be intentional override behavior, but verify final include priority/order.
+    description: Multiple files define the same exact type name. The diagnostic points to the last file that defines it. Related locations identify earlier sources. Check the include order.
     default_severity: notice
   - id: dzce.merge.include-path-escape
     module: dzce

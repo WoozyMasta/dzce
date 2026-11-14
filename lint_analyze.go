@@ -386,6 +386,16 @@ func analyzeUnknownKindXML(path string, data []byte) []lint.Diagnostic {
 	}
 }
 
+// lintEntityName preserves the exact merge key for classes and events.
+// Ignore blank names here so required-attribute checks can report them separately.
+func lintEntityName(name string) string {
+	if strings.TrimSpace(name) == "" {
+		return ""
+	}
+
+	return name
+}
+
 // analyzeTypesFile runs types.xml semantic checks.
 func analyzeTypesFile(path string, file *TypesFile) []lint.Diagnostic {
 	if file == nil {
@@ -397,7 +407,7 @@ func analyzeTypesFile(path string, file *TypesFile) []lint.Diagnostic {
 
 	for index := range file.Types {
 		item := file.Types[index]
-		nameKey := strings.ToLower(strings.TrimSpace(item.Name))
+		nameKey := lintEntityName(item.Name)
 
 		if nameKey != "" {
 			if _, exists := seen[nameKey]; exists {
@@ -541,7 +551,7 @@ func analyzeEventsFile(path string, file *EventsFile) []lint.Diagnostic {
 
 	for index := range file.Events {
 		item := file.Events[index]
-		nameKey := strings.ToLower(strings.TrimSpace(item.Name))
+		nameKey := lintEntityName(item.Name)
 
 		if nameKey != "" {
 			if _, exists := seen[nameKey]; exists {
@@ -1637,7 +1647,7 @@ func checkSpawnableDuplicateItems(
 	diagnostics := make([]lint.Diagnostic, 0, 2)
 
 	for index := range items {
-		nameKey := strings.ToLower(strings.TrimSpace(items[index].Name))
+		nameKey := lintEntityName(items[index].Name)
 		if nameKey == "" {
 			continue
 		}

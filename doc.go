@@ -30,10 +30,14 @@ The package includes a TGA mask codec and supports custom codecs
 through [RegisterMaskImageCodec] and [UnregisterMaskImageCodec].
 
 [LoadMergedEconomyCore] resolves and merges an economycore include tree.
-Strictmode accepts the wiki-compatible include types and recursive economycore includes;
+Strict mode accepts the wiki-compatible include types and recursive economycore includes.
 [LoadMergedEconomyCoreWithOptions] enables additional kind resolution through [MergeOptions].
 Use [MergedConfig.Get] to retrieve a merged document by kind.
 Merge results contain included files only and do not preload vanilla or base CE datasets.
+Merge and lint checks compare class and event names exactly, including case and surrounding whitespace.
+[AnalyzeLintEconomyCoreTree] reports type overrides in name order.
+Each finding points to the last file defining that type
+and lists other sources in order of their last inclusion.
 
 Runnable usage examples are in the package example tests.
 */

@@ -134,6 +134,47 @@ func TestAnalyzeLintContentEconomySectionFlags(t *testing.T) {
 	}
 }
 
+// TestDuplicateNamesMatchMergeKeys checks exact identifiers and ignores blank names.
+func TestDuplicateNamesMatchMergeKeys(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		path    string
+		content string
+		code    lint.Code
+	}{
+		{
+			path: "types.xml",
+			content: `<types>
+				<type name="Apple"/><type name="apple"/><type name=" Apple"/><type name="Apple"/>
+				<type name=" "/><type name=" "/>
+			</types>`,
+			code: CodeTypesDuplicateName,
+		},
+		{
+			path: "events.xml",
+			content: `<events>
+				<event name="A"/><event name="a"/><event name="A "/><event name="A"/>
+			</events>`,
+			code: CodeEventsDuplicateName,
+		},
+		{
+			path: "cfgspawnabletypes.xml",
+			content: `<spawnabletypes><type name="T"><cargo>
+				<item name="Rag"/><item name="rag"/><item name=" Rag"/><item name="Rag"/>
+			</cargo></type></spawnabletypes>`,
+			code: CodeSpawnableDuplicateChild,
+		},
+	}
+
+	for _, test := range tests {
+		diagnostics := analyzeLintDiagnostics(test.path, []byte(test.content))
+		if got := countCode(diagnostics, test.code); got != 1 {
+			t.Errorf("%s: got %d duplicate findings, want 1", test.path, got)
+		}
+	}
+}
+
 // TestAnalyzeLintContentTypesRules checks duplicate names, negative targets and quantity bounds.
 func TestAnalyzeLintContentTypesRules(t *testing.T) {
 	t.Parallel()

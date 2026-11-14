@@ -46,6 +46,8 @@ and this project adheres to [Semantic Versioning][].
   when saving a previously shared CEProject mask or exporting layers again.
 * Report economycore include failures once and continue checking siblings.
   Check secondary event references even when no types file is included.
+* Match class and event names exactly in merge and lint checks.
+  Report type overrides in stable name order with their source files.
 
 ### Removed
 

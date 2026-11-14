@@ -368,8 +368,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 			"duplicate-type-override",
 			"duplicate type override across includes",
 		),
-		"The same CE type name is defined in multiple included `types.xml` files. "+
-			"This can be intentional override behavior, but verify final include priority/order.",
+		"Multiple files define the same exact type name. The diagnostic points to the last file "+
+			"that defines it. Related locations identify earlier sources. Check the include order.",
 	),
 	withDescription(
 		lint.ErrorCodeSpec(

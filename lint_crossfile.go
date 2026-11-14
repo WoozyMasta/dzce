@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/woozymasta/lintkit/lint"
@@ -15,9 +16,9 @@ import (
 
 // economyCoreAnalysis collects findings without changing the loader's merge order.
 type economyCoreAnalysis struct {
-	typeSources map[string]map[string]struct{} // typeSources tracks distinct files per type.
-	failures    map[includeFailure]struct{}    // failures suppresses repeated reports through shared branches.
-	diagnostics []lint.Diagnostic              // diagnostics contains the first report of each failure.
+	typeSources map[string][]string         // typeSources lists distinct files in order of last inclusion.
+	failures    map[includeFailure]struct{} // failures suppresses repeated reports through shared branches.
+	diagnostics []lint.Diagnostic           // diagnostics contains the first report of each failure.
 }
 
 // includeFailure identifies a failed operation at its diagnostic location.
@@ -35,7 +36,7 @@ func AnalyzeLintEconomyCoreTree(path string) []lint.Diagnostic {
 	}
 
 	analysis := economyCoreAnalysis{
-		typeSources: make(map[string]map[string]struct{}),
+		typeSources: make(map[string][]string),
 		failures:    make(map[includeFailure]struct{}),
 	}
 	loader := economyCoreLoader{
@@ -49,20 +50,26 @@ func AnalyzeLintEconomyCoreTree(path string) []lint.Diagnostic {
 	}
 
 	diagnostics := analysis.diagnostics
-	for name, sources := range analysis.typeSources {
-		if len(sources) <= 1 {
-			continue
-		}
-
-		diagnostics = append(diagnostics, newDiagnostic(
+	for _, name := range analysis.overrideNames() {
+		sources := analysis.typeSources[name]
+		last := len(sources) - 1
+		d := newDiagnostic(
 			CodeMergeDuplicateTypeOverride,
-			"",
+			sources[last],
 			fmt.Sprintf(
 				"type %q appears in %d include files and uses override merge semantics",
-				name,
-				len(sources),
+				name, len(sources),
 			),
-		))
+		)
+
+		for _, path := range sources[:last] {
+			d.RelatedLocations = append(d.RelatedLocations, lint.RelatedLocation{
+				Path:    path,
+				Message: "Earlier type definition",
+			})
+		}
+
+		diagnostics = append(diagnostics, d)
 	}
 
 	if len(analysis.failures) == 0 {
@@ -109,17 +116,34 @@ func (analysis *economyCoreAnalysis) recordFailure(parent, target string, err er
 // recordTypes captures source names before later includes modify the merged document.
 func (analysis *economyCoreAnalysis) recordTypes(path string, file *TypesFile) {
 	for i := range file.Types {
-		name := strings.ToLower(strings.TrimSpace(file.Types[i].Name))
+		name := lintEntityName(file.Types[i].Name)
 		if name == "" {
 			continue
 		}
 
-		if analysis.typeSources[name] == nil {
-			analysis.typeSources[name] = make(map[string]struct{})
+		// Re-including a file restores its priority without adding another source.
+		sources := analysis.typeSources[name]
+		if previous := slices.Index(sources, path); previous >= 0 {
+			sources = slices.Delete(sources, previous, previous+1)
 		}
 
-		analysis.typeSources[name][path] = struct{}{}
+		analysis.typeSources[name] = append(sources, path)
 	}
+}
+
+// overrideNames orders only the names defined by multiple files.
+func (analysis *economyCoreAnalysis) overrideNames() []string {
+	var names []string
+
+	for name, sources := range analysis.typeSources {
+		if len(sources) > 1 {
+			names = append(names, name)
+		}
+	}
+
+	slices.Sort(names)
+
+	return names
 }
 
 // analyzeMergedCrossRefs runs reference checks on merged CE payload.
@@ -148,7 +172,7 @@ func analyzeMergedCrossRefs(path string, merged *MergedConfig) []lint.Diagnostic
 		if valid && typesFile != nil {
 			typeSet = make(map[string]struct{}, len(typesFile.Types))
 			for index := range typesFile.Types {
-				name := strings.ToLower(strings.TrimSpace(typesFile.Types[index].Name))
+				name := lintEntityName(typesFile.Types[index].Name)
 				if name != "" {
 					typeSet[name] = struct{}{}
 				}
@@ -158,7 +182,7 @@ func analyzeMergedCrossRefs(path string, merged *MergedConfig) []lint.Diagnostic
 
 	eventSet := make(map[string]struct{}, len(eventsFile.Events))
 	for index := range eventsFile.Events {
-		nameKey := strings.ToLower(strings.TrimSpace(eventsFile.Events[index].Name))
+		nameKey := lintEntityName(eventsFile.Events[index].Name)
 		if nameKey == "" {
 			continue
 		}
@@ -169,7 +193,7 @@ func analyzeMergedCrossRefs(path string, merged *MergedConfig) []lint.Diagnostic
 	for eventIndex := range eventsFile.Events {
 		event := eventsFile.Events[eventIndex]
 		if event.Secondary != nil {
-			secondary := strings.ToLower(strings.TrimSpace(*event.Secondary))
+			secondary := lintEntityName(*event.Secondary)
 			if secondary != "" {
 				if _, ok = eventSet[secondary]; !ok {
 					diagnostics = append(diagnostics, newDiagnostic(
@@ -190,7 +214,7 @@ func analyzeMergedCrossRefs(path string, merged *MergedConfig) []lint.Diagnostic
 		}
 
 		for childIndex := range event.Children.Children {
-			childType := strings.ToLower(strings.TrimSpace(event.Children.Children[childIndex].Type))
+			childType := lintEntityName(event.Children.Children[childIndex].Type)
 			if childType == "" {
 				continue
 			}
