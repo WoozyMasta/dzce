@@ -459,8 +459,8 @@ func checkOptionalArrayLength(path string, field string, values []float64, expec
 	)}
 }
 
-// checkRandomPresetItemChances validates chance constraints throughout a preset tree.
-func checkRandomPresetItemChances(
+// checkRandomPresetItems checks damage and chance constraints throughout a preset tree.
+func checkRandomPresetItems(
 	path string,
 	group string,
 	presetName string,
@@ -469,6 +469,11 @@ func checkRandomPresetItemChances(
 	diagnostics := make([]lint.Diagnostic, 0, len(items))
 	for index := range items {
 		item := &items[index]
+		if item.Damage != nil {
+			owner := fmt.Sprintf("randompresets %s preset %q item %q", group, presetName, item.Name)
+			diagnostics = append(diagnostics, checkSpawnableDamage(path, owner, item.Damage)...)
+		}
+
 		if item.Chance != nil && (!isFiniteFloat64(*item.Chance) || *item.Chance < 0) {
 			diagnostics = append(diagnostics, newDiagnostic(
 				CodeSpawnableChanceRange,
@@ -491,7 +496,7 @@ func checkRandomPresetItemChances(
 				)...)
 			}
 
-			diagnostics = append(diagnostics, checkRandomPresetItemChances(
+			diagnostics = append(diagnostics, checkRandomPresetItems(
 				path, group, presetName, cargo.Items,
 			)...)
 		}
@@ -507,7 +512,7 @@ func checkRandomPresetItemChances(
 				)...)
 			}
 
-			diagnostics = append(diagnostics, checkRandomPresetItemChances(
+			diagnostics = append(diagnostics, checkRandomPresetItems(
 				path, group, presetName, attachment.Items,
 			)...)
 		}
@@ -516,8 +521,8 @@ func checkRandomPresetItemChances(
 	return diagnostics
 }
 
-// checkNestedSpawnableChances validates chance constraints below one spawnable group.
-func checkNestedSpawnableChances(
+// checkNestedSpawnableItems checks damage and chance constraints below one spawnable group.
+func checkNestedSpawnableItems(
 	path string,
 	typeName string,
 	items []SpawnableItem,
@@ -525,6 +530,11 @@ func checkNestedSpawnableChances(
 	diagnostics := make([]lint.Diagnostic, 0, len(items))
 	for index := range items {
 		item := &items[index]
+		if item.Damage != nil {
+			owner := fmt.Sprintf("type %q item %q", typeName, item.Name)
+			diagnostics = append(diagnostics, checkSpawnableDamage(path, owner, item.Damage)...)
+		}
+
 		for cargoIndex := range item.Cargo {
 			cargo := &item.Cargo[cargoIndex]
 			if cargo.Chance != nil {
@@ -540,7 +550,7 @@ func checkNestedSpawnableChances(
 				checkSpawnableItemChances(path, typeName, "nested cargo", cargo.Items)...,
 			)
 			diagnostics = append(diagnostics,
-				checkNestedSpawnableChances(path, typeName, cargo.Items)...,
+				checkNestedSpawnableItems(path, typeName, cargo.Items)...,
 			)
 		}
 
@@ -555,7 +565,7 @@ func checkNestedSpawnableChances(
 			diagnostics = append(diagnostics, checkSpawnableItemChances(
 				path, typeName, "nested attachments", attachment.Items,
 			)...)
-			diagnostics = append(diagnostics, checkNestedSpawnableChances(
+			diagnostics = append(diagnostics, checkNestedSpawnableItems(
 				path, typeName, attachment.Items,
 			)...)
 		}

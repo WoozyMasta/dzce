@@ -262,8 +262,8 @@ var diagnosticCatalog = []lint.CodeSpec{
 			"spawnable-damage-range",
 			"invalid spawnable damage range",
 		),
-		"`cfgspawnabletypes.xml` damage range is invalid for CE spawn rules. "+
-			"Use values in 0..1 and ensure min is not greater than max.",
+		"Damage bounds for types and nested items in `cfgspawnabletypes.xml` and `cfgrandompresets.xml` "+
+			"must be finite values in 0..1 with min no greater than max.",
 	),
 	withDescription(
 		lint.WarningCodeSpec(
@@ -272,9 +272,10 @@ var diagnosticCatalog = []lint.CodeSpec{
 			"spawnable-chance-range",
 			"invalid spawnable chance range",
 		),
-		"`cfgspawnabletypes.xml` group chances use finite probabilities in 0..1. "+
-			"Candidate chances use probabilities in 0..1 or percentage weights "+
-			"in 0..100 that total 100.",
+		"Group chances must be finite probabilities in 0..1. Candidate chances must be finite and non-negative. "+
+			"In `cfgspawnabletypes.xml`, if any chance exceeds 1, dzce checks all weights against 0..100. "+
+			"If every weight is present, they should total 100. "+
+			"Values of 0 and 1 count toward the total but do not indicate mixed scales.",
 	),
 	withDescription(
 		lint.ErrorCodeSpec(

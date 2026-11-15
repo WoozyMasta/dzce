@@ -725,10 +725,8 @@ func analyzeSpawnableTypesFile(
 		item := file.Types[index]
 
 		if item.Damage != nil {
-			diagnostics = append(
-				diagnostics,
-				checkSpawnableMinMax(path, item.Name, "damage", item.Damage)...,
-			)
+			owner := fmt.Sprintf("type %q", item.Name)
+			diagnostics = append(diagnostics, checkSpawnableDamage(path, owner, item.Damage)...)
 		}
 
 		for cargoIndex := range item.Cargo {
@@ -759,7 +757,7 @@ func analyzeSpawnableTypesFile(
 					item.Cargo[cargoIndex].Items,
 				)...,
 			)
-			diagnostics = append(diagnostics, checkNestedSpawnableChances(
+			diagnostics = append(diagnostics, checkNestedSpawnableItems(
 				path,
 				item.Name,
 				item.Cargo[cargoIndex].Items,
@@ -795,7 +793,7 @@ func analyzeSpawnableTypesFile(
 					item.Attachments[attachmentIndex].Items,
 				)...,
 			)
-			diagnostics = append(diagnostics, checkNestedSpawnableChances(
+			diagnostics = append(diagnostics, checkNestedSpawnableItems(
 				path,
 				item.Name,
 				item.Attachments[attachmentIndex].Items,
@@ -880,7 +878,7 @@ func checkRandomPresetGroup(
 			))
 		}
 
-		diagnostics = append(diagnostics, checkRandomPresetItemChances(
+		diagnostics = append(diagnostics, checkRandomPresetItems(
 			path,
 			group,
 			preset.Name,
@@ -891,29 +889,16 @@ func checkRandomPresetGroup(
 	return diagnostics
 }
 
-// checkSpawnableMinMax validates spawnable min/max in 0..1 interval.
-func checkSpawnableMinMax(
-	path string,
-	typeName string,
-	field string,
-	value *SpawnableMinMax,
-) []lint.Diagnostic {
-	if value == nil {
-		return nil
-	}
+// checkSpawnableDamage validates the supplied bounds for a type or item candidate.
+func checkSpawnableDamage(path, owner string, value *SpawnableMinMax) []lint.Diagnostic {
+	var diagnostics []lint.Diagnostic
 
-	diagnostics := make([]lint.Diagnostic, 0, 3)
 	if value.Min != nil &&
 		(!isFiniteFloat64(*value.Min) || *value.Min < 0 || *value.Min > 1) {
 		diagnostics = append(diagnostics, newDiagnostic(
 			CodeSpawnableDamageRange,
 			path,
-			fmt.Sprintf(
-				"type %q has %s.min=%v outside 0..1",
-				typeName,
-				field,
-				*value.Min,
-			),
+			fmt.Sprintf("%s has damage.min=%v outside 0..1", owner, *value.Min),
 		))
 	}
 
@@ -922,12 +907,7 @@ func checkSpawnableMinMax(
 		diagnostics = append(diagnostics, newDiagnostic(
 			CodeSpawnableDamageRange,
 			path,
-			fmt.Sprintf(
-				"type %q has %s.max=%v outside 0..1",
-				typeName,
-				field,
-				*value.Max,
-			),
+			fmt.Sprintf("%s has damage.max=%v outside 0..1", owner, *value.Max),
 		))
 	}
 
@@ -935,14 +915,7 @@ func checkSpawnableMinMax(
 		diagnostics = append(diagnostics, newDiagnostic(
 			CodeSpawnableDamageRange,
 			path,
-			fmt.Sprintf(
-				"type %q has %s.min=%v greater than %s.max=%v",
-				typeName,
-				field,
-				*value.Min,
-				field,
-				*value.Max,
-			),
+			fmt.Sprintf("%s has damage.min=%v greater than damage.max=%v", owner, *value.Min, *value.Max),
 		))
 	}
 
@@ -1034,7 +1007,7 @@ func checkSpawnableItemChances(
 		sum += *chance
 		if *chance > 1 {
 			weightCount++
-		} else if *chance > 0 {
+		} else if *chance > 0 && *chance < 1 {
 			fractionalCount++
 		}
 

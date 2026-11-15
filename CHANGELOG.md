@@ -52,6 +52,9 @@ and this project adheres to [Semantic Versioning][].
   and multiple roots even in unrecognized XML documents.
 * Encode weather toggles as JSON integers and accept
   both numeric values and legacy strings when decoding.
+* Check damage bounds on nested spawnable and random preset items.
+  Count unit weights toward the group total without treating them as evidence
+  of mixed probability and percentage scales.
 
 ### Removed
 

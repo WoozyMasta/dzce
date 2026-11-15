@@ -5,6 +5,7 @@
 package dzce
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/woozymasta/lintkit/lint"
@@ -273,6 +274,52 @@ func TestAnalyzeLintContentSpawnableRules(t *testing.T) {
 	}
 }
 
+// TestNestedItemDamage checks the same candidate tree in spawn rules and reusable presets.
+func TestNestedItemDamage(t *testing.T) {
+	t.Parallel()
+
+	const items = `<item name="Bag">
+		<damage min="0.9" max="0.1"/>
+		<attachments>
+			<item name="Pouch">
+				<damage min="NaN"/>
+				<cargo>
+					<item name="Apple"><damage max="1.1"/></item>
+					<item name="Pear"><damage min="0" max="1"/></item>
+				</cargo>
+			</item>
+		</attachments>
+	</item>`
+
+	for _, test := range []struct {
+		path    string
+		content string
+	}{
+		{
+			path:    "cfgspawnabletypes.xml",
+			content: `<spawnabletypes><type name="Kit"><cargo>` + items + `</cargo></type></spawnabletypes>`,
+		},
+		{
+			path:    "cfgrandompresets.xml",
+			content: `<randompresets><attachments name="Kit">` + items + `</attachments></randompresets>`,
+		},
+	} {
+		diagnostics := analyzeLintDiagnostics(test.path, []byte(test.content))
+		if len(diagnostics) != 3 || countCode(diagnostics, CodeSpawnableDamageRange) != 3 {
+			t.Errorf("%s: expected three damage warnings, got %+v", test.path, diagnostics)
+
+			continue
+		}
+
+		for i, name := range []string{"Bag", "Pouch", "Apple"} {
+			message := diagnostics[i].Message
+			if !strings.Contains(message, "Kit") || !strings.Contains(message, name) {
+				t.Errorf("%s: missing owner or item %q in %q", test.path, name, message)
+			}
+		}
+	}
+}
+
 // TestAnalyzeLintContentSpawnableChanceModes distinguishes probabilities from percentage weights.
 func TestAnalyzeLintContentSpawnableChanceModes(t *testing.T) {
 	t.Parallel()
@@ -298,6 +345,15 @@ func TestAnalyzeLintContentSpawnableChanceModes(t *testing.T) {
 				<item name="C" chance="20"/><item name="D" chance="5"/>
 				<item name="E" chance="5"/>
 			</attachments>
+		</type></spawnabletypes>`,
+		},
+		{
+			name: "unit weights count toward the total without implying mixed scales",
+			content: `<spawnabletypes><type name="T1">
+			<cargo chance="1">
+				<item name="A" chance="98"/><item name="B" chance="1"/>
+				<item name="C" chance="1"/>
+			</cargo>
 		</type></spawnabletypes>`,
 		},
 		{
