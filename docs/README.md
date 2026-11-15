@@ -15,6 +15,9 @@ For example, the JSON representation of `<types><type name="Apple"/></types>`
 is `{"type":[{"name":"Apple"}]}`.
 The root name and namespace stay in XML.
 
+Weather settings `reset` and `enable` serialize as JSON integers `0` and `1`.
+The decoder also accepts legacy strings using the XML toggle syntax.
+
 Schema defaults document game settings.
 Decoding preserves omitted fields and explicit zero
 or false values where the model uses pointers.

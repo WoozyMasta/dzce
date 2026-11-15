@@ -5,6 +5,8 @@
 package dzce
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -25,7 +27,8 @@ const (
 type VariableType int
 
 // WeatherToggle represents the boolean-like reset and enable attributes in cfgweather.xml.
-// Text decoding accepts 0/1, true/false, yes/no, and on/off; an empty value decodes as false.
+// JSON uses the integers 0 and 1. XML and legacy JSON strings accept 0/1,
+// true/false, yes/no, and on/off. An empty string decodes as false.
 type WeatherToggle uint8
 
 // EconomyCoreCEFile registers one mission file in an economycore.xml <ce> block.
@@ -91,4 +94,31 @@ func (toggle WeatherToggle) MarshalText() ([]byte, error) {
 	}
 
 	return []byte("1"), nil
+}
+
+// MarshalJSON writes the canonical toggle as an unquoted JSON number.
+func (toggle WeatherToggle) MarshalJSON() ([]byte, error) {
+	return toggle.MarshalText()
+}
+
+// UnmarshalJSON accepts integer toggles and strings emitted by earlier versions.
+func (toggle *WeatherToggle) UnmarshalJSON(data []byte) error {
+	data = bytes.TrimSpace(data)
+	if len(data) == 1 && (data[0] == '0' || data[0] == '1') {
+		*toggle = WeatherToggle(data[0] - '0')
+
+		return nil
+	}
+
+	if len(data) == 0 || data[0] != '"' {
+		return fmt.Errorf("expected weather toggle 0 or 1, got %q", data)
+	}
+
+	var text string
+
+	if err := json.Unmarshal(data, &text); err != nil {
+		return fmt.Errorf("decode weather toggle: %w", err)
+	}
+
+	return toggle.UnmarshalText([]byte(text))
 }
