@@ -19,6 +19,8 @@ and run its existing structural and semantic checks.
 Their [AnalysisResult] reports status, the count of error-severity diagnostics, and all findings.
 [ValidateFile] provides the same analysis for a file path
 and returns an error only when the file cannot be read.
+Use [ValidateContentAs] or [ValidateFileAs] to select a [Kind] explicitly
+when the filename is arbitrary or would select a different format.
 JSON decoding does not validate against generated JSON Schemas or reject unknown fields.
 
 [CEPipeline.Forward] builds areaflags.map and territory XML files

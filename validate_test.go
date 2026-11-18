@@ -71,6 +71,83 @@ func TestValidateContentReportsDecodeFailures(t *testing.T) {
 	}
 }
 
+// TestValidateContentAs checks that the supplied kind controls decoding and validation.
+func TestValidateContentAs(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		kind Kind
+		path string
+		data string
+		code lint.Code
+	}{
+		{
+			kind: KindGameplay,
+			path: "types.xml",
+			data: `{`,
+			code: CodeParseInvalidJSON,
+		},
+		{
+			kind: KindTypes,
+			path: "cfggameplay.json",
+			data: `<types><type/></types>`,
+			code: CodeValidateMissingRequiredAttr,
+		},
+		{
+			kind: KindAreaFlagsMap,
+			path: "custom.xml",
+			data: "invalid",
+			code: CodeParseInvalidContent,
+		},
+	}
+
+	for _, test := range tests {
+		result := ValidateContentAs(test.kind, " "+test.path+" ", []byte(test.data))
+		if result.Status != AnalysisStatusInvalid ||
+			result.ErrorCount == 0 ||
+			!hasCode(result.Diagnostics, test.code) {
+			t.Fatalf("ValidateContentAs(%q) = %+v, want invalid with %s", test.kind, result, codeToken(test.code))
+		}
+
+		for _, diagnostic := range result.Diagnostics {
+			if diagnostic.Path != test.path {
+				t.Fatalf("diagnostic path = %q, want %q", diagnostic.Path, test.path)
+			}
+		}
+	}
+}
+
+// TestValidateContentAsCustomJSON checks semantic warnings for arbitrary filenames.
+func TestValidateContentAsCustomJSON(t *testing.T) {
+	t.Parallel()
+
+	data := []byte(`{"Objects":[{"pos":[1,2]}]}`)
+	result := ValidateContentAs(KindObjectSpawner, "village.json", data)
+
+	if result.Status != AnalysisStatusOK || result.ErrorCount != 0 {
+		t.Fatalf("ValidateContentAs() = %+v, want ok with no errors", result)
+	}
+
+	if len(result.Diagnostics) != 1 ||
+		!hasCode(result.Diagnostics, CodeValidateInvalidLength) ||
+		result.Diagnostics[0].Path != "village.json" ||
+		result.Diagnostics[0].Severity != lint.SeverityWarning {
+		t.Fatalf("unexpected diagnostics: %+v", result.Diagnostics)
+	}
+}
+
+// TestValidateContentAsUnsupported prevents fallback to filename or XML root detection.
+func TestValidateContentAsUnsupported(t *testing.T) {
+	t.Parallel()
+
+	for _, kind := range []Kind{KindUnknown, "unregistered"} {
+		result := ValidateContentAs(kind, "types.xml", []byte(`<types/>`))
+		if result.Status != AnalysisStatusUnsupported || result.ErrorCount != 0 || len(result.Diagnostics) != 0 {
+			t.Fatalf("ValidateContentAs(%q) = %+v, want unsupported without findings", kind, result)
+		}
+	}
+}
+
 // TestValidateXMLStructure checks the full document even when the root is unsupported.
 func TestValidateXMLStructure(t *testing.T) {
 	t.Parallel()
@@ -203,6 +280,29 @@ func TestValidateContentCountsErrorSeverity(t *testing.T) {
 	})
 	if result.Status != AnalysisStatusOK || result.ErrorCount != 0 {
 		t.Fatalf("makeAnalysisResult() = %+v, want ok with no errors", result)
+	}
+}
+
+// TestValidateFileAs distinguishes read errors from content diagnostics.
+func TestValidateFileAs(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "custom.dat")
+	if _, err := ValidateFileAs(KindTypes, path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("ValidateFileAs() error = %v, want os.ErrNotExist", err)
+	}
+
+	if err := os.WriteFile(path, []byte(`<types>`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := ValidateFileAs(KindTypes, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if result.Status != AnalysisStatusInvalid || !hasCode(result.Diagnostics, CodeParseInvalidXML) {
+		t.Fatalf("ValidateFileAs() = %+v, want invalid XML", result)
 	}
 }
 

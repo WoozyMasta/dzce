@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning][].
 
 ### Added
 
+* Add `ValidateContentAs` and `ValidateFileAs` to validate CE data
+  with an explicit kind regardless of the filename.
 * Preserve effect area ring, layer and modifier settings,
   restricted area polygons and 2D safe positions.
   Validate coordinate shapes and broadcast playback limits.

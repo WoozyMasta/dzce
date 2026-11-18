@@ -21,7 +21,7 @@ const (
 	// AnalysisStatusInvalid means parsing or checks produced an error-severity finding.
 	AnalysisStatusInvalid AnalysisStatus = "invalid"
 
-	// AnalysisStatusUnsupported means the content kind could not be identified.
+	// AnalysisStatusUnsupported means the kind could not be identified or is not registered.
 	AnalysisStatusUnsupported AnalysisStatus = "unsupported"
 )
 
@@ -198,11 +198,56 @@ func ValidateContent(path string, data []byte) AnalysisResult {
 	}
 
 	format, _ := DefaultRegistry().Get(kind)
+
+	return validateContent(format, normalizedPath, data)
+}
+
+// ValidateContentAs runs [ValidateContent] checks using kind without format detection.
+// The path only identifies the source in diagnostics. An unregistered kind,
+// including [KindUnknown], returns [AnalysisStatusUnsupported] without findings.
+func ValidateContentAs(kind Kind, path string, data []byte) AnalysisResult {
+	format, ok := DefaultRegistry().Get(kind)
+	if !ok {
+		return AnalysisResult{Status: AnalysisStatusUnsupported}
+	}
+
+	return validateContent(format, strings.TrimSpace(path), data)
+}
+
+// ValidateFile reads and validates one CE file.
+func ValidateFile(path string) (AnalysisResult, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return AnalysisResult{}, fmt.Errorf("read CE file %q: %w", path, err)
+	}
+
+	return ValidateContent(path, data), nil
+}
+
+// ValidateFileAs reads a file and runs [ValidateContentAs] with the supplied kind.
+// Only file read failures return a non-nil error.
+func ValidateFileAs(kind Kind, path string) (AnalysisResult, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return AnalysisResult{}, fmt.Errorf("read CE file %q: %w", path, err)
+	}
+
+	return ValidateContentAs(kind, path, data), nil
+}
+
+// AnalyzeLintContent returns the complete analysis result for CE content.
+func AnalyzeLintContent(path string, data []byte) AnalysisResult {
+	return ValidateContent(path, data)
+}
+
+// validateContent checks the selected format. A nil format keeps structural
+// XML diagnostics when automatic detection cannot identify the root.
+func validateContent(format Format, normalizedPath string, data []byte) AnalysisResult {
 	model, isXML := format.(xmlModel)
 
 	var diagnostics []lint.Diagnostic
 
-	if isXML || (kind == KindUnknown && strings.EqualFold(fileExt(normalizedPath), ".xml")) {
+	if isXML || (format == nil && strings.EqualFold(fileExt(normalizedPath), ".xml")) {
 		var err error
 
 		diagnostics, err = checkXMLDocument(normalizedPath, data, model)
@@ -217,15 +262,17 @@ func ValidateContent(path string, data []byte) AnalysisResult {
 		}
 	}
 
-	if kind == KindUnknown {
+	if format == nil {
 		result := makeAnalysisResult(diagnostics)
 		result.Status = AnalysisStatusUnsupported
 
 		return result
 	}
 
-	value, err := Decode(kind, data)
+	value, err := format.Decode(data)
 	if err != nil {
+		kind := format.Kind()
+
 		switch {
 		case isJSONKind(kind):
 			diagnostics = append(diagnostics, newDiagnostic(
@@ -255,21 +302,6 @@ func ValidateContent(path string, data []byte) AnalysisResult {
 	diagnostics = append(diagnostics, analyzeDecodedValue(normalizedPath, value)...)
 
 	return makeAnalysisResult(diagnostics)
-}
-
-// ValidateFile reads and validates one CE file.
-func ValidateFile(path string) (AnalysisResult, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return AnalysisResult{}, fmt.Errorf("read CE file %q: %w", path, err)
-	}
-
-	return ValidateContent(path, data), nil
-}
-
-// AnalyzeLintContent returns the complete analysis result for CE content.
-func AnalyzeLintContent(path string, data []byte) AnalysisResult {
-	return ValidateContent(path, data)
 }
 
 // makeAnalysisResult derives the result status and error count from lintkit severities.

@@ -105,6 +105,18 @@ func ExampleValidateContent() {
 	// Output: invalid 1 true
 }
 
+// ExampleValidateContentAs checks an object spawner file with a custom name.
+func ExampleValidateContentAs() {
+	result := dzce.ValidateContentAs(
+		dzce.KindObjectSpawner,
+		"village.json",
+		[]byte(`{"Objects":[]}`),
+	)
+	fmt.Println(result.Status, result.ErrorCount)
+
+	// Output: ok 0
+}
+
 // ExampleBuildAreaFlagsFromCEProjectMasks encodes an empty map using project dimensions.
 func ExampleBuildAreaFlagsFromCEProjectMasks() {
 	config := &dzce.CEProjectConfigFile{
