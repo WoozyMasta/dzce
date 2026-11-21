@@ -6,8 +6,10 @@ package dzce
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/woozymasta/lintkit/lint"
@@ -182,13 +184,119 @@ func TestValidateXMLStructure(t *testing.T) {
 	}
 }
 
+// TestXMLReferenceAttributes checks identifiers in their actual parent models.
+func TestXMLReferenceAttributes(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		kind     Kind
+		attr     string
+		document string
+	}{
+		{
+			kind:     KindEconomyCore,
+			attr:     "name",
+			document: `<economycore><classes><rootclass%s/></classes></economycore>`,
+		},
+		{
+			kind:     KindEventSpawns,
+			attr:     "name",
+			document: `<eventposdef><event%s/></eventposdef>`,
+		},
+		{
+			kind:     KindEventGroups,
+			attr:     "name",
+			document: `<eventgroupdef><group%s/></eventgroupdef>`,
+		},
+		{
+			kind:     KindEventGroups,
+			attr:     "type",
+			document: `<eventgroupdef><group name="G"><child%s/></group></eventgroupdef>`,
+		},
+		{
+			kind:     KindEvents,
+			attr:     "type",
+			document: `<events><event name="E"><children><child%s/></children></event></events>`,
+		},
+		{
+			kind: KindPlayerSpawnPoints,
+			attr: "name",
+			document: `<playerspawnpoints><fresh>
+				<generator_posbubbles><group%s/></generator_posbubbles>
+			</fresh></playerspawnpoints>`,
+		},
+		{
+			kind:     KindMapGroupCluster,
+			attr:     "file",
+			document: `<map><include%s/></map>`,
+		},
+		{
+			kind:     KindIgnoreList,
+			attr:     "name",
+			document: `<ignore><type%s/></ignore>`,
+		},
+		{
+			kind:     KindTypes,
+			attr:     "name",
+			document: `<types><type name="A"><category%s/></type></types>`,
+		},
+		{
+			kind:     KindLimitsDefinition,
+			attr:     "name",
+			document: `<lists><usageflags><usage%s/></usageflags></lists>`,
+		},
+		{
+			kind:     KindLimitsDefinitionUser,
+			attr:     "name",
+			document: `<user_lists><valueflags><user%s/></valueflags></user_lists>`,
+		},
+		{
+			kind:     KindCEProjectConfig,
+			attr:     "name",
+			document: `<zg-config><areas><values><value%s/></values></areas></zg-config>`,
+		},
+	}
+
+	for _, test := range tests {
+		for _, variant := range []struct {
+			attribute string
+			code      lint.Code
+		}{
+			{attribute: "", code: CodeValidateMissingRequiredAttr},
+			{attribute: " " + test.attr + `="  "`, code: CodeValidateEmptyRequiredAttr},
+			{attribute: " " + strings.ToUpper(test.attr) + `="X"`, code: CodeValidateMissingRequiredAttr},
+			{attribute: " " + test.attr + `="X"`},
+		} {
+			content := fmt.Sprintf(test.document, variant.attribute)
+			result := ValidateContentAs(test.kind, "custom.xml", []byte(content))
+
+			if variant.code == 0 {
+				if result.Status != AnalysisStatusOK || len(result.Diagnostics) != 0 {
+					t.Errorf("%s: unexpected result %+v", content, result)
+				}
+
+				continue
+			}
+
+			if result.Status != AnalysisStatusInvalid || result.ErrorCount != 1 ||
+				len(result.Diagnostics) != 1 || !hasCode(result.Diagnostics, variant.code) ||
+				!strings.Contains(result.Diagnostics[0].Message, "@"+test.attr) {
+				t.Errorf("%s: want one %s for @%s, got %+v", content, codeToken(variant.code), test.attr, result)
+			}
+		}
+	}
+}
+
 // TestValidateXMLContext checks that only fields of the current model get CE checks.
 func TestValidateXMLContext(t *testing.T) {
 	t.Parallel()
 
 	for path, content := range map[string]string{
-		"types.xml":      `<types><extension><type/></extension><type name="A" extra="1" Extra="2"/></types>`,
-		"cfgweather.xml": `<weather><windMagnitude/></weather>`,
+		"types.xml":           `<types><extension><type/></extension><type name="A" extra="1" Extra="2"/></types>`,
+		"cfgweather.xml":      `<weather><windMagnitude/></weather>`,
+		"cfgeconomycore.xml":  `<economycore><ce><file name="extra.xml" type="types"/></ce></economycore>`,
+		"cfgenvironment.xml":  `<env><territories><file path="env/a.xml"/></territories></env>`,
+		"mapgroupcluster.xml": `<map><extension><include/></extension></map>`,
 		"cfgrandompresets.xml": `<randompresets><cargo name="p"><item name="A">
 			<cargo chance="1"><item name="B"/></cargo>
 		</item></cargo></randompresets>`,

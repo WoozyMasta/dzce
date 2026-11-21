@@ -54,6 +54,8 @@ and this project adheres to [Semantic Versioning][].
   Report type overrides in stable name order with their source files.
 * Validate XML field casing in context and reject duplicate attributes
   and multiple roots even in unrecognized XML documents.
+* Report missing or blank XML identifiers in class roots, named references,
+  flag aliases, event and spawn groups, event children and map includes.
 * Encode weather toggles as JSON integers and accept
   both numeric values and legacy strings when decoding.
 * Check damage bounds on nested spawnable and random preset items.

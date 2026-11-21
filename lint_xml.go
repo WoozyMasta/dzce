@@ -190,12 +190,22 @@ func describeXML(t reflect.Type, known map[reflect.Type]*xmlElement) *xmlElement
 	return fields
 }
 
-// requiredXMLAttributes distinguishes preset definitions from nested cargo rules.
+// requiredXMLAttributes selects identifiers by model, since elements such as
+// group, child and file have different contracts depending on their parent.
 func requiredXMLAttributes(t reflect.Type) []string {
 	switch t {
-	case reflect.TypeFor[TypeDef](), reflect.TypeFor[EventDef](), reflect.TypeFor[SpawnableTypeDef](),
-		reflect.TypeFor[SpawnableItem](), reflect.TypeFor[RandomPreset]():
+	case reflect.TypeFor[TypeDef](), reflect.TypeFor[SpawnableTypeDef](),
+		reflect.TypeFor[SpawnableItem](), reflect.TypeFor[RandomPreset](),
+		reflect.TypeFor[EventDef](), reflect.TypeFor[EventSpawnEntry](), reflect.TypeFor[EventGroup](),
+		reflect.TypeFor[PlayerSpawnGroup](), reflect.TypeFor[EconomyCoreRootClass](),
+		reflect.TypeFor[NamedRef](), reflect.TypeFor[LimitsUserBinding]():
 		return []string{"name"}
+
+	case reflect.TypeFor[EventChild](), reflect.TypeFor[EventGroupChild]():
+		return []string{"type"}
+
+	case reflect.TypeFor[MapGroupInclude]():
+		return []string{"file"}
 
 	case reflect.TypeFor[GlobalVar]():
 		return []string{"name", "type", "value"}
