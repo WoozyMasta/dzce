@@ -85,6 +85,12 @@ type xmlFormat[T any] struct {
 	kind Kind
 }
 
+// xmlDecodeError retains the decoder cursor for typed conversion failures.
+type xmlDecodeError struct {
+	err    error // err is the underlying XML or conversion failure.
+	offset int   // offset is the decoder cursor after the last token.
+}
+
 // NewRegistry creates a map registry from provided formats.
 func NewRegistry(formats ...Format) *MapRegistry {
 	items := make(map[Kind]Format, len(formats))
@@ -795,6 +801,12 @@ func (f xmlFormat[T]) Encode(value any) ([]byte, error) {
 	return data, nil
 }
 
+// Error preserves the public decoder's error text.
+func (e *xmlDecodeError) Error() string { return "decode xml: " + e.err.Error() }
+
+// Unwrap exposes the original decoder error.
+func (e *xmlDecodeError) Unwrap() error { return e.err }
+
 // decodeXML decodes XML payload into type T.
 func decodeXML[T any](data []byte) (*T, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(data))
@@ -802,7 +814,7 @@ func decodeXML[T any](data []byte) (*T, error) {
 	var value T
 
 	if err := decoder.Decode(&value); err != nil {
-		return nil, fmt.Errorf("decode xml: %w", err)
+		return nil, &xmlDecodeError{err: err, offset: int(decoder.InputOffset())}
 	}
 
 	return &value, nil

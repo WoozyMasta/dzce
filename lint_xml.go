@@ -34,8 +34,9 @@ type xmlElement struct {
 }
 
 // checkXMLDocument checks the entire token stream, including content after the root.
-func checkXMLDocument(path string, data []byte, model xmlModel) ([]lint.Diagnostic, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+func (s *validationSource) checkXMLDocument(path string, model xmlModel) ([]lint.Diagnostic, error) {
+	decoder := xml.NewDecoder(bytes.NewReader(s.data))
+	s.rows = make(map[string][]sourceSpan)
 	seen := make(map[xml.Name]struct{})
 
 	var (
@@ -45,7 +46,10 @@ func checkXMLDocument(path string, data []byte, model xmlModel) ([]lint.Diagnost
 	)
 
 	for {
+		s.token.start = int(decoder.InputOffset())
 		token, err := decoder.Token()
+		s.token.end = int(decoder.InputOffset())
+
 		if errors.Is(err, io.EOF) {
 			break
 		}
@@ -56,6 +60,7 @@ func checkXMLDocument(path string, data []byte, model xmlModel) ([]lint.Diagnost
 
 		switch element := token.(type) {
 		case xml.StartElement:
+			before := len(diagnostics)
 			name := element.Name.Local
 
 			var fields *xmlElement
@@ -66,12 +71,17 @@ func checkXMLDocument(path string, data []byte, model xmlModel) ([]lint.Diagnost
 				}
 
 				root = name
+				s.root = s.token
 
 				if model != nil {
 					fields = model.xmlRoot()
 				}
 			} else if parent := stack[len(stack)-1]; parent != nil {
 				fields = parent.children[name]
+				if fields != nil && (len(stack) == 1 ||
+					len(stack) == 2 && root == "economycore" && (name == "rootclass" || name == "default")) {
+					s.rows[name] = append(s.rows[name], s.token)
+				}
 
 				if expected := xmlCaseMismatch(parent.children, name); expected != "" {
 					diagnostics = append(diagnostics, newDiagnostic(
@@ -80,6 +90,8 @@ func checkXMLDocument(path string, data []byte, model xmlModel) ([]lint.Diagnost
 					))
 				}
 			}
+
+			s.locate(diagnostics[before:], s.token)
 
 			// Unknown subtrees still need XML syntax checks, but no CE field checks.
 			stack = append(stack, fields)
@@ -95,7 +107,10 @@ func checkXMLDocument(path string, data []byte, model xmlModel) ([]lint.Diagnost
 			}
 
 			if fields != nil {
-				diagnostics = append(diagnostics, fields.checkAttributes(path, element)...)
+				attributes := fields.checkAttributes(path, element)
+				s.locate(attributes, s.token)
+
+				diagnostics = append(diagnostics, attributes...)
 			}
 
 		case xml.EndElement:
@@ -116,6 +131,7 @@ func checkXMLDocument(path string, data []byte, model xmlModel) ([]lint.Diagnost
 		diagnostics = append(diagnostics, newDiagnostic(
 			CodeParseUnknownRoot, path, fmt.Sprintf("unsupported XML root <%s>", root),
 		))
+		s.locate(diagnostics[len(diagnostics)-1:], s.root)
 	}
 
 	return diagnostics, nil

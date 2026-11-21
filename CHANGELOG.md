@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning][].
 
 ### Changed
 
+* Report single-file XML and JSON findings in source order with byte ranges.
+  Include indexed property paths in JSON constraint messages.
 * Match CE Editor section depths, including empty usage and value sections.
   Write signed XML masks and accept legacy unsigned masks.
 * Return an error for a missing explicit restore template

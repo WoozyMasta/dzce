@@ -21,6 +21,12 @@ Their [AnalysisResult] reports status, the count of error-severity diagnostics, 
 and returns an error only when the file cannot be read.
 Use [ValidateContentAs] or [ValidateFileAs] to select a [Kind] explicitly
 when the filename is arbitrary or would select a different format.
+Single-file findings follow source order, preserving rule order at the same offset.
+Ranges include Start and exclude End.
+Lines and byte columns start at one, and byte offsets start at zero.
+JSON constraint messages begin with a property path such as $.Objects[0].pos and point to the value.
+XML checks point to the opening tag of the affected element or enclosing record.
+Typed XML conversion failures report the decoder cursor.
 JSON decoding does not validate against generated JSON Schemas or reject unknown fields.
 
 [CEPipeline.Forward] builds areaflags.map and territory XML files

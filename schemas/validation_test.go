@@ -5,6 +5,7 @@
 package schemas
 
 import (
+	"bytes"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -171,7 +172,24 @@ func checkJSONValue(t *testing.T, kind dzce.Kind, path string, value any, want s
 	}
 
 	if len(findings) != 1 || findings[0].Code != want || findings[0].Severity != lint.SeverityWarning {
-		t.Errorf("%s %s: want one %s warning, got %+v", path, data, want, findings)
+		t.Fatalf("%s %s: want one %s warning, got %+v", path, data, want, findings)
+	}
+
+	finding := findings[0]
+	prefix := strings.ReplaceAll(path, "[]", "[0]") + ": "
+
+	if !strings.HasPrefix(finding.Message, prefix) {
+		t.Errorf("want property path %q, got %q", prefix, finding.Message)
+	}
+
+	raw, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	start, end := finding.Start.Offset, finding.End.Offset
+	if start < 0 || start >= end || end > len(data) || !bytes.Equal(data[start:end], raw) {
+		t.Errorf("%s: expected range for %s in %s, got [%d,%d)", path, raw, data, start, end)
 	}
 }
 

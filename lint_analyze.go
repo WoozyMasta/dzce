@@ -243,6 +243,7 @@ func AnalyzeLintContent(path string, data []byte) AnalysisResult {
 // validateContent checks the selected format. A nil format keeps structural
 // XML diagnostics when automatic detection cannot identify the root.
 func validateContent(format Format, normalizedPath string, data []byte) AnalysisResult {
+	s := validationSource{data: data}
 	model, isXML := format.(xmlModel)
 
 	var diagnostics []lint.Diagnostic
@@ -250,13 +251,15 @@ func validateContent(format Format, normalizedPath string, data []byte) Analysis
 	if isXML || (format == nil && strings.EqualFold(fileExt(normalizedPath), ".xml")) {
 		var err error
 
-		diagnostics, err = checkXMLDocument(normalizedPath, data, model)
+		diagnostics, err = s.checkXMLDocument(normalizedPath, model)
 		if err != nil {
 			diagnostics = append(diagnostics, newDiagnostic(
 				CodeParseInvalidXML,
 				normalizedPath,
 				fmt.Sprintf("failed to parse XML payload: %v", err),
 			))
+
+			s.locate(diagnostics[len(diagnostics)-1:], s.token)
 
 			return makeAnalysisResult(diagnostics)
 		}
@@ -296,16 +299,28 @@ func validateContent(format Format, normalizedPath string, data []byte) Analysis
 			))
 		}
 
+		failure := diagnostics[len(diagnostics)-1:]
+		if isJSONKind(kind) {
+			s.locateJSONError(failure, err)
+		} else if isXML {
+			s.locateXMLError(failure, err)
+		}
+
 		return makeAnalysisResult(diagnostics)
 	}
 
-	diagnostics = append(diagnostics, analyzeDecodedValue(normalizedPath, value)...)
+	findings := s.analyzeDecodedValue(normalizedPath, value)
+	if len(findings) > 0 && isJSONKind(format.Kind()) {
+		s.locateJSONFields(findings)
+	}
 
-	return makeAnalysisResult(diagnostics)
+	return makeAnalysisResult(append(diagnostics, findings...))
 }
 
 // makeAnalysisResult derives the result status and error count from lintkit severities.
 func makeAnalysisResult(diagnostics []lint.Diagnostic) AnalysisResult {
+	sortSourceFindings(diagnostics)
+
 	result := AnalysisResult{
 		Status:      AnalysisStatusOK,
 		Diagnostics: diagnostics,
@@ -325,34 +340,34 @@ func makeAnalysisResult(diagnostics []lint.Diagnostic) AnalysisResult {
 }
 
 // analyzeDecodedValue applies the existing kind-specific CE checks.
-func analyzeDecodedValue(path string, value any) []lint.Diagnostic {
+func (s *validationSource) analyzeDecodedValue(path string, value any) []lint.Diagnostic {
 	diagnostics := make([]lint.Diagnostic, 0, 16)
 
 	switch typed := value.(type) {
 	case *TypesFile:
-		diagnostics = append(diagnostics, analyzeTypesFile(path, typed)...)
+		diagnostics = append(diagnostics, s.analyzeTypesFile(path, typed)...)
 
 	case *EventsFile:
-		diagnostics = append(diagnostics, analyzeEventsFile(path, typed)...)
+		diagnostics = append(diagnostics, s.analyzeEventsFile(path, typed)...)
 
 	case *MessagesFile:
-		diagnostics = append(diagnostics, analyzeMessagesFile(path, typed)...)
+		diagnostics = append(diagnostics, s.analyzeMessagesFile(path, typed)...)
 
 	case *GlobalsFile:
-		diagnostics = append(diagnostics, analyzeGlobalsFile(path, typed)...)
+		diagnostics = append(diagnostics, s.analyzeGlobalsFile(path, typed)...)
 
 	case *EconomyCoreFile:
-		diagnostics = append(diagnostics, analyzeEconomyCoreFile(path, typed)...)
-		diagnostics = append(diagnostics, analyzeEconomyCoreEnums(path, typed)...)
+		diagnostics = append(diagnostics, s.analyzeEconomyCoreFile(path, typed)...)
+		diagnostics = append(diagnostics, s.analyzeEconomyCoreEnums(path, typed)...)
 
 	case *EconomyFile:
-		diagnostics = append(diagnostics, analyzeEconomyFile(path, typed)...)
+		diagnostics = append(diagnostics, s.analyzeEconomyFile(path, typed)...)
 
 	case *SpawnableTypesFile:
-		diagnostics = append(diagnostics, analyzeSpawnableTypesFile(path, typed)...)
+		diagnostics = append(diagnostics, s.analyzeSpawnableTypesFile(path, typed)...)
 
 	case *RandomPresetsFile:
-		diagnostics = append(diagnostics, analyzeRandomPresetsFile(path, typed)...)
+		diagnostics = append(diagnostics, s.analyzeRandomPresetsFile(path, typed)...)
 
 	case *GameplayFile:
 		diagnostics = append(diagnostics, analyzeGameplayFile(path, typed)...)
@@ -393,7 +408,7 @@ func lintEntityName(name string) string {
 }
 
 // analyzeTypesFile runs types.xml semantic checks.
-func analyzeTypesFile(path string, file *TypesFile) []lint.Diagnostic {
+func (s *validationSource) analyzeTypesFile(path string, file *TypesFile) []lint.Diagnostic {
 	if file == nil {
 		return nil
 	}
@@ -401,7 +416,7 @@ func analyzeTypesFile(path string, file *TypesFile) []lint.Diagnostic {
 	seen := make(map[string]struct{}, len(file.Types))
 	diagnostics := make([]lint.Diagnostic, 0, 16)
 
-	for index := range file.Types {
+	for index := range s.records("type", len(file.Types), &diagnostics) {
 		item := file.Types[index]
 		nameKey := lintEntityName(item.Name)
 
@@ -537,7 +552,7 @@ func checkTypeQuantity(
 }
 
 // analyzeEventsFile runs events.xml semantic checks.
-func analyzeEventsFile(path string, file *EventsFile) []lint.Diagnostic {
+func (s *validationSource) analyzeEventsFile(path string, file *EventsFile) []lint.Diagnostic {
 	if file == nil {
 		return nil
 	}
@@ -545,7 +560,7 @@ func analyzeEventsFile(path string, file *EventsFile) []lint.Diagnostic {
 	seen := make(map[string]struct{}, len(file.Events))
 	diagnostics := make([]lint.Diagnostic, 0, 16)
 
-	for index := range file.Events {
+	for index := range s.records("event", len(file.Events), &diagnostics) {
 		item := file.Events[index]
 		nameKey := lintEntityName(item.Name)
 
@@ -668,14 +683,14 @@ func checkEventFlag(
 }
 
 // analyzeGlobalsFile runs globals.xml semantic checks.
-func analyzeGlobalsFile(path string, file *GlobalsFile) []lint.Diagnostic {
+func (s *validationSource) analyzeGlobalsFile(path string, file *GlobalsFile) []lint.Diagnostic {
 	if file == nil {
 		return nil
 	}
 
 	diagnostics := make([]lint.Diagnostic, 0, 16)
 
-	for index := range file.Vars {
+	for index := range s.records("var", len(file.Vars), &diagnostics) {
 		item := file.Vars[index]
 		nameKey := strings.ToLower(strings.TrimSpace(item.Name))
 		rawValue := strings.TrimSpace(item.Value)
@@ -743,7 +758,7 @@ func analyzeGlobalsFile(path string, file *GlobalsFile) []lint.Diagnostic {
 }
 
 // analyzeSpawnableTypesFile runs cfgspawnabletypes.xml semantic checks.
-func analyzeSpawnableTypesFile(
+func (s *validationSource) analyzeSpawnableTypesFile(
 	path string,
 	file *SpawnableTypesFile,
 ) []lint.Diagnostic {
@@ -753,7 +768,7 @@ func analyzeSpawnableTypesFile(
 
 	diagnostics := make([]lint.Diagnostic, 0, 16)
 
-	for index := range file.Types {
+	for index := range s.records("type", len(file.Types), &diagnostics) {
 		item := file.Types[index]
 
 		if item.Damage != nil {
@@ -837,7 +852,7 @@ func analyzeSpawnableTypesFile(
 }
 
 // analyzeRandomPresetsFile runs cfgrandompresets.xml semantic checks.
-func analyzeRandomPresetsFile(path string, file *RandomPresetsFile) []lint.Diagnostic {
+func (s *validationSource) analyzeRandomPresetsFile(path string, file *RandomPresetsFile) []lint.Diagnostic {
 	if file == nil {
 		return nil
 	}
@@ -845,18 +860,18 @@ func analyzeRandomPresetsFile(path string, file *RandomPresetsFile) []lint.Diagn
 	diagnostics := make([]lint.Diagnostic, 0, 8)
 	diagnostics = append(
 		diagnostics,
-		checkRandomPresetGroup(path, "cargo", file.Cargo)...,
+		s.checkRandomPresetGroup(path, "cargo", file.Cargo)...,
 	)
 	diagnostics = append(
 		diagnostics,
-		checkRandomPresetGroup(path, "attachments", file.Attachments)...,
+		s.checkRandomPresetGroup(path, "attachments", file.Attachments)...,
 	)
 
 	return diagnostics
 }
 
 // checkRandomPresetGroup validates one random preset group.
-func checkRandomPresetGroup(
+func (s *validationSource) checkRandomPresetGroup(
 	path string,
 	group string,
 	presets []RandomPreset,
@@ -864,7 +879,7 @@ func checkRandomPresetGroup(
 	seen := make(map[string]struct{}, len(presets))
 	diagnostics := make([]lint.Diagnostic, 0, 4)
 
-	for index := range presets {
+	for index := range s.records(group, len(presets), &diagnostics) {
 		preset := &presets[index]
 		nameKey := strings.ToLower(strings.TrimSpace(preset.Name))
 
@@ -1157,7 +1172,7 @@ func checkGlobalsRange(
 }
 
 // analyzeEconomyCoreFile checks duplicate default names in economycore.
-func analyzeEconomyCoreFile(path string, file *EconomyCoreFile) []lint.Diagnostic {
+func (s *validationSource) analyzeEconomyCoreFile(path string, file *EconomyCoreFile) []lint.Diagnostic {
 	if file == nil || file.Defaults == nil || len(file.Defaults.Defaults) == 0 {
 		return nil
 	}
@@ -1166,7 +1181,7 @@ func analyzeEconomyCoreFile(path string, file *EconomyCoreFile) []lint.Diagnosti
 	parsed := make(map[string]float64, len(file.Defaults.Defaults))
 	diagnostics := make([]lint.Diagnostic, 0, 8)
 
-	for index := range file.Defaults.Defaults {
+	for index := range s.records("default", len(file.Defaults.Defaults), &diagnostics) {
 		name := file.Defaults.Defaults[index].Name
 		value := file.Defaults.Defaults[index].Value
 		nameKey := strings.ToLower(strings.TrimSpace(name))
@@ -1215,7 +1230,10 @@ func analyzeEconomyCoreFile(path string, file *EconomyCoreFile) []lint.Diagnosti
 		)
 	}
 
-	diagnostics = append(diagnostics, checkEconomyCoreDefaultWindow(path, parsed)...)
+	window := checkEconomyCoreDefaultWindow(path, parsed)
+	s.locate(window, s.root)
+
+	diagnostics = append(diagnostics, window...)
 
 	return diagnostics
 }
@@ -1340,7 +1358,7 @@ func checkEconomyCoreDefaultWindow(
 }
 
 // analyzeEconomyFile checks required sections and canonical 0/1 section flags.
-func analyzeEconomyFile(path string, file *EconomyFile) []lint.Diagnostic {
+func (s *validationSource) analyzeEconomyFile(path string, file *EconomyFile) []lint.Diagnostic {
 	if file == nil {
 		return nil
 	}
@@ -1369,14 +1387,17 @@ func analyzeEconomyFile(path string, file *EconomyFile) []lint.Diagnostic {
 				path,
 				fmt.Sprintf("economy section <%s> is missing", section.name),
 			))
+			s.locate(diagnostics[len(diagnostics)-1:], s.root)
 
 			continue
 		}
 
-		diagnostics = append(
-			diagnostics,
-			checkEconomySectionFlags(path, section.name, section.item)...,
-		)
+		flags := checkEconomySectionFlags(path, section.name, section.item)
+		if rows := s.rows[section.name]; len(rows) > 0 {
+			s.locate(flags, rows[len(rows)-1])
+		}
+
+		diagnostics = append(diagnostics, flags...)
 	}
 
 	return diagnostics

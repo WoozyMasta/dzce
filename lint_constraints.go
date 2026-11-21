@@ -13,13 +13,13 @@ import (
 )
 
 // analyzeMessagesFile validates numeric and enum constraints for message entries.
-func analyzeMessagesFile(path string, file *MessagesFile) []lint.Diagnostic {
+func (s *validationSource) analyzeMessagesFile(path string, file *MessagesFile) []lint.Diagnostic {
 	if file == nil {
 		return nil
 	}
 
 	diagnostics := make([]lint.Diagnostic, 0, len(file.Messages))
-	for index := range file.Messages {
+	for index := range s.records("message", len(file.Messages), &diagnostics) {
 		message := &file.Messages[index]
 		fieldPrefix := fmt.Sprintf("message[%d]", index)
 		diagnostics = append(diagnostics, checkIntRange(
@@ -208,13 +208,13 @@ func checkPlaybackSettings(path string, settings *BunkerBroadcastPlaybackSetting
 }
 
 // analyzeEconomyCoreEnums validates string enums declared by economycore models.
-func analyzeEconomyCoreEnums(path string, file *EconomyCoreFile) []lint.Diagnostic {
+func (s *validationSource) analyzeEconomyCoreEnums(path string, file *EconomyCoreFile) []lint.Diagnostic {
 	if file == nil || file.Classes == nil {
 		return nil
 	}
 
 	diagnostics := make([]lint.Diagnostic, 0, len(file.Classes.RootClasses)*2)
-	for index := range file.Classes.RootClasses {
+	for index := range s.records("rootclass", len(file.Classes.RootClasses), &diagnostics) {
 		class := &file.Classes.RootClasses[index]
 		prefix := fmt.Sprintf("classes.rootclass[%d]", index)
 		diagnostics = append(diagnostics, checkStringEnum(
@@ -240,7 +240,7 @@ func analyzeGameplayGearPresetsFile(path string, presets *GameplayGearPresetsFil
 	diagnostics := make([]lint.Diagnostic, 0, len(*presets))
 	for presetIndex := range *presets {
 		preset := &(*presets)[presetIndex]
-		prefix := fmt.Sprintf("presets[%d]", presetIndex)
+		prefix := fmt.Sprintf("[%d]", presetIndex)
 		diagnostics = append(diagnostics, checkIntRange(
 			path, prefix+".spawnWeight", preset.SpawnWeight, 1, 0, false,
 		)...)
@@ -335,7 +335,7 @@ func analyzePlayerRestrictedAreaFile(path string, file *PlayerRestrictedAreaFile
 		field := fmt.Sprintf("PRABoxes[%d]", i)
 		if len(box) != 3 {
 			diagnostics = append(diagnostics, newDiagnostic(
-				CodeValidateInvalidLength, path, field+" requires size, rotation and position",
+				CodeValidateInvalidLength, path, field+": requires size, rotation and position",
 			))
 		}
 
@@ -346,7 +346,7 @@ func analyzePlayerRestrictedAreaFile(path string, file *PlayerRestrictedAreaFile
 		field := fmt.Sprintf("PRAPolygons[%d]", i)
 		if len(polygon) < 3 {
 			diagnostics = append(diagnostics, newDiagnostic(
-				CodeValidateInvalidLength, path, field+" requires at least three points",
+				CodeValidateInvalidLength, path, field+": requires at least three points",
 			))
 		}
 
@@ -364,7 +364,7 @@ func checkCoordinateRows(path, field string, rows [][]float64, width int) []lint
 		if len(row) != width {
 			diagnostics = append(diagnostics, newDiagnostic(
 				CodeValidateInvalidLength, path,
-				fmt.Sprintf("%s[%d] has %d coordinates, want %d", field, i, len(row), width),
+				fmt.Sprintf("%s[%d]: has %d coordinates, want %d", field, i, len(row), width),
 			))
 		}
 	}
@@ -455,7 +455,7 @@ func checkOptionalArrayLength(path string, field string, values []float64, expec
 	return []lint.Diagnostic{newDiagnostic(
 		CodeValidateInvalidLength,
 		path,
-		fmt.Sprintf("%s has %d values, want 0 or exactly %d", field, len(values), expected),
+		fmt.Sprintf("%s: has %d values, want 0 or exactly %d", field, len(values), expected),
 	)}
 }
 
@@ -597,7 +597,7 @@ func checkIntRange(
 	return []lint.Diagnostic{newDiagnostic(
 		CodeValidateInvalidIntRange,
 		path,
-		fmt.Sprintf("%s=%d is outside allowed range %s", field, *value, constraint),
+		fmt.Sprintf("%s: %d is outside allowed range %s", field, *value, constraint),
 	)}
 }
 
@@ -625,7 +625,7 @@ func checkFloatRange(
 	return []lint.Diagnostic{newDiagnostic(
 		CodeValidateNumericRange,
 		path,
-		fmt.Sprintf("%s=%v is outside allowed range %s", field, *value, constraint),
+		fmt.Sprintf("%s: %v is outside allowed range %s", field, *value, constraint),
 	)}
 }
 
@@ -642,7 +642,7 @@ func checkIntEnum(path string, field string, value *int, allowed ...int) []lint.
 	return []lint.Diagnostic{newDiagnostic(
 		CodeValidateUnknownEnum,
 		path,
-		fmt.Sprintf("%s=%d is not one of %v", field, *value, allowed),
+		fmt.Sprintf("%s: %d is not one of %v", field, *value, allowed),
 	)}
 }
 
@@ -673,7 +673,7 @@ func checkStringLength(path string, field string, value string, minimum int, max
 	return []lint.Diagnostic{newDiagnostic(
 		CodeValidateInvalidLength,
 		path,
-		fmt.Sprintf("%s has %d characters, want %d..%d", field, length, minimum, maximum),
+		fmt.Sprintf("%s: has %d characters, want %d..%d", field, length, minimum, maximum),
 	)}
 }
 
@@ -686,6 +686,6 @@ func checkArrayLength(path string, field string, values []float64, expected int)
 	return []lint.Diagnostic{newDiagnostic(
 		CodeValidateInvalidLength,
 		path,
-		fmt.Sprintf("%s has %d values, want exactly %d", field, len(values), expected),
+		fmt.Sprintf("%s: has %d values, want exactly %d", field, len(values), expected),
 	)}
 }
