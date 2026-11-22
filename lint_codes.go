@@ -66,6 +66,9 @@ const (
 
 	// CodeValidateXMLNameCase reports CE names ignored due to incorrect XML casing.
 	CodeValidateXMLNameCase lint.Code = 2008
+
+	// CodeValidateBroadcastTime reports a four-character time outside the HHMM clock format.
+	CodeValidateBroadcastTime lint.Code = 2009
 )
 
 const (

@@ -56,6 +56,8 @@ and this project adheres to [Semantic Versioning][].
   and multiple roots even in unrecognized XML documents.
 * Report missing or blank XML identifiers in class roots, named references,
   flag aliases, event and spawn groups, event children and map includes.
+* Warn about invalid HHMM times in bunker broadcast schedules.
+  Allow omitted endpoints and windows that cross midnight.
 * Encode weather toggles as JSON integers and accept
   both numeric values and legacy strings when decoding.
 * Check damage bounds on nested spawnable and random preset items.

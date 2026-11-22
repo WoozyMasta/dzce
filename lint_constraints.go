@@ -7,6 +7,8 @@ package dzce
 import (
 	"fmt"
 	"slices"
+	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/woozymasta/lintkit/lint"
@@ -119,8 +121,8 @@ func analyzeGameplayFile(path string, file *GameplayFile) []lint.Diagnostic {
 	return diagnostics
 }
 
-// analyzeBunkerBroadcastFile validates bunker settings and proxy coordinates.
-func analyzeBunkerBroadcastFile(path string, file *BunkerBroadcastFile) []lint.Diagnostic {
+// analyzeBunkerBroadcastFile validates bunker settings, broadcast periods and proxy coordinates.
+func (s *validationSource) analyzeBunkerBroadcastFile(path string, file *BunkerBroadcastFile) []lint.Diagnostic {
 	if file == nil {
 		return nil
 	}
@@ -146,14 +148,16 @@ func analyzeBunkerBroadcastFile(path string, file *BunkerBroadcastFile) []lint.D
 			path, "schedulerSettings.reportInterval", settings.ReportInterval, 1, 120, true,
 		)...)
 
+		empty := s.emptyJSONStrings()
+
 		for index := range settings.Periods {
 			period := &settings.Periods[index]
 			prefix := fmt.Sprintf("schedulerSettings.periods[%d]", index)
-			diagnostics = append(diagnostics, checkStringLength(
-				path, prefix+".startTime", period.StartTime, 4, 4,
+			diagnostics = append(diagnostics, checkBroadcastTime(
+				path, prefix+".startTime", period.StartTime, empty,
 			)...)
-			diagnostics = append(diagnostics, checkStringLength(
-				path, prefix+".endTime", period.EndTime, 4, 4,
+			diagnostics = append(diagnostics, checkBroadcastTime(
+				path, prefix+".endTime", period.EndTime, empty,
 			)...)
 		}
 	}
@@ -659,21 +663,26 @@ func checkStringEnum(path string, field string, value string, allowed ...string)
 	)}
 }
 
-// checkStringLength reports a present string outside inclusive rune-count bounds.
-func checkStringLength(path string, field string, value string, minimum int, maximum int) []lint.Diagnostic {
-	if value == "" {
+// checkBroadcastTime checks each endpoint independently because periods may cross midnight.
+func checkBroadcastTime(path, field, value string, empty map[string]bool) []lint.Diagnostic {
+	if value == "" && !empty[strings.ToLower("$."+field)] {
 		return nil
 	}
 
-	length := utf8.RuneCountInString(value)
-	if length >= minimum && length <= maximum {
+	if length := utf8.RuneCountInString(value); length != 4 {
+		return []lint.Diagnostic{newDiagnostic(
+			CodeValidateInvalidLength, path,
+			fmt.Sprintf("%s: has %d characters, want 4", field, length),
+		)}
+	}
+
+	if _, err := time.Parse("1504", value); err == nil {
 		return nil
 	}
 
 	return []lint.Diagnostic{newDiagnostic(
-		CodeValidateInvalidLength,
-		path,
-		fmt.Sprintf("%s: has %d characters, want %d..%d", field, length, minimum, maximum),
+		CodeValidateBroadcastTime, path,
+		fmt.Sprintf("%s: %q is not a valid HHMM time", field, value),
 	)}
 }
 

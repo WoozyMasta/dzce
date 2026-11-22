@@ -14,6 +14,24 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
+// emptyJSONStrings distinguishes explicit empty strings from omitted fields
+// when both decode to the same Go string. Omitted broadcast times use game defaults.
+func (s *validationSource) emptyJSONStrings() map[string]bool {
+	if !bytes.Contains(s.data, []byte(`""`)) {
+		return nil
+	}
+
+	empty := make(map[string]bool)
+
+	s.walkJSON(func(path []byte, span sourceSpan) {
+		if string(s.data[span.start:span.end]) == `""` {
+			empty[strings.ToLower(string(path))] = true
+		}
+	})
+
+	return empty
+}
+
 // locateJSONFields resolves the canonical "field: detail" prefix produced by the constraint checks.
 // Scan only documents with findings and keep only requested paths.
 func (s *validationSource) locateJSONFields(findings []lint.Diagnostic) {

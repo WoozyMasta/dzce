@@ -373,7 +373,7 @@ func (s *validationSource) analyzeDecodedValue(path string, value any) []lint.Di
 		diagnostics = append(diagnostics, analyzeGameplayFile(path, typed)...)
 
 	case *BunkerBroadcastFile:
-		diagnostics = append(diagnostics, analyzeBunkerBroadcastFile(path, typed)...)
+		diagnostics = append(diagnostics, s.analyzeBunkerBroadcastFile(path, typed)...)
 
 	case *EffectAreaFile:
 		diagnostics = append(diagnostics, analyzeEffectAreaFile(path, typed)...)

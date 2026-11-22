@@ -120,6 +120,16 @@ var diagnosticCatalog = []lint.CodeSpec{
 	),
 	withDescription(
 		lint.WarningCodeSpec(
+			CodeValidateBroadcastTime,
+			ScopeValidate,
+			"broadcast-time",
+			"invalid broadcast time",
+		),
+		"Use four ASCII digits for startTime and endTime, with hours from 00 to 23 "+
+			"and minutes from 00 to 59. Broadcast windows may cross midnight.",
+	),
+	withDescription(
+		lint.WarningCodeSpec(
 			CodeTypesDuplicateName,
 			ScopeSemantic,
 			"types-duplicate-name",

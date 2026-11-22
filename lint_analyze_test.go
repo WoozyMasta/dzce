@@ -11,6 +11,65 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
+// TestBroadcastTimes checks clock boundaries, overnight windows and omitted defaults.
+func TestBroadcastTimes(t *testing.T) {
+	t.Parallel()
+
+	const content = `{"schedulerSettings":{"periods":[
+		{}, {"startTime":"0000"}, {"endTime":"2359"},
+		{"startTime":"1745","endTime":"0600"},
+		{"startTime":"0959","endTime":"1000"}
+	]}}`
+
+	result := ValidateContent("cfgbunkerbroadcast.json", []byte(content))
+	if result.Status != AnalysisStatusOK || len(result.Diagnostics) != 0 {
+		t.Fatalf("unexpected broadcast diagnostics: %+v", result)
+	}
+}
+
+// TestInvalidBroadcastTimes checks one warning per invalid field in source order.
+func TestInvalidBroadcastTimes(t *testing.T) {
+	t.Parallel()
+
+	const content = `{"schedulerSettings":{"periods":[
+		{"endTime":"2400","startTime":"1260"},
+		{"startTime":"0a00","endTime":"１２３４"},
+		{"startTime":"","endTime":"12345"},
+		{"endTime":" 700","startTime":"700"}
+	]}}`
+
+	want := []struct {
+		field string
+		value string
+		code  string
+	}{
+		{field: "[0].endTime", value: "2400", code: "DZCE2009"},
+		{field: "[0].startTime", value: "1260", code: "DZCE2009"},
+		{field: "[1].startTime", value: "0a00", code: "DZCE2009"},
+		{field: "[1].endTime", value: "１２３４", code: "DZCE2009"},
+		{field: "[2].startTime", value: "", code: "DZCE2007"},
+		{field: "[2].endTime", value: "12345", code: "DZCE2007"},
+		{field: "[3].endTime", value: " 700", code: "DZCE2009"},
+		{field: "[3].startTime", value: "700", code: "DZCE2007"},
+	}
+
+	result := ValidateContentAs(KindBunkerBroadcast, "schedule.json", []byte(content))
+	if result.Status != AnalysisStatusOK || result.ErrorCount != 0 || len(result.Diagnostics) != len(want) {
+		t.Fatalf("want %d broadcast warnings, got %+v", len(want), result)
+	}
+
+	for i, expected := range want {
+		d := &result.Diagnostics[i]
+		prefix := "$.schedulerSettings.periods" + expected.field + ": "
+
+		if d.Code != expected.code || d.Severity != lint.SeverityWarning ||
+			!strings.HasPrefix(d.Message, prefix) ||
+			content[d.Start.Offset:d.End.Offset] != `"`+expected.value+`"` {
+			t.Errorf("want %s for %s, got %+v", expected.code, expected.field, d)
+		}
+	}
+}
+
 // TestAnalyzeLintContentUnknownRoot checks the diagnostic for an unrecognized XML root.
 func TestAnalyzeLintContentUnknownRoot(t *testing.T) {
 	t.Parallel()

@@ -5,7 +5,7 @@
 
 This document contains the current registry of lint rules.
 
-Total rules: 42.
+Total rules: 43.
 
 ## dzce
 
@@ -572,6 +572,7 @@ Codes:
 [DZCE2006](#dzce2006),
 [DZCE2007](#dzce2007),
 [DZCE2008](#dzce2008),
+[DZCE2009](#dzce2009),
 
 #### `DZCE2001`
 
@@ -679,4 +680,18 @@ Incorrect XML name casing
 | Rule ID | `dzce.validate.xml-name-case` |
 | Scope | `validate` |
 | Severity | `error` |
+| Enabled | `true` (implicit) |
+
+#### `DZCE2009`
+
+Invalid broadcast time
+
+> Use four ASCII digits for startTime and endTime, with hours from 00 to 23
+> and minutes from 00 to 59. Broadcast windows may cross midnight.
+
+| Field | Value |
+| --- | --- |
+| Rule ID | `dzce.validate.broadcast-time` |
+| Scope | `validate` |
+| Severity | `warning` |
 | Enabled | `true` (implicit) |
