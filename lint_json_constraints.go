@@ -5,7 +5,6 @@
 package dzce
 
 import (
-	"encoding/json"
 	"fmt"
 	"reflect"
 	"strconv"
@@ -100,12 +99,7 @@ func (s *validationSource) analyzeJSON(path string, value any, check *jsonCheck)
 
 	instance := check.project(reflect.ValueOf(value), "$", "$", empty)
 
-	raw, err := json.Marshal(instance)
-	if err != nil {
-		return []lint.Diagnostic{newDiagnostic(CodeParseInvalidContent, path, err.Error())}
-	}
-
-	violations, err := check.validator.ValidateJSON(raw, structuralKeywords)
+	violations, err := check.validator.Validate(instance, structuralKeywords)
 	if err != nil {
 		return []lint.Diagnostic{newDiagnostic(CodeParseInvalidContent, path, err.Error())}
 	}
@@ -168,23 +162,34 @@ func (c *jsonCheck) project(v reflect.Value, pattern, path string, empty map[str
 				continue
 			}
 
-			obj[name] = c.project(field, child, path+"."+name, empty)
+			childPath := ""
+			if empty != nil {
+				childPath = path + "." + name
+			}
+
+			obj[name] = c.project(field, child, childPath, empty)
 		}
 
 		return obj
 
 	case reflect.Slice:
-		if v.Type().Elem().Kind() != reflect.Struct && v.Type().Elem().Kind() != reflect.Slice {
-			if v.IsNil() {
-				return []any{}
-			}
-
-			return v.Interface()
-		}
-
 		items := make([]any, v.Len())
+		child := pattern + "[]"
+
 		for i := range items {
-			items[i] = c.project(v.Index(i), pattern+"[]", fmt.Sprintf("%s[%d]", path, i), empty)
+			item := v.Index(i)
+			switch item.Kind() {
+			case reflect.Struct, reflect.Slice:
+				childPath := ""
+				if empty != nil {
+					childPath = fmt.Sprintf("%s[%d]", path, i)
+				}
+
+				items[i] = c.project(item, child, childPath, empty)
+
+			default:
+				items[i] = item.Interface()
+			}
 		}
 
 		return items
