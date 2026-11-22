@@ -80,8 +80,7 @@ func TestEmbeddedSchemaKeywordsAreModeled(t *testing.T) {
 // schemaKeywordFields returns JSON property names declared by a struct.
 func schemaKeywordFields(structType reflect.Type) map[string]struct{} {
 	keywords := make(map[string]struct{}, structType.NumField())
-	for index := range structType.NumField() {
-		field := structType.Field(index)
+	for field := range structType.Fields() {
 		keyword, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 
 		if keyword == "" || keyword == "-" {

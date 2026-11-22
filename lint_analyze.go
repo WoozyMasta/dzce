@@ -309,9 +309,15 @@ func validateContent(format Format, normalizedPath string, data []byte) Analysis
 		return makeAnalysisResult(diagnostics)
 	}
 
-	findings := s.analyzeDecodedValue(normalizedPath, value)
-	if len(findings) > 0 && isJSONKind(format.Kind()) {
-		s.locateJSONFields(findings)
+	var findings []lint.Diagnostic
+
+	if load := jsonChecks[format.Kind()]; load != nil {
+		findings = s.analyzeJSON(normalizedPath, value, load())
+		if len(findings) > 0 {
+			s.locateJSONFields(findings)
+		}
+	} else {
+		findings = s.analyzeDecodedValue(normalizedPath, value)
 	}
 
 	return makeAnalysisResult(append(diagnostics, findings...))
@@ -368,27 +374,6 @@ func (s *validationSource) analyzeDecodedValue(path string, value any) []lint.Di
 
 	case *RandomPresetsFile:
 		diagnostics = append(diagnostics, s.analyzeRandomPresetsFile(path, typed)...)
-
-	case *GameplayFile:
-		diagnostics = append(diagnostics, analyzeGameplayFile(path, typed)...)
-
-	case *BunkerBroadcastFile:
-		diagnostics = append(diagnostics, s.analyzeBunkerBroadcastFile(path, typed)...)
-
-	case *EffectAreaFile:
-		diagnostics = append(diagnostics, analyzeEffectAreaFile(path, typed)...)
-
-	case *PlayerRestrictedAreaFile:
-		diagnostics = append(diagnostics, analyzePlayerRestrictedAreaFile(path, typed)...)
-
-	case *UndergroundTriggersFile:
-		diagnostics = append(diagnostics, analyzeUndergroundTriggersFile(path, typed)...)
-
-	case *ObjectSpawnerFile:
-		diagnostics = append(diagnostics, analyzeObjectSpawnerFile(path, typed)...)
-
-	case *GameplayGearPresetsFile:
-		diagnostics = append(diagnostics, analyzeGameplayGearPresetsFile(path, typed)...)
 
 	default:
 		return diagnostics
@@ -1549,21 +1534,7 @@ func isBoolToken(value string) bool {
 
 // isJSONKind reports whether one CE kind is JSON-based.
 func isJSONKind(kind Kind) bool {
-	switch kind {
-	case
-		KindUndergroundTriggers,
-		KindEffectArea,
-		KindGameplay,
-		KindBunkerBroadcast,
-		KindExternalLocks,
-		KindGameplayGearPresets,
-		KindObjectSpawner,
-		KindPlayerRestrictedArea:
-		return true
-
-	default:
-		return false
-	}
+	return jsonChecks[kind] != nil
 }
 
 // fileExt extracts file extension from path in lower-level helper style.

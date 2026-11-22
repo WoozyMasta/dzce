@@ -44,13 +44,7 @@ func (s *validationSource) locateJSONFields(findings []lint.Diagnostic) {
 			continue
 		}
 
-		root := "$."
-		if strings.HasPrefix(field, "[") {
-			root = "$"
-		}
-
-		findings[i].Message = root + findings[i].Message
-		key := strings.ToLower(root + field)
+		key := strings.ToLower(field)
 		targets[key] = append(targets[key], i)
 		longest = max(longest, len(key))
 	}

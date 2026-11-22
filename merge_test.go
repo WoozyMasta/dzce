@@ -392,7 +392,7 @@ func TestMergeTypesValueOverridesByName(t *testing.T) {
 		Types: []TypeDef{
 			{
 				Name:    "AK101",
-				Nominal: intPtr(2),
+				Nominal: new(2),
 				Usages:  []NamedRef{{Name: "Military"}},
 				Tags:    []NamedRef{{Name: "shelves"}},
 			},
@@ -402,7 +402,7 @@ func TestMergeTypesValueOverridesByName(t *testing.T) {
 		Types: []TypeDef{
 			{
 				Name:    "AK101",
-				Nominal: intPtr(8),
+				Nominal: new(8),
 				Usages:  []NamedRef{{Name: "Police"}},
 			},
 		},
@@ -443,7 +443,7 @@ func TestMergeSpawnableTypesValueOverridesByName(t *testing.T) {
 				Name:    "FirstAidKit",
 				Hoarder: &EmptyElement{},
 				Tags:    []NamedRef{{Name: "medical"}},
-				Cargo:   []SpawnableCargo{{Chance: floatPtr(1)}},
+				Cargo:   []SpawnableCargo{{Chance: new(1.0)}},
 				Attachments: []SpawnableAttachment{
 					{Items: []SpawnableItem{{Name: "BandageDressing"}}},
 				},
@@ -455,9 +455,9 @@ func TestMergeSpawnableTypesValueOverridesByName(t *testing.T) {
 			{
 				Name:        "FirstAidKit",
 				Unique:      &EmptyElement{},
-				Cargo:       []SpawnableCargo{{Chance: floatPtr(0.5)}},
+				Cargo:       []SpawnableCargo{{Chance: new(0.5)}},
 				Tags:        []NamedRef{{Name: "shelves"}},
-				Damage:      &SpawnableMinMax{Min: floatPtr(0), Max: floatPtr(0.2)},
+				Damage:      &SpawnableMinMax{Min: new(0.0), Max: new(0.2)},
 				Attachments: []SpawnableAttachment{},
 			},
 		},
@@ -503,7 +503,7 @@ func TestMergeEventsValueMergesChildren(t *testing.T) {
 				Name: "Loot",
 				Children: &EventChildren{
 					Children: []EventChild{
-						{Type: "TypeA", Min: intPtr(100), Max: intPtr(0)},
+						{Type: "TypeA", Min: new(100), Max: new(0)},
 					},
 				},
 			},
@@ -515,8 +515,8 @@ func TestMergeEventsValueMergesChildren(t *testing.T) {
 				Name: "Loot",
 				Children: &EventChildren{
 					Children: []EventChild{
-						{Type: "TypeA", Min: intPtr(50)},
-						{Type: "TypeB", Min: intPtr(25)},
+						{Type: "TypeA", Min: new(50)},
+						{Type: "TypeB", Min: new(25)},
 					},
 				},
 			},
@@ -568,14 +568,4 @@ func TestMergeGlobalsValueTypeConflict(t *testing.T) {
 	if !errors.Is(err, ErrMergeConflict) {
 		t.Fatalf("error = %v, want ErrMergeConflict", err)
 	}
-}
-
-// intPtr returns pointer for test int literals.
-func intPtr(value int) *int {
-	return &value
-}
-
-// floatPtr returns pointer for test float literals.
-func floatPtr(value float64) *float64 {
-	return &value
 }

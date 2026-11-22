@@ -100,9 +100,7 @@ func sortSourceFindings(findings []lint.Diagnostic) {
 
 // locateXMLError points to the decoder cursor when a well-formed value fails typed decoding.
 func (s *validationSource) locateXMLError(failure []lint.Diagnostic, err error) {
-	var decode *xmlDecodeError
-
-	if errors.As(err, &decode) {
+	if decode, ok := errors.AsType[*xmlDecodeError](err); ok {
 		s.locate(failure, sourceSpan{start: decode.offset, end: decode.offset})
 	}
 }

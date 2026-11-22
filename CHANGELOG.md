@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning][].
 
 ### Added
 
+* Add `FieldSchema.NumericBounds` for exact numeric limits,
+  including signed 64-bit network IDs.
+  Refresh weather and underground trigger schemas.
 * Add `ValidateContentAs` and `ValidateFileAs` to validate CE data
   with an explicit kind regardless of the filename.
 * Preserve effect area ring, layer and modifier settings,
@@ -31,6 +34,9 @@ and this project adheres to [Semantic Versioning][].
 
 ### Changed
 
+* Require Go 1.26 and use `schemadoc/constraints`
+  for structural JSON diagnostics.
+  Preserve CE-specific checks, codes and source locations.
 * Report single-file XML and JSON findings in source order with byte ranges.
   Include indexed property paths in JSON constraint messages.
 * Match CE Editor section depths, including empty usage and value sections.

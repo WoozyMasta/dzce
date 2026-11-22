@@ -13,6 +13,13 @@ import (
 	"unicode"
 )
 
+// NumericBounds returns the original inclusive bounds without float64 rounding.
+// An empty number indicates an absent bound. Edits to Minimum or Maximum
+// on a returned field do not change the original schema literals.
+func (field *FieldSchema) NumericBounds() (minimum, maximum json.Number) {
+	return field.minimumLiteral, field.maximumLiteral
+}
+
 // fieldLiteralMatchScore matches aliases without fuzzy subsequence matching.
 func fieldLiteralMatchScore(query string, field *Field) (int, bool) {
 	const (
@@ -302,17 +309,19 @@ func fieldSchemaFromNode(
 	}
 
 	fieldSchema := FieldSchema{
-		Description: node.Description,
-		Type:        schemaTypeName(node, definitions),
-		Enum:        cloneSchemaValues(node.Enum),
-		Default:     cloneSchemaValue(node.Default),
-		Examples:    cloneSchemaValues(node.Examples),
-		Minimum:     cloneFloat64(node.Minimum),
-		Maximum:     cloneFloat64(node.Maximum),
-		MinLength:   cloneUint64(node.MinLength),
-		MaxLength:   cloneUint64(node.MaxLength),
-		MinItems:    cloneUint64(node.MinItems),
-		MaxItems:    cloneUint64(node.MaxItems),
+		Description:    node.Description,
+		Type:           schemaTypeName(node, definitions),
+		Enum:           cloneSchemaValues(node.Enum),
+		Default:        cloneSchemaValue(node.Default),
+		Examples:       cloneSchemaValues(node.Examples),
+		Minimum:        approximateBound(node.Minimum),
+		Maximum:        approximateBound(node.Maximum),
+		minimumLiteral: node.Minimum,
+		maximumLiteral: node.Maximum,
+		MinLength:      cloneUint64(node.MinLength),
+		MaxLength:      cloneUint64(node.MaxLength),
+		MinItems:       cloneUint64(node.MinItems),
+		MaxItems:       cloneUint64(node.MaxItems),
 	}
 	if reference, ok := strings.CutPrefix(node.Ref, "#/$defs/"); ok {
 		fieldSchema.Reference = reference
@@ -371,10 +380,12 @@ func mergeFieldSchema(local, referenced *FieldSchema) {
 
 	if local.Minimum != nil {
 		referenced.Minimum = local.Minimum
+		referenced.minimumLiteral = local.minimumLiteral
 	}
 
 	if local.Maximum != nil {
 		referenced.Maximum = local.Maximum
+		referenced.maximumLiteral = local.maximumLiteral
 	}
 
 	if local.MinLength != nil {
@@ -435,13 +446,16 @@ func cloneSchemaValue(value any) any {
 	}
 }
 
-// cloneFloat64 returns an independent copy of an optional numeric bound.
-func cloneFloat64(value *float64) *float64 {
-	if value == nil {
+// approximateBound retains the original float64 lookup API for embedded schemas.
+func approximateBound(value json.Number) *float64 {
+	if value == "" {
 		return nil
 	}
 
-	cloned := *value
+	cloned, err := value.Float64()
+	if err != nil {
+		return nil
+	}
 
 	return &cloned
 }

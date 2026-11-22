@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 WoozyMasta
 // Source: https://github.com/woozymasta/dzce
 
-package schemas
+package schemas_test
 
 import (
 	"bytes"
@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/woozymasta/dzce"
+	"github.com/woozymasta/dzce/schemas"
 	"github.com/woozymasta/lintkit/lint"
 )
 
@@ -30,12 +31,12 @@ func TestJSONValidationBoundaries(t *testing.T) {
 		{name: "gameplay-gear-presets", kind: dzce.KindGameplayGearPresets, constraints: 6},
 		{name: "object-spawner", kind: dzce.KindObjectSpawner, constraints: 4},
 		{name: "player-restricted-area", kind: dzce.KindPlayerRestrictedArea, constraints: 10},
-		{name: "underground-triggers", kind: dzce.KindUndergroundTriggers, constraints: 14},
+		{name: "underground-triggers", kind: dzce.KindUndergroundTriggers, constraints: 16},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			fields, err := fieldsForSchema(test.name, true)
+			fields, err := schemas.NestedFieldsForTest(test.name)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -58,7 +59,7 @@ func TestJSONValidationBoundaries(t *testing.T) {
 }
 
 // checkJSONBoundaries exercises both sides of each inclusive limit and every allowed enum value.
-func checkJSONBoundaries(t *testing.T, kind dzce.Kind, path string, node *FieldSchema) int {
+func checkJSONBoundaries(t *testing.T, kind dzce.Kind, path string, node *schemas.FieldSchema) int {
 	t.Helper()
 
 	count := 0
@@ -76,12 +77,18 @@ func checkJSONBoundaries(t *testing.T, kind dzce.Kind, path string, node *FieldS
 		rangeCode = dzce.CodeValidateInvalidIntRange
 	}
 
-	if lower := node.Minimum; lower != nil {
-		check("minimum", *lower, *lower-1, rangeCode)
-	}
+	if kind == dzce.KindUndergroundTriggers && path == "$.Triggers[].ParentNetworkId[]" {
+		checkNetworkIDBounds(t, kind, path, node)
 
-	if upper := node.Maximum; upper != nil {
-		check("maximum", *upper, *upper+1, rangeCode)
+		count += 2
+	} else {
+		if lower := node.Minimum; lower != nil {
+			check("minimum", *lower, *lower-1, rangeCode)
+		}
+
+		if upper := node.Maximum; upper != nil {
+			check("maximum", *upper, *upper+1, rangeCode)
+		}
 	}
 
 	if len(node.Enum) > 0 {
@@ -124,6 +131,30 @@ func checkJSONBoundaries(t *testing.T, kind dzce.Kind, path string, node *FieldS
 	return count
 }
 
+// checkNetworkIDBounds distinguishes decoder overflow from CE range warnings.
+func checkNetworkIDBounds(t *testing.T, kind dzce.Kind, path string, node *schemas.FieldSchema) {
+	t.Helper()
+
+	lower, upper := node.NumericBounds()
+	if lower != "-9223372036854775808" || upper != "9223372036854775807" {
+		t.Fatalf("unexpected int64 limits %s..%s", lower, upper)
+	}
+
+	for _, test := range []struct {
+		keyword  string
+		valid    json.Number
+		overflow json.Number
+	}{
+		{"minimum", lower, "-9223372036854775809"},
+		{"maximum", upper, "9223372036854775808"},
+	} {
+		t.Run(path+"/"+test.keyword, func(t *testing.T) {
+			checkJSONValue(t, kind, path, test.valid, "")
+			checkJSONValue(t, kind, path, test.overflow, lint.ApplyCodePrefix("DZCE", dzce.CodeParseInvalidJSON))
+		})
+	}
+}
+
 // boundaryString uses zero digits so valid broadcast times also satisfy HHMM syntax.
 func boundaryString(length uint64) string {
 	var value strings.Builder
@@ -136,7 +167,7 @@ func boundaryString(length uint64) string {
 }
 
 // boundaryArray fills coordinate arrays with valid rows to isolate the outer length check.
-func boundaryArray(node *FieldSchema, length uint64) []any {
+func boundaryArray(node *schemas.FieldSchema, length uint64) []any {
 	values := make([]any, length)
 	for i := range values {
 		values[i] = 0
@@ -148,7 +179,7 @@ func boundaryArray(node *FieldSchema, length uint64) []any {
 	return values
 }
 
-// checkJSONValue expects either a clean result or exactly one non-fatal constraint warning.
+// checkJSONValue expects a clean result, one CE warning or a decoder overflow.
 func checkJSONValue(t *testing.T, kind dzce.Kind, path string, value any, want string) {
 	t.Helper()
 
@@ -158,7 +189,13 @@ func checkJSONValue(t *testing.T, kind dzce.Kind, path string, value any, want s
 	}
 
 	result := dzce.ValidateContentAs(kind, "probe.json", data)
-	if result.Status != dzce.AnalysisStatusOK || result.ErrorCount != 0 {
+	status, errorCount, severity := dzce.AnalysisStatusOK, 0, lint.SeverityWarning
+
+	if want == lint.ApplyCodePrefix("DZCE", dzce.CodeParseInvalidJSON) {
+		status, errorCount, severity = dzce.AnalysisStatusInvalid, 1, lint.SeverityError
+	}
+
+	if result.Status != status || result.ErrorCount != errorCount {
 		t.Fatalf("%s %s: unexpected validation failure: %+v", path, data, result)
 	}
 
@@ -171,8 +208,8 @@ func checkJSONValue(t *testing.T, kind dzce.Kind, path string, value any, want s
 		return
 	}
 
-	if len(findings) != 1 || findings[0].Code != want || findings[0].Severity != lint.SeverityWarning {
-		t.Fatalf("%s %s: want one %s warning, got %+v", path, data, want, findings)
+	if len(findings) != 1 || findings[0].Code != want || findings[0].Severity != severity {
+		t.Fatalf("%s %s: want one %s finding, got %+v", path, data, want, findings)
 	}
 
 	finding := findings[0]

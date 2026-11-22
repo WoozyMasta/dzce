@@ -17,6 +17,12 @@ Main CE families:
 * binary `areaflags.map`
 * CE project `zg-config` (`mapname.xml`)
 
+JSON validation uses `schemadoc/constraints` with the embedded schemas
+for numeric bounds, enums, string lengths and array sizes.
+CE rules handle broadcast times,
+polygon cardinality and optional empty rotations.
+Unknown properties remain accepted.
+
 Documentation and generated schema references are listed in
 [docs/README.md](docs/README.md).
 

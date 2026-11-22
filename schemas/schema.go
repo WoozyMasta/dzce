@@ -88,13 +88,19 @@ type Field struct {
 
 // FieldSchema contains the modeled metadata and constraints for a property.
 type FieldSchema struct {
+	// minimumLiteral preserves the original lower bound across float64 rounding.
+	minimumLiteral json.Number
+
+	// maximumLiteral preserves the original upper bound across float64 rounding.
+	maximumLiteral json.Number
+
 	// Default is the schema's default value, when declared.
 	Default any `json:"default,omitempty"`
 
-	// Minimum is the inclusive lower bound for numeric values.
+	// Minimum is the inclusive lower bound for numeric values. Use NumericBounds for exact limits.
 	Minimum *float64 `json:"minimum,omitempty"`
 
-	// Maximum is the inclusive upper bound for numeric values.
+	// Maximum is the inclusive upper bound for numeric values. Use NumericBounds for exact limits.
 	Maximum *float64 `json:"maximum,omitempty"`
 
 	// MinLength is the minimum allowed string length.
@@ -167,10 +173,10 @@ type schemaDefinition struct {
 	Examples []any `json:"examples"`
 
 	// Minimum is the inclusive lower bound for numeric values.
-	Minimum *float64 `json:"minimum"`
+	Minimum json.Number `json:"minimum"`
 
 	// Maximum is the inclusive upper bound for numeric values.
-	Maximum *float64 `json:"maximum"`
+	Maximum json.Number `json:"maximum"`
 
 	// MinLength is the minimum allowed string length.
 	MinLength *uint64 `json:"minLength"`

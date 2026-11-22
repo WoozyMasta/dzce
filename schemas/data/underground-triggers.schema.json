@@ -141,6 +141,8 @@
         "ParentNetworkId": {
           "description": "ParentNetworkID is the network identifier of the parent entity used to associate a custom-spawn trigger with that object.",
           "items": {
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "type": "array"

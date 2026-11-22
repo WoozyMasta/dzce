@@ -172,9 +172,7 @@ func describeXML(t reflect.Type, known map[reflect.Type]*xmlElement) *xmlElement
 	// Spawnable items can recursively contain cargo and attachments.
 	known[t] = fields
 
-	for i := range t.NumField() {
-		field := t.Field(i)
-
+	for field := range t.Fields() {
 		name, options, _ := strings.Cut(field.Tag.Get("xml"), ",")
 		if name == "" || name == "-" || field.Name == "XMLName" {
 			continue
