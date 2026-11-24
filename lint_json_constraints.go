@@ -18,32 +18,31 @@ import (
 	"github.com/woozymasta/schemadoc/constraints"
 )
 
-// jsonChecks compiles each embedded schema once, only when its kind is analyzed.
-var jsonChecks = map[Kind]func() *jsonCheck{
-	KindBunkerBroadcast:      jsonSchema("bunker-broadcast"),
-	KindEffectArea:           jsonSchema("effect-area"),
-	KindExternalLocks:        jsonSchema("external-locks"),
-	KindGameplay:             jsonSchema("gameplay"),
-	KindGameplayGearPresets:  jsonSchema("gameplay-gear-presets"),
-	KindObjectSpawner:        jsonSchema("object-spawner"),
-	KindPlayerRestrictedArea: jsonSchema("player-restricted-area"),
-	KindUndergroundTriggers:  jsonSchema("underground-triggers"),
-}
-
 // structuralKeywords excludes type errors handled by the decoder and strict object policies.
 var structuralKeywords = constraints.Only(
-	constraints.Minimum, constraints.Maximum, constraints.Enum,
-	constraints.MinLength, constraints.MaxLength, constraints.MinItems, constraints.MaxItems,
+	constraints.Minimum, constraints.Maximum,
+	constraints.Enum,
+	constraints.MinLength, constraints.MaxLength,
+	constraints.MinItems, constraints.MaxItems,
 )
+
+// jsonModel supplies validation metadata for the registered decoder type.
+type jsonModel interface {
+	jsonConstraints() *jsonCheck
+}
 
 // jsonCheck shares immutable validation and message metadata across files.
 type jsonCheck struct {
-	validator *constraints.Validator                    // validator checks the decoded CE representation.
-	fields    map[string]map[constraints.Keyword]string // fields indexes keyword literals by canonical pattern.
+	validator  *constraints.Validator       // validator checks the decoded CE representation.
+	fields     map[string]constraints.Field // fields retain structural rules and their ancestors.
+	projection *jsonProjection              // projection binds the schema to this kind's Go model.
 }
 
+// jsonConstraints shares the lazy schema binding across calls to the same codec.
+func (f *jsonFormat[T]) jsonConstraints() *jsonCheck { return f.load() }
+
 // jsonSchema treats an invalid embedded schema as a build defect.
-func jsonSchema(name string) func() *jsonCheck {
+func jsonSchema[T any](name string) func() *jsonCheck {
 	return sync.OnceValue(func() *jsonCheck {
 		raw, err := schemas.Read(name)
 		if err != nil {
@@ -55,33 +54,13 @@ func jsonSchema(name string) func() *jsonCheck {
 			panic(fmt.Errorf("compile embedded schema %s: %w", name, err))
 		}
 
-		fields := make(map[string]map[constraints.Keyword]string)
-		for field := range v.Fields() {
-			rules := make(map[constraints.Keyword]string)
+		fields := v.Index(structuralKeywords)
 
-			for _, r := range field.Rules {
-				if structuralKeywords(r.Keyword) || r.Keyword == constraints.Type {
-					rules[r.Keyword] = string(r.Value)
-				}
-			}
-
-			// Skip unrelated subtrees when projecting large mission files.
-			if len(rules) == 0 || len(rules) == 1 && rules[constraints.Type] != "" {
-				continue
-			}
-
-			fields[field.Path] = rules
-			for parent := field.Path; parent != "$"; {
-				parent = parent[:strings.LastIndexAny(parent, ".[")]
-				if _, exists := fields[parent]; exists {
-					break
-				}
-
-				fields[parent] = nil
-			}
+		return &jsonCheck{
+			validator:  v,
+			fields:     fields,
+			projection: bindJSON(reflect.TypeFor[T](), "$", fields),
 		}
-
-		return &jsonCheck{validator: v, fields: fields}
 	})
 }
 
@@ -97,7 +76,7 @@ func (s *validationSource) analyzeJSON(path string, value any, check *jsonCheck)
 		empty = s.emptyJSONStrings()
 	}
 
-	instance := check.project(reflect.ValueOf(value), "$", "$", empty)
+	instance := check.projection.project(reflect.ValueOf(value), "$", empty)
 
 	violations, err := check.validator.Validate(instance, structuralKeywords)
 	if err != nil {
@@ -139,68 +118,8 @@ func (s *validationSource) analyzeJSON(path string, value any, check *jsonCheck)
 	return findings
 }
 
-// project preserves encoding/json's case folding and repeated key semantics.
-// Ordinary marshaling loses present empty arrays to omitempty. A null coordinate
-// row counts as an empty vector, while a null optional property is absent.
-func (c *jsonCheck) project(v reflect.Value, pattern, path string, empty map[string]bool) any {
-	v = reflect.Indirect(v)
-	switch v.Kind() {
-	case reflect.Struct:
-		obj := make(map[string]any)
-		typ := v.Type()
-
-		for i := range v.NumField() {
-			name, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
-			child := pattern + "." + name
-
-			if _, known := c.fields[child]; !known || !v.Field(i).CanInterface() {
-				continue
-			}
-
-			field := v.Field(i)
-			if field.IsZero() && (field.Kind() != reflect.String || !empty[strings.ToLower(path+"."+name)]) {
-				continue
-			}
-
-			childPath := ""
-			if empty != nil {
-				childPath = path + "." + name
-			}
-
-			obj[name] = c.project(field, child, childPath, empty)
-		}
-
-		return obj
-
-	case reflect.Slice:
-		items := make([]any, v.Len())
-		child := pattern + "[]"
-
-		for i := range items {
-			item := v.Index(i)
-			switch item.Kind() {
-			case reflect.Struct, reflect.Slice:
-				childPath := ""
-				if empty != nil {
-					childPath = fmt.Sprintf("%s[%d]", path, i)
-				}
-
-				items[i] = c.project(item, child, childPath, empty)
-
-			default:
-				items[i] = item.Interface()
-			}
-		}
-
-		return items
-
-	default:
-		return v.Interface()
-	}
-}
-
 // structuralFinding maps a schema failure to the established CE message and code.
-func structuralFinding(path string, f *constraints.Violation, rules map[constraints.Keyword]string) lint.Diagnostic {
+func structuralFinding(path string, f *constraints.Violation, rules constraints.Field) lint.Diagnostic {
 	field := f.InstancePath.String()
 	code := CodeValidateInvalidLength
 
@@ -211,14 +130,21 @@ func structuralFinding(path string, f *constraints.Violation, rules map[constrai
 		code = CodeValidateNumericRange
 		actual := string(f.Actual)
 
-		if rules[constraints.Type] == `"integer"` {
+		if rules.Literal(constraints.Type) == `"integer"` {
 			code = CodeValidateInvalidIntRange
 		} else if number, err := strconv.ParseFloat(actual, 64); err == nil {
 			// Match the original %v formatting, including exponent notation.
 			actual = strconv.FormatFloat(number, 'g', -1, 64)
 		}
 
-		low, high := rules[constraints.Minimum], rules[constraints.Maximum]
+		low, high := rules.Literal(constraints.Minimum), rules.Literal(constraints.Maximum)
+		// If allOf repeats a bound, report the specific failed assertion.
+		if f.Keyword == constraints.Minimum {
+			low = string(f.Expected)
+		} else {
+			high = string(f.Expected)
+		}
+
 		bounds := low + ".." + high
 
 		if high == "" {
@@ -231,7 +157,10 @@ func structuralFinding(path string, f *constraints.Violation, rules map[constrai
 
 	case constraints.Enum:
 		code = CodeValidateUnknownEnum
-		detail = fmt.Sprintf("%s is not one of %s", f.Actual, strings.ReplaceAll(string(f.Expected), ",", " "))
+		detail = fmt.Sprintf(
+			"%s is not one of %s",
+			f.Actual, strings.ReplaceAll(string(f.Expected), ",", " "),
+		)
 
 	case constraints.MinLength, constraints.MaxLength:
 		detail = fmt.Sprintf("has %d characters, want %s", f.Size, f.Expected)

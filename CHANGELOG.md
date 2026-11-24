@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning][].
 
 * Require Go 1.26 and use `schemadoc/constraints`
   for structural JSON diagnostics.
+  Bind model fields once per JSON codec.
   Preserve CE-specific checks, codes and source locations.
 * Report single-file XML and JSON findings in source order with byte ranges.
   Include indexed property paths in JSON constraint messages.

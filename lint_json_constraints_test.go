@@ -4,7 +4,65 @@
 
 package dzce
 
-import "testing"
+import (
+	"sync"
+	"testing"
+)
+
+// TestJSONBinding checks concurrent first use and coverage of every selected field.
+func TestJSONBinding(t *testing.T) {
+	t.Parallel()
+
+	codec := newJSONFormat[ObjectSpawnerFile](KindObjectSpawner, "object-spawner")
+
+	var (
+		checks [8]*jsonCheck
+		group  sync.WaitGroup
+	)
+
+	for i := range checks {
+		group.Go(func() { checks[i] = codec.jsonConstraints() })
+	}
+
+	group.Wait()
+
+	for _, check := range checks {
+		if check == nil || check != checks[0] {
+			t.Fatal("expected a shared binding")
+		}
+	}
+
+	for kind, format := range defaultRegistry.formats {
+		model, ok := format.(jsonModel)
+		if !ok {
+			continue
+		}
+
+		check := model.jsonConstraints()
+		seen := make(map[string]bool)
+
+		var visit func(*jsonProjection, string)
+
+		visit = func(node *jsonProjection, path string) {
+			seen[path] = true
+			if node.item != nil {
+				visit(node.item, path+"[]")
+			}
+
+			for _, prop := range node.fields {
+				visit(prop.child, path+"."+prop.name)
+			}
+		}
+
+		visit(check.projection, "$")
+
+		for path := range check.fields {
+			if !seen[path] {
+				t.Errorf("%s: no model binding for %s", kind, path)
+			}
+		}
+	}
+}
 
 // TestJSONProjection checks decoder semantics that differ from strict validation of raw JSON.
 func TestJSONProjection(t *testing.T) {

@@ -245,6 +245,7 @@ func AnalyzeLintContent(path string, data []byte) AnalysisResult {
 func validateContent(format Format, normalizedPath string, data []byte) AnalysisResult {
 	s := validationSource{data: data}
 	model, isXML := format.(xmlModel)
+	jsonCodec, isJSON := format.(jsonModel)
 
 	var diagnostics []lint.Diagnostic
 
@@ -277,7 +278,7 @@ func validateContent(format Format, normalizedPath string, data []byte) Analysis
 		kind := format.Kind()
 
 		switch {
-		case isJSONKind(kind):
+		case isJSON:
 			diagnostics = append(diagnostics, newDiagnostic(
 				CodeParseInvalidJSON,
 				normalizedPath,
@@ -300,7 +301,7 @@ func validateContent(format Format, normalizedPath string, data []byte) Analysis
 		}
 
 		failure := diagnostics[len(diagnostics)-1:]
-		if isJSONKind(kind) {
+		if isJSON {
 			s.locateJSONError(failure, err)
 		} else if isXML {
 			s.locateXMLError(failure, err)
@@ -311,8 +312,8 @@ func validateContent(format Format, normalizedPath string, data []byte) Analysis
 
 	var findings []lint.Diagnostic
 
-	if load := jsonChecks[format.Kind()]; load != nil {
-		findings = s.analyzeJSON(normalizedPath, value, load())
+	if isJSON {
+		findings = s.analyzeJSON(normalizedPath, value, jsonCodec.jsonConstraints())
 		if len(findings) > 0 {
 			s.locateJSONFields(findings)
 		}
@@ -1530,11 +1531,6 @@ func isBoolToken(value string) bool {
 	default:
 		return false
 	}
-}
-
-// isJSONKind reports whether one CE kind is JSON-based.
-func isJSONKind(kind Kind) bool {
-	return jsonChecks[kind] != nil
 }
 
 // fileExt extracts file extension from path in lower-level helper style.

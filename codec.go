@@ -42,14 +42,14 @@ var defaultRegistry = NewRegistry(
 	newXMLFormat[MapGroupDirtFile](KindMapGroupDirt),
 	newXMLFormat[MapGroupClusterFile](KindMapGroupCluster),
 	newXMLFormat[CEProjectConfigFile](KindCEProjectConfig),
-	newJSONFormat[UndergroundTriggersFile](KindUndergroundTriggers),
-	newJSONFormat[EffectAreaFile](KindEffectArea),
-	newJSONFormat[GameplayFile](KindGameplay),
-	newJSONFormat[BunkerBroadcastFile](KindBunkerBroadcast),
-	newJSONFormat[ExternalLocksFile](KindExternalLocks),
-	newJSONFormat[GameplayGearPresetsFile](KindGameplayGearPresets),
-	newJSONFormat[ObjectSpawnerFile](KindObjectSpawner),
-	newJSONFormat[PlayerRestrictedAreaFile](KindPlayerRestrictedArea),
+	newJSONFormat[UndergroundTriggersFile](KindUndergroundTriggers, "underground-triggers"),
+	newJSONFormat[EffectAreaFile](KindEffectArea, "effect-area"),
+	newJSONFormat[GameplayFile](KindGameplay, "gameplay"),
+	newJSONFormat[BunkerBroadcastFile](KindBunkerBroadcast, "bunker-broadcast"),
+	newJSONFormat[ExternalLocksFile](KindExternalLocks, "external-locks"),
+	newJSONFormat[GameplayGearPresetsFile](KindGameplayGearPresets, "gameplay-gear-presets"),
+	newJSONFormat[ObjectSpawnerFile](KindObjectSpawner, "object-spawner"),
+	newJSONFormat[PlayerRestrictedAreaFile](KindPlayerRestrictedArea, "player-restricted-area"),
 	newAreaFlagsMapFormat(),
 )
 
@@ -77,7 +77,8 @@ type areaFlagsMapFormat struct{}
 
 // jsonFormat decodes and encodes JSON payload for one root type.
 type jsonFormat[T any] struct {
-	kind Kind
+	load func() *jsonCheck // load compiles validation metadata on first use.
+	kind Kind              // kind identifies the CE file format.
 }
 
 // xmlFormat decodes and encodes XML payload for one root type.
@@ -732,17 +733,17 @@ func (areaFlagsMapFormat) Encode(value any) ([]byte, error) {
 }
 
 // newJSONFormat creates JSON format implementation for a CE kind.
-func newJSONFormat[T any](kind Kind) jsonFormat[T] {
-	return jsonFormat[T]{kind: kind}
+func newJSONFormat[T any](kind Kind, schema string) *jsonFormat[T] {
+	return &jsonFormat[T]{kind: kind, load: jsonSchema[T](schema)}
 }
 
 // Kind returns CE kind for the format.
-func (f jsonFormat[T]) Kind() Kind {
+func (f *jsonFormat[T]) Kind() Kind {
 	return f.kind
 }
 
 // Decode parses JSON payload into typed value.
-func (f jsonFormat[T]) Decode(data []byte) (any, error) {
+func (f *jsonFormat[T]) Decode(data []byte) (any, error) {
 	value, err := decodeJSON[T](data)
 	if err != nil {
 		return nil, fmt.Errorf("decode %s: %w", f.kind, err)
@@ -752,7 +753,7 @@ func (f jsonFormat[T]) Decode(data []byte) (any, error) {
 }
 
 // Encode serializes typed value into JSON payload.
-func (f jsonFormat[T]) Encode(value any) ([]byte, error) {
+func (f *jsonFormat[T]) Encode(value any) ([]byte, error) {
 	target, ok := castValue[T](value)
 	if !ok || target == nil {
 		return nil, fmt.Errorf("%w for %s", ErrUnsupportedValue, f.kind)
