@@ -17,6 +17,13 @@ Main CE families:
 * binary `areaflags.map`
 * CE project `zg-config` (`mapname.xml`)
 
+Single-file XML diagnostics use half-open byte ranges in the original input.
+Offsets start at zero. Lines and byte columns start at one.
+Value checks highlight attribute contents or trimmed element text,
+excluding quotes and CDATA delimiters.
+Missing fields and split text use the enclosing opening tag.
+These ranges are for display and may cover more than one field.
+
 JSON validation uses `schemadoc/constraints` with the embedded schemas
 for numeric bounds, enums, string lengths and array sizes.
 CE rules handle broadcast times,

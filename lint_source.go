@@ -6,8 +6,6 @@ package dzce
 
 import (
 	"cmp"
-	"errors"
-	"iter"
 	"slices"
 	"sort"
 
@@ -22,11 +20,10 @@ type sourceSpan struct {
 
 // validationSource tracks locations for one validation call.
 type validationSource struct {
-	rows  map[string][]sourceSpan // rows indexes XML opening tags by model collection.
-	data  []byte                  // data is the unmodified input, including line endings.
-	lines []int                   // lines holds line starts, built only for files with findings.
-	root  sourceSpan              // root identifies the XML document element.
-	token sourceSpan              // token tracks the last XML token, including failures.
+	nodes []xmlNode  // nodes indexes XML elements in preorder.
+	data  []byte     // data is the unmodified input, including line endings.
+	lines []int      // lines holds line starts, built only for files with findings.
+	token sourceSpan // token tracks the last XML token, including failures.
 }
 
 // position uses byte columns, matching encoding/xml's InputPos.
@@ -66,27 +63,6 @@ func (s *validationSource) locate(findings []lint.Diagnostic, span sourceSpan) {
 	}
 }
 
-// records binds all findings emitted during each iteration to that XML record.
-// Matching by index keeps repeated names and unnamed entries distinct.
-func (s *validationSource) records(name string, count int, findings *[]lint.Diagnostic) iter.Seq[int] {
-	return func(yield func(int) bool) {
-		rows := s.rows[name]
-
-		for i := range count {
-			before := len(*findings)
-			more := yield(i)
-
-			if i < len(rows) {
-				s.locate((*findings)[before:], rows[i])
-			}
-
-			if !more {
-				return
-			}
-		}
-	}
-}
-
 // sortSourceFindings orders findings by source offset, preserving rule order at the same token.
 func sortSourceFindings(findings []lint.Diagnostic) {
 	slices.SortStableFunc(findings, func(a, b lint.Diagnostic) int {
@@ -96,11 +72,4 @@ func sortSourceFindings(findings []lint.Diagnostic) {
 
 		return cmp.Compare(a.Start.Offset, b.Start.Offset)
 	})
-}
-
-// locateXMLError points to the decoder cursor when a well-formed value fails typed decoding.
-func (s *validationSource) locateXMLError(failure []lint.Diagnostic, err error) {
-	if decode, ok := errors.AsType[*xmlDecodeError](err); ok {
-		s.locate(failure, sourceSpan{start: decode.offset, end: decode.offset})
-	}
 }

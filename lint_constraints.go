@@ -18,23 +18,23 @@ func (s *validationSource) analyzeMessagesFile(path string, file *MessagesFile) 
 	}
 
 	diagnostics := make([]lint.Diagnostic, 0, len(file.Messages))
-	for index := range s.records("message", len(file.Messages), &diagnostics) {
+	for index, row := range s.xmlRoot().records("message", len(file.Messages)) {
 		message := &file.Messages[index]
 		fieldPrefix := fmt.Sprintf("message[%d]", index)
-		diagnostics = append(diagnostics, checkIntRange(
-			path, fieldPrefix+".deadline", message.Deadline, 0, 0, false,
+		diagnostics = append(diagnostics, row.checkIntRange(
+			path, fieldPrefix, "deadline", message.Deadline, 0, 0, false,
 		)...)
-		diagnostics = append(diagnostics, checkIntEnum(
-			path, fieldPrefix+".shutdown", message.Shutdown, 0, 1,
+		diagnostics = append(diagnostics, row.checkIntEnum(
+			path, fieldPrefix, "shutdown", message.Shutdown, 0, 1,
 		)...)
-		diagnostics = append(diagnostics, checkIntRange(
-			path, fieldPrefix+".delay", message.Delay, 0, 0, false,
+		diagnostics = append(diagnostics, row.checkIntRange(
+			path, fieldPrefix, "delay", message.Delay, 0, 0, false,
 		)...)
-		diagnostics = append(diagnostics, checkIntRange(
-			path, fieldPrefix+".repeat", message.Repeat, 0, 0, false,
+		diagnostics = append(diagnostics, row.checkIntRange(
+			path, fieldPrefix, "repeat", message.Repeat, 0, 0, false,
 		)...)
-		diagnostics = append(diagnostics, checkIntEnum(
-			path, fieldPrefix+".onconnect", message.OnConnect, 0, 1,
+		diagnostics = append(diagnostics, row.checkIntEnum(
+			path, fieldPrefix, "onconnect", message.OnConnect, 0, 1,
 		)...)
 	}
 
@@ -48,16 +48,16 @@ func (s *validationSource) analyzeEconomyCoreEnums(path string, file *EconomyCor
 	}
 
 	diagnostics := make([]lint.Diagnostic, 0, len(file.Classes.RootClasses)*2)
-	for index := range s.records("rootclass", len(file.Classes.RootClasses), &diagnostics) {
+	for index, row := range s.xmlRoot().records("classes/rootclass", len(file.Classes.RootClasses)) {
 		class := &file.Classes.RootClasses[index]
 		prefix := fmt.Sprintf("classes.rootclass[%d]", index)
-		diagnostics = append(diagnostics, checkStringEnum(
-			path, prefix+".reportMemoryLOD", class.ReportMemoryLOD, "yes", "no",
+		diagnostics = append(diagnostics, row.checkStringEnum(
+			path, prefix, "reportMemoryLOD", class.ReportMemoryLOD, "yes", "no",
 		)...)
 
 		if class.Act != "" {
-			diagnostics = append(diagnostics, checkStringEnum(
-				path, prefix+".act", class.Act, "none", "character", "car",
+			diagnostics = append(diagnostics, row.checkStringEnum(
+				path, prefix, "act", class.Act, "none", "character", "car",
 			)...)
 		}
 	}
@@ -66,22 +66,22 @@ func (s *validationSource) analyzeEconomyCoreEnums(path string, file *EconomyCor
 }
 
 // checkRandomPresetItems checks damage and chance constraints throughout a preset tree.
-func checkRandomPresetItems(
+func (r xmlRef) checkRandomPresetItems(
 	path string,
 	group string,
 	presetName string,
 	items []SpawnableItem,
 ) []lint.Diagnostic {
 	diagnostics := make([]lint.Diagnostic, 0, len(items))
-	for index := range items {
+	for index, row := range r.records("item", len(items)) {
 		item := &items[index]
 		if item.Damage != nil {
 			owner := fmt.Sprintf("randompresets %s preset %q item %q", group, presetName, item.Name)
-			diagnostics = append(diagnostics, checkSpawnableDamage(path, owner, item.Damage)...)
+			diagnostics = append(diagnostics, row.checkSpawnableDamage(path, owner, item.Damage)...)
 		}
 
 		if item.Chance != nil && (!isFiniteFloat64(*item.Chance) || *item.Chance < 0) {
-			diagnostics = append(diagnostics, newDiagnostic(
+			diagnostics = append(diagnostics, row.diagnostic("@chance",
 				CodeSpawnableChanceRange,
 				path,
 				fmt.Sprintf(
@@ -91,10 +91,10 @@ func checkRandomPresetItems(
 			))
 		}
 
-		for cargoIndex := range item.Cargo {
+		for cargoIndex, branch := range row.records("cargo", len(item.Cargo)) {
 			cargo := &item.Cargo[cargoIndex]
 			if cargo.Chance != nil {
-				diagnostics = append(diagnostics, checkSpawnableChance(
+				diagnostics = append(diagnostics, branch.checkSpawnableChance(
 					path,
 					fmt.Sprintf("randompresets %s preset %q item %q", group, presetName, item.Name),
 					"nested cargo",
@@ -102,15 +102,15 @@ func checkRandomPresetItems(
 				)...)
 			}
 
-			diagnostics = append(diagnostics, checkRandomPresetItems(
+			diagnostics = append(diagnostics, branch.checkRandomPresetItems(
 				path, group, presetName, cargo.Items,
 			)...)
 		}
 
-		for attachmentIndex := range item.Attachments {
+		for attachmentIndex, branch := range row.records("attachments", len(item.Attachments)) {
 			attachment := &item.Attachments[attachmentIndex]
 			if attachment.Chance != nil {
-				diagnostics = append(diagnostics, checkSpawnableChance(
+				diagnostics = append(diagnostics, branch.checkSpawnableChance(
 					path,
 					fmt.Sprintf("randompresets %s preset %q item %q", group, presetName, item.Name),
 					"nested attachment",
@@ -118,7 +118,7 @@ func checkRandomPresetItems(
 				)...)
 			}
 
-			diagnostics = append(diagnostics, checkRandomPresetItems(
+			diagnostics = append(diagnostics, branch.checkRandomPresetItems(
 				path, group, presetName, attachment.Items,
 			)...)
 		}
@@ -128,23 +128,23 @@ func checkRandomPresetItems(
 }
 
 // checkNestedSpawnableItems checks damage and chance constraints below one spawnable group.
-func checkNestedSpawnableItems(
+func (r xmlRef) checkNestedSpawnableItems(
 	path string,
 	typeName string,
 	items []SpawnableItem,
 ) []lint.Diagnostic {
 	diagnostics := make([]lint.Diagnostic, 0, len(items))
-	for index := range items {
+	for index, row := range r.records("item", len(items)) {
 		item := &items[index]
 		if item.Damage != nil {
 			owner := fmt.Sprintf("type %q item %q", typeName, item.Name)
-			diagnostics = append(diagnostics, checkSpawnableDamage(path, owner, item.Damage)...)
+			diagnostics = append(diagnostics, row.checkSpawnableDamage(path, owner, item.Damage)...)
 		}
 
-		for cargoIndex := range item.Cargo {
+		for cargoIndex, branch := range row.records("cargo", len(item.Cargo)) {
 			cargo := &item.Cargo[cargoIndex]
 			if cargo.Chance != nil {
-				diagnostics = append(diagnostics, checkSpawnableChance(
+				diagnostics = append(diagnostics, branch.checkSpawnableChance(
 					path,
 					typeName,
 					"nested cargo",
@@ -153,25 +153,25 @@ func checkNestedSpawnableItems(
 			}
 
 			diagnostics = append(diagnostics,
-				checkSpawnableItemChances(path, typeName, "nested cargo", cargo.Items)...,
+				branch.checkSpawnableItemChances(path, typeName, "nested cargo", cargo.Items)...,
 			)
 			diagnostics = append(diagnostics,
-				checkNestedSpawnableItems(path, typeName, cargo.Items)...,
+				branch.checkNestedSpawnableItems(path, typeName, cargo.Items)...,
 			)
 		}
 
-		for attachmentIndex := range item.Attachments {
+		for attachmentIndex, branch := range row.records("attachments", len(item.Attachments)) {
 			attachment := &item.Attachments[attachmentIndex]
 			if attachment.Chance != nil {
-				diagnostics = append(diagnostics, checkSpawnableChance(
+				diagnostics = append(diagnostics, branch.checkSpawnableChance(
 					path, typeName, "nested attachments", *attachment.Chance,
 				)...)
 			}
 
-			diagnostics = append(diagnostics, checkSpawnableItemChances(
+			diagnostics = append(diagnostics, branch.checkSpawnableItemChances(
 				path, typeName, "nested attachments", attachment.Items,
 			)...)
-			diagnostics = append(diagnostics, checkNestedSpawnableItems(
+			diagnostics = append(diagnostics, branch.checkNestedSpawnableItems(
 				path, typeName, attachment.Items,
 			)...)
 		}
@@ -181,9 +181,8 @@ func checkNestedSpawnableItems(
 }
 
 // checkIntRange reports an integer below its minimum or above an optional maximum.
-func checkIntRange(
-	path string,
-	field string,
+func (r xmlRef) checkIntRange(
+	path, prefix, field string,
 	value *int,
 	minimum int,
 	maximum int,
@@ -200,15 +199,16 @@ func checkIntRange(
 		constraint = fmt.Sprintf("at least %d", minimum)
 	}
 
-	return []lint.Diagnostic{newDiagnostic(
+	return []lint.Diagnostic{r.diagnostic(
+		field,
 		CodeValidateInvalidIntRange,
 		path,
-		fmt.Sprintf("%s: %d is outside allowed range %s", field, *value, constraint),
+		fmt.Sprintf("%s: %d is outside allowed range %s", prefix+"."+field, *value, constraint),
 	)}
 }
 
 // checkIntEnum reports an integer outside the declared enum values.
-func checkIntEnum(path string, field string, value *int, allowed ...int) []lint.Diagnostic {
+func (r xmlRef) checkIntEnum(path, prefix, field string, value *int, allowed ...int) []lint.Diagnostic {
 	if value == nil {
 		return nil
 	}
@@ -217,22 +217,24 @@ func checkIntEnum(path string, field string, value *int, allowed ...int) []lint.
 		return nil
 	}
 
-	return []lint.Diagnostic{newDiagnostic(
+	return []lint.Diagnostic{r.diagnostic(
+		field,
 		CodeValidateUnknownEnum,
 		path,
-		fmt.Sprintf("%s: %d is not one of %v", field, *value, allowed),
+		fmt.Sprintf("%s: %d is not one of %v", prefix+"."+field, *value, allowed),
 	)}
 }
 
 // checkStringEnum reports a string outside the declared enum values.
-func checkStringEnum(path string, field string, value string, allowed ...string) []lint.Diagnostic {
+func (r xmlRef) checkStringEnum(path, prefix, field string, value string, allowed ...string) []lint.Diagnostic {
 	if value == "" || slices.Contains(allowed, value) {
 		return nil
 	}
 
-	return []lint.Diagnostic{newDiagnostic(
+	return []lint.Diagnostic{r.diagnostic(
+		"@"+field,
 		CodeValidateUnknownEnum,
 		path,
-		fmt.Sprintf("%s=%q is not one of %v", field, value, allowed),
+		fmt.Sprintf("%s=%q is not one of %v", prefix+"."+field, value, allowed),
 	)}
 }

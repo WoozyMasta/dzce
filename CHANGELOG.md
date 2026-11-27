@@ -39,6 +39,8 @@ and this project adheres to [Semantic Versioning][].
   Bind model fields once per JSON codec.
   Preserve CE-specific checks, codes and source locations.
 * Report single-file XML and JSON findings in source order with byte ranges.
+  Point XML findings at attribute values, element text or misspelled names.
+  Preserve original offsets in XML files with a leading UTF-8 BOM.
   Include indexed property paths in JSON constraint messages.
 * Match CE Editor section depths, including empty usage and value sections.
   Write signed XML masks and accept legacy unsigned masks.

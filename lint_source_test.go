@@ -57,19 +57,39 @@ func TestXMLSourceOrder(t *testing.T) {
 		t.Fatalf("unexpected diagnostics: %+v", result.Diagnostics)
 	}
 
-	for i, tag := range []string{first, second, third} {
+	for i, tag := range []string{"-1", "A", third} {
 		d := &result.Diagnostics[i]
-		start := strings.Index(data, tag)
+		start := strings.LastIndex(data, tag)
+		column := start - strings.LastIndexByte(data[:start], '\n')
 
-		if d.Code != codeToken(codes[i]) || d.Start.Line != i+2 || d.Start.Column != 1 ||
+		if d.Code != codeToken(codes[i]) || d.Start.Line != i+2 || d.Start.Column != column ||
 			d.Start.Offset != start || d.End.Offset != start+len(tag) {
 			t.Errorf("unexpected diagnostic for %s: %+v", tag, d)
 		}
 	}
 }
 
-// TestXMLSourceTies keeps structural findings before semantic ones at the same opening tag.
+// TestXMLSourceTies preserves rule order for missing attributes on the same tag.
 func TestXMLSourceTies(t *testing.T) {
+	t.Parallel()
+
+	const data = "<variables><var/></variables>"
+
+	result := ValidateContentAs(KindGlobals, "globals.xml", []byte(data))
+	if len(result.Diagnostics) < 3 {
+		t.Fatal(result.Diagnostics)
+	}
+
+	for i, field := range []string{"@name", "@type", "@value"} {
+		d := &result.Diagnostics[i]
+		if !strings.HasSuffix(d.Message, field) || data[d.Start.Offset:d.End.Offset] != "<var/>" {
+			t.Errorf("expected %s on <var/>, got %+v", field, d)
+		}
+	}
+}
+
+// TestXMLSourceChildren orders missing attributes before scalar children.
+func TestXMLSourceChildren(t *testing.T) {
 	t.Parallel()
 
 	const data = "<types><type><nominal>-1</nominal><min>-2</min></type></types>"
@@ -83,23 +103,25 @@ func TestXMLSourceTies(t *testing.T) {
 
 	for i, code := range want {
 		d := &result.Diagnostics[i]
-		if d.Code != codeToken(code) || d.Start.Offset != len("<types>") {
-			t.Errorf("diagnostic %d: want %s on <type>, got %+v", i, codeToken(code), d)
+		fragment := []string{"<type>", "-1", "-2"}[i]
+
+		if d.Code != codeToken(code) || data[d.Start.Offset:d.End.Offset] != fragment {
+			t.Errorf("diagnostic %d: want %s on %q, got %+v", i, codeToken(code), fragment, d)
 		}
 	}
 }
 
-// TestXMLDecodeCursor checks typed conversion errors after a successful structure check.
-func TestXMLDecodeCursor(t *testing.T) {
+// TestXMLDecodeValue checks typed conversion errors after a successful structure check.
+func TestXMLDecodeValue(t *testing.T) {
 	t.Parallel()
 
 	const prefix = `<types><type name="A"><nominal>bad</nominal>`
 
 	result := ValidateContent("types.xml", []byte(prefix+"</type></types>"))
 
-	if len(result.Diagnostics) != 1 || result.Diagnostics[0].Start.Offset != len(prefix) ||
-		result.Diagnostics[0].End != result.Diagnostics[0].Start {
-		t.Fatalf("unexpected decoder cursor: %+v", result.Diagnostics)
+	if len(result.Diagnostics) != 1 || result.Diagnostics[0].Start.Offset != strings.Index(prefix, "bad") ||
+		result.Diagnostics[0].End.Offset != strings.Index(prefix, "</nominal>") {
+		t.Fatalf("unexpected decoder value range: %+v", result.Diagnostics)
 	}
 }
 
@@ -114,7 +136,7 @@ func TestParseSourceRanges(t *testing.T) {
 	}{
 		{path: "types.xml", data: "<types>\n</wrong>", fragment: "</wrong>"},
 		{path: "types.xml", data: "<types>\n", fragment: ""},
-		{path: "types.xml", data: `<types><type name="a" name="b"/></types>`, fragment: `<type name="a" name="b"/>`},
+		{path: "types.xml", data: `<types><type name="a" name="b"/></types>`, fragment: "name"},
 		{path: "other.xml", data: "\n<custom/>", fragment: "<custom/>"},
 		{path: "cfggameplay.json", data: "{\n!", fragment: "!"},
 		{path: "cfggameplay.json", data: " null ", fragment: "null"},

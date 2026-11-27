@@ -28,6 +28,7 @@ type xmlModel interface {
 
 // xmlElement describes the local names decoded at one level of a CE document.
 type xmlElement struct {
+	typ        reflect.Type           // typ identifies the model for typed attribute conversion.
 	children   map[string]*xmlElement // children maps element names to their nested fields.
 	attributes map[string]struct{}    // attributes contains exact XML attribute names.
 	required   []string               // required lists the attributes checked by existing CE rules.
@@ -36,11 +37,11 @@ type xmlElement struct {
 // checkXMLDocument checks the entire token stream, including content after the root.
 func (s *validationSource) checkXMLDocument(path string, model xmlModel) ([]lint.Diagnostic, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(s.data))
-	s.rows = make(map[string][]sourceSpan)
+	s.nodes = make([]xmlNode, 0, min(bytes.Count(s.data, []byte("<")), len(s.data)/32))
 	seen := make(map[xml.Name]struct{})
 
 	var (
-		stack       []*xmlElement
+		stack       []int
 		diagnostics []lint.Diagnostic
 		root        string
 	)
@@ -71,18 +72,12 @@ func (s *validationSource) checkXMLDocument(path string, model xmlModel) ([]lint
 				}
 
 				root = name
-				s.root = s.token
 
 				if model != nil {
 					fields = model.xmlRoot()
 				}
-			} else if parent := stack[len(stack)-1]; parent != nil {
+			} else if parent := s.nodes[stack[len(stack)-1]].model; parent != nil {
 				fields = parent.children[name]
-				if fields != nil && (len(stack) == 1 ||
-					len(stack) == 2 && root == "economycore" && (name == "rootclass" || name == "default")) {
-					s.rows[name] = append(s.rows[name], s.token)
-				}
-
 				if expected := xmlCaseMismatch(parent.children, name); expected != "" {
 					diagnostics = append(diagnostics, newDiagnostic(
 						CodeValidateXMLNameCase, path,
@@ -91,15 +86,22 @@ func (s *validationSource) checkXMLDocument(path string, model xmlModel) ([]lint
 				}
 			}
 
-			s.locate(diagnostics[before:], s.token)
+			ref := xmlRef{source: s, index: len(s.nodes)}
+			s.nodes = append(s.nodes, xmlNode{model: fields, open: s.token})
+
+			if len(diagnostics) > before {
+				s.locate(diagnostics[before:], ref.name())
+			}
 
 			// Unknown subtrees still need XML syntax checks, but no CE field checks.
-			stack = append(stack, fields)
+			stack = append(stack, ref.index)
 
 			clear(seen)
 
-			for _, attr := range element.Attr {
+			for i, attr := range element.Attr {
 				if _, exists := seen[attr.Name]; exists {
+					s.token = ref.attributeAt(i).name
+
 					return diagnostics, fmt.Errorf("<%s> has duplicate attribute @%s", name, attr.Name.Local)
 				}
 
@@ -107,18 +109,36 @@ func (s *validationSource) checkXMLDocument(path string, model xmlModel) ([]lint
 			}
 
 			if fields != nil {
-				attributes := fields.checkAttributes(path, element)
-				s.locate(attributes, s.token)
+				attributes := fields.checkAttributes(path, element, ref)
 
 				diagnostics = append(diagnostics, attributes...)
 			}
 
 		case xml.EndElement:
+			node := &s.nodes[stack[len(stack)-1]]
+			node.next = len(s.nodes)
+			node.end = s.token.end
 			stack = stack[:len(stack)-1]
 
 		case xml.CharData:
-			if len(stack) == 0 && len(bytes.TrimSpace(element)) != 0 {
+			// A leading UTF-8 BOM belongs to the file, not to the root element.
+			if s.token.start == 0 && bytes.HasPrefix(s.data, []byte("\uFEFF")) {
+				element = bytes.TrimPrefix(element, []byte("\uFEFF"))
+			}
+
+			if len(bytes.TrimSpace(element)) == 0 {
+				continue
+			}
+
+			if len(stack) == 0 {
 				return diagnostics, ErrXMLTextOutsideRoot
+			}
+
+			node := &s.nodes[stack[len(stack)-1]]
+			if node.text.end == 0 {
+				node.text = s.token
+			} else {
+				node.text.end = -1
 			}
 		}
 	}
@@ -131,7 +151,7 @@ func (s *validationSource) checkXMLDocument(path string, model xmlModel) ([]lint
 		diagnostics = append(diagnostics, newDiagnostic(
 			CodeParseUnknownRoot, path, fmt.Sprintf("unsupported XML root <%s>", root),
 		))
-		s.locate(diagnostics[len(diagnostics)-1:], s.root)
+		s.locate(diagnostics[len(diagnostics)-1:], s.xmlRoot().node().open)
 	}
 
 	return diagnostics, nil
@@ -165,6 +185,7 @@ func describeXML(t reflect.Type, known map[reflect.Type]*xmlElement) *xmlElement
 	}
 
 	fields := &xmlElement{
+		typ:        t,
 		children:   make(map[string]*xmlElement),
 		attributes: make(map[string]struct{}),
 		required:   requiredXMLAttributes(t),
@@ -235,10 +256,10 @@ func xmlCaseMismatch[V any](names map[string]V, name string) string {
 }
 
 // checkAttributes matches local names exactly as encoding/xml does for unqualified tags.
-func (fields *xmlElement) checkAttributes(path string, element xml.StartElement) []lint.Diagnostic {
+func (fields *xmlElement) checkAttributes(path string, element xml.StartElement, ref xmlRef) []lint.Diagnostic {
 	var diagnostics []lint.Diagnostic
 
-	for _, attr := range element.Attr {
+	for i, attr := range element.Attr {
 		if attr.Name.Space == "xmlns" {
 			continue
 		}
@@ -259,17 +280,18 @@ func (fields *xmlElement) checkAttributes(path string, element xml.StartElement)
 			CodeValidateXMLNameCase, path,
 			fmt.Sprintf("<%s> ignores @%s, use @%s", element.Name.Local, attr.Name.Local, expected),
 		))
+		ref.source.locate(diagnostics[len(diagnostics)-1:], ref.attributeAt(i).name)
 	}
 
 	for _, required := range fields.required {
 		value, found := xmlAttribute(element.Attr, required)
 		if !found {
-			diagnostics = append(diagnostics, newDiagnostic(
+			diagnostics = append(diagnostics, ref.diagnostic("",
 				CodeValidateMissingRequiredAttr, path,
 				fmt.Sprintf("<%s> is missing required attribute @%s", element.Name.Local, required),
 			))
 		} else if strings.TrimSpace(value) == "" {
-			diagnostics = append(diagnostics, newDiagnostic(
+			diagnostics = append(diagnostics, ref.diagnostic("@"+required,
 				CodeValidateEmptyRequiredAttr, path,
 				fmt.Sprintf("<%s> has empty required attribute @%s", element.Name.Local, required),
 			))

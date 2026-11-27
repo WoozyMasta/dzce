@@ -402,13 +402,13 @@ func (s *validationSource) analyzeTypesFile(path string, file *TypesFile) []lint
 	seen := make(map[string]struct{}, len(file.Types))
 	diagnostics := make([]lint.Diagnostic, 0, 16)
 
-	for index := range s.records("type", len(file.Types), &diagnostics) {
+	for index, row := range s.xmlRoot().records("type", len(file.Types)) {
 		item := file.Types[index]
 		nameKey := lintEntityName(item.Name)
 
 		if nameKey != "" {
 			if _, exists := seen[nameKey]; exists {
-				diagnostics = append(diagnostics, newDiagnostic(
+				diagnostics = append(diagnostics, row.diagnostic("@name",
 					CodeTypesDuplicateName,
 					path,
 					fmt.Sprintf("types.xml has duplicate type name %q", item.Name),
@@ -419,7 +419,7 @@ func (s *validationSource) analyzeTypesFile(path string, file *TypesFile) []lint
 		}
 
 		if item.Nominal != nil && *item.Nominal < 0 {
-			diagnostics = append(diagnostics, newDiagnostic(
+			diagnostics = append(diagnostics, row.diagnostic("nominal",
 				CodeTypesNominalNegative,
 				path,
 				fmt.Sprintf("type %q has negative nominal=%d", item.Name, *item.Nominal),
@@ -427,7 +427,7 @@ func (s *validationSource) analyzeTypesFile(path string, file *TypesFile) []lint
 		}
 
 		if item.Min != nil && *item.Min < 0 {
-			diagnostics = append(diagnostics, newDiagnostic(
+			diagnostics = append(diagnostics, row.diagnostic("min",
 				CodeValidateInvalidIntRange,
 				path,
 				fmt.Sprintf("type %q has min=%d outside expected range", item.Name, *item.Min),
@@ -436,7 +436,7 @@ func (s *validationSource) analyzeTypesFile(path string, file *TypesFile) []lint
 
 		if item.Min != nil && item.Nominal != nil &&
 			*item.Nominal > 0 && *item.Min > *item.Nominal {
-			diagnostics = append(diagnostics, newDiagnostic(
+			diagnostics = append(diagnostics, row.diagnostic("min",
 				CodeTypesMinGreaterThanNominal,
 				path,
 				fmt.Sprintf(
@@ -450,7 +450,7 @@ func (s *validationSource) analyzeTypesFile(path string, file *TypesFile) []lint
 
 		if item.Flags != nil {
 			if isTypeFlagsIncomplete(item.Flags) {
-				diagnostics = append(diagnostics, newDiagnostic(
+				diagnostics = append(diagnostics, row.diagnostic("flags",
 					CodeTypesFlagsIncomplete,
 					path,
 					fmt.Sprintf("type %q has incomplete flags block", item.Name),
@@ -459,33 +459,33 @@ func (s *validationSource) analyzeTypesFile(path string, file *TypesFile) []lint
 
 			diagnostics = append(
 				diagnostics,
-				checkTypeFlag(path, item.Name, "count_in_cargo", item.Flags.CountInCargo)...,
+				row.checkTypeFlag(path, item.Name, "count_in_cargo", item.Flags.CountInCargo)...,
 			)
 			diagnostics = append(
 				diagnostics,
-				checkTypeFlag(path, item.Name, "count_in_hoarder", item.Flags.CountInHoarder)...,
+				row.checkTypeFlag(path, item.Name, "count_in_hoarder", item.Flags.CountInHoarder)...,
 			)
 			diagnostics = append(
 				diagnostics,
-				checkTypeFlag(path, item.Name, "count_in_map", item.Flags.CountInMap)...,
+				row.checkTypeFlag(path, item.Name, "count_in_map", item.Flags.CountInMap)...,
 			)
 			diagnostics = append(
 				diagnostics,
-				checkTypeFlag(path, item.Name, "count_in_player", item.Flags.CountInPlayer)...,
+				row.checkTypeFlag(path, item.Name, "count_in_player", item.Flags.CountInPlayer)...,
 			)
 			diagnostics = append(
 				diagnostics,
-				checkTypeFlag(path, item.Name, "crafted", item.Flags.Crafted)...,
+				row.checkTypeFlag(path, item.Name, "crafted", item.Flags.Crafted)...,
 			)
 			diagnostics = append(
 				diagnostics,
-				checkTypeFlag(path, item.Name, "deloot", item.Flags.Deloot)...,
+				row.checkTypeFlag(path, item.Name, "deloot", item.Flags.Deloot)...,
 			)
 		}
 
 		diagnostics = append(
 			diagnostics,
-			checkTypeQuantity(path, item.Name, item.QuantityMin, item.QuantityMax)...,
+			row.checkTypeQuantity(path, item.Name, item.QuantityMin, item.QuantityMax)...,
 		)
 	}
 
@@ -493,7 +493,7 @@ func (s *validationSource) analyzeTypesFile(path string, file *TypesFile) []lint
 }
 
 // checkTypeQuantity validates quantmin/quantmax constraints.
-func checkTypeQuantity(
+func (r xmlRef) checkTypeQuantity(
 	path string,
 	typeName string,
 	quantityMin *int,
@@ -502,7 +502,7 @@ func checkTypeQuantity(
 	diagnostics := make([]lint.Diagnostic, 0, 2)
 
 	if quantityMin != nil && !isValidQuantityValue(*quantityMin) {
-		diagnostics = append(diagnostics, newDiagnostic(
+		diagnostics = append(diagnostics, r.diagnostic("quantmin",
 			CodeTypesQuantityRange,
 			path,
 			fmt.Sprintf("type %q has invalid quantmin=%d", typeName, *quantityMin),
@@ -510,7 +510,7 @@ func checkTypeQuantity(
 	}
 
 	if quantityMax != nil && !isValidQuantityValue(*quantityMax) {
-		diagnostics = append(diagnostics, newDiagnostic(
+		diagnostics = append(diagnostics, r.diagnostic("quantmax",
 			CodeTypesQuantityRange,
 			path,
 			fmt.Sprintf("type %q has invalid quantmax=%d", typeName, *quantityMax),
@@ -522,7 +522,7 @@ func checkTypeQuantity(
 		*quantityMin >= 0 &&
 		*quantityMax >= 0 &&
 		*quantityMin > *quantityMax {
-		diagnostics = append(diagnostics, newDiagnostic(
+		diagnostics = append(diagnostics, r.diagnostic("quantmin",
 			CodeTypesQuantityRange,
 			path,
 			fmt.Sprintf(
@@ -546,13 +546,13 @@ func (s *validationSource) analyzeEventsFile(path string, file *EventsFile) []li
 	seen := make(map[string]struct{}, len(file.Events))
 	diagnostics := make([]lint.Diagnostic, 0, 16)
 
-	for index := range s.records("event", len(file.Events), &diagnostics) {
+	for index, row := range s.xmlRoot().records("event", len(file.Events)) {
 		item := file.Events[index]
 		nameKey := lintEntityName(item.Name)
 
 		if nameKey != "" {
 			if _, exists := seen[nameKey]; exists {
-				diagnostics = append(diagnostics, newDiagnostic(
+				diagnostics = append(diagnostics, row.diagnostic("@name",
 					CodeEventsDuplicateName,
 					path,
 					fmt.Sprintf("events.xml has duplicate event name %q", item.Name),
@@ -563,7 +563,7 @@ func (s *validationSource) analyzeEventsFile(path string, file *EventsFile) []li
 		}
 
 		if item.Active != nil && !isCanonicalBool(*item.Active) {
-			diagnostics = append(diagnostics, newDiagnostic(
+			diagnostics = append(diagnostics, row.diagnostic("active",
 				CodeEventsFlagNonCanonical,
 				path,
 				fmt.Sprintf("event %q has non-canonical active=%d", item.Name, *item.Active),
@@ -573,15 +573,15 @@ func (s *validationSource) analyzeEventsFile(path string, file *EventsFile) []li
 		if item.Flags != nil {
 			diagnostics = append(
 				diagnostics,
-				checkEventFlag(path, item.Name, "deletable", item.Flags.Deletable)...,
+				row.checkEventFlag(path, item.Name, "deletable", item.Flags.Deletable)...,
 			)
 			diagnostics = append(
 				diagnostics,
-				checkEventFlag(path, item.Name, "init_random", item.Flags.InitRandom)...,
+				row.checkEventFlag(path, item.Name, "init_random", item.Flags.InitRandom)...,
 			)
 			diagnostics = append(
 				diagnostics,
-				checkEventFlag(path, item.Name, "remove_damaged", item.Flags.RemoveDamaged)...,
+				row.checkEventFlag(path, item.Name, "remove_damaged", item.Flags.RemoveDamaged)...,
 			)
 		}
 
@@ -589,7 +589,7 @@ func (s *validationSource) analyzeEventsFile(path string, file *EventsFile) []li
 			value := strings.ToLower(strings.TrimSpace(*item.Position))
 			if value != "" {
 				if _, ok := eventsPositionValues[value]; !ok {
-					diagnostics = append(diagnostics, newDiagnostic(
+					diagnostics = append(diagnostics, row.diagnostic("position",
 						CodeEventsUnknownPosition,
 						path,
 						fmt.Sprintf("event %q has unknown position=%q", item.Name, *item.Position),
@@ -602,7 +602,7 @@ func (s *validationSource) analyzeEventsFile(path string, file *EventsFile) []li
 			value := strings.ToLower(strings.TrimSpace(*item.Limit))
 			if value != "" {
 				if _, ok := eventsLimitValues[value]; !ok {
-					diagnostics = append(diagnostics, newDiagnostic(
+					diagnostics = append(diagnostics, row.diagnostic("limit",
 						CodeEventsUnknownLimit,
 						path,
 						fmt.Sprintf("event %q has unknown limit=%q", item.Name, *item.Limit),
@@ -613,7 +613,7 @@ func (s *validationSource) analyzeEventsFile(path string, file *EventsFile) []li
 
 		if item.Min != nil && item.Nominal != nil &&
 			*item.Nominal > 0 && *item.Min > *item.Nominal {
-			diagnostics = append(diagnostics, newDiagnostic(
+			diagnostics = append(diagnostics, row.diagnostic("min",
 				CodeEventsInvalidLimitWindow,
 				path,
 				fmt.Sprintf(
@@ -627,7 +627,7 @@ func (s *validationSource) analyzeEventsFile(path string, file *EventsFile) []li
 
 		if item.Min != nil && item.Max != nil &&
 			*item.Max > 0 && *item.Max < *item.Min {
-			diagnostics = append(diagnostics, newDiagnostic(
+			diagnostics = append(diagnostics, row.diagnostic("max",
 				CodeEventsInvalidLimitWindow,
 				path,
 				fmt.Sprintf(
@@ -644,7 +644,7 @@ func (s *validationSource) analyzeEventsFile(path string, file *EventsFile) []li
 }
 
 // checkEventFlag validates one event flags integer value.
-func checkEventFlag(
+func (r xmlRef) checkEventFlag(
 	path string,
 	eventName string,
 	flagName string,
@@ -655,7 +655,7 @@ func checkEventFlag(
 	}
 
 	return []lint.Diagnostic{
-		newDiagnostic(
+		r.diagnostic("flags/@"+flagName,
 			CodeEventsFlagNonCanonical,
 			path,
 			fmt.Sprintf(
@@ -676,7 +676,7 @@ func (s *validationSource) analyzeGlobalsFile(path string, file *GlobalsFile) []
 
 	diagnostics := make([]lint.Diagnostic, 0, 16)
 
-	for index := range s.records("var", len(file.Vars), &diagnostics) {
+	for index, row := range s.xmlRoot().records("var", len(file.Vars)) {
 		item := file.Vars[index]
 		nameKey := strings.ToLower(strings.TrimSpace(item.Name))
 		rawValue := strings.TrimSpace(item.Value)
@@ -685,7 +685,7 @@ func (s *validationSource) analyzeGlobalsFile(path string, file *GlobalsFile) []
 		case VariableTypeInt:
 			parsed, err := strconv.Atoi(rawValue)
 			if err != nil {
-				diagnostics = append(diagnostics, newDiagnostic(
+				diagnostics = append(diagnostics, row.diagnostic("@value",
 					CodeGlobalsValueTypeMismatch,
 					path,
 					fmt.Sprintf(
@@ -700,13 +700,13 @@ func (s *validationSource) analyzeGlobalsFile(path string, file *GlobalsFile) []
 
 			diagnostics = append(
 				diagnostics,
-				checkGlobalsRange(path, item.Name, nameKey, float64(parsed))...,
+				row.checkGlobalsRange(path, item.Name, nameKey, float64(parsed))...,
 			)
 
 		case VariableTypeFloat:
 			parsed, err := strconv.ParseFloat(rawValue, 64)
 			if err != nil || !isFiniteFloat64(parsed) {
-				diagnostics = append(diagnostics, newDiagnostic(
+				diagnostics = append(diagnostics, row.diagnostic("@value",
 					CodeGlobalsValueTypeMismatch,
 					path,
 					fmt.Sprintf(
@@ -721,14 +721,14 @@ func (s *validationSource) analyzeGlobalsFile(path string, file *GlobalsFile) []
 
 			diagnostics = append(
 				diagnostics,
-				checkGlobalsRange(path, item.Name, nameKey, parsed)...,
+				row.checkGlobalsRange(path, item.Name, nameKey, parsed)...,
 			)
 
 		case VariableTypeString:
 			continue
 
 		default:
-			diagnostics = append(diagnostics, newDiagnostic(
+			diagnostics = append(diagnostics, row.diagnostic("@type",
 				CodeGlobalsInvalidTypeTag,
 				path,
 				fmt.Sprintf(
@@ -754,17 +754,17 @@ func (s *validationSource) analyzeSpawnableTypesFile(
 
 	diagnostics := make([]lint.Diagnostic, 0, 16)
 
-	for index := range s.records("type", len(file.Types), &diagnostics) {
+	for index, row := range s.xmlRoot().records("type", len(file.Types)) {
 		item := file.Types[index]
 
 		if item.Damage != nil {
 			owner := fmt.Sprintf("type %q", item.Name)
-			diagnostics = append(diagnostics, checkSpawnableDamage(path, owner, item.Damage)...)
+			diagnostics = append(diagnostics, row.checkSpawnableDamage(path, owner, item.Damage)...)
 		}
 
-		for cargoIndex := range item.Cargo {
+		for cargoIndex, branch := range row.records("cargo", len(item.Cargo)) {
 			if item.Cargo[cargoIndex].Chance != nil {
-				diagnostics = append(diagnostics, checkSpawnableChance(
+				diagnostics = append(diagnostics, branch.checkSpawnableChance(
 					path,
 					item.Name,
 					"cargo",
@@ -774,7 +774,7 @@ func (s *validationSource) analyzeSpawnableTypesFile(
 
 			diagnostics = append(
 				diagnostics,
-				checkSpawnableDuplicateItems(
+				branch.checkSpawnableDuplicateItems(
 					path,
 					item.Name,
 					"cargo",
@@ -783,23 +783,23 @@ func (s *validationSource) analyzeSpawnableTypesFile(
 			)
 			diagnostics = append(
 				diagnostics,
-				checkSpawnableItemChances(
+				branch.checkSpawnableItemChances(
 					path,
 					item.Name,
 					"cargo",
 					item.Cargo[cargoIndex].Items,
 				)...,
 			)
-			diagnostics = append(diagnostics, checkNestedSpawnableItems(
+			diagnostics = append(diagnostics, branch.checkNestedSpawnableItems(
 				path,
 				item.Name,
 				item.Cargo[cargoIndex].Items,
 			)...)
 		}
 
-		for attachmentIndex := range item.Attachments {
+		for attachmentIndex, branch := range row.records("attachments", len(item.Attachments)) {
 			if item.Attachments[attachmentIndex].Chance != nil {
-				diagnostics = append(diagnostics, checkSpawnableChance(
+				diagnostics = append(diagnostics, branch.checkSpawnableChance(
 					path,
 					item.Name,
 					"attachments",
@@ -809,7 +809,7 @@ func (s *validationSource) analyzeSpawnableTypesFile(
 
 			diagnostics = append(
 				diagnostics,
-				checkSpawnableDuplicateItems(
+				branch.checkSpawnableDuplicateItems(
 					path,
 					item.Name,
 					"attachments",
@@ -819,14 +819,14 @@ func (s *validationSource) analyzeSpawnableTypesFile(
 
 			diagnostics = append(
 				diagnostics,
-				checkSpawnableItemChances(
+				branch.checkSpawnableItemChances(
 					path,
 					item.Name,
 					"attachments",
 					item.Attachments[attachmentIndex].Items,
 				)...,
 			)
-			diagnostics = append(diagnostics, checkNestedSpawnableItems(
+			diagnostics = append(diagnostics, branch.checkNestedSpawnableItems(
 				path,
 				item.Name,
 				item.Attachments[attachmentIndex].Items,
@@ -865,13 +865,13 @@ func (s *validationSource) checkRandomPresetGroup(
 	seen := make(map[string]struct{}, len(presets))
 	diagnostics := make([]lint.Diagnostic, 0, 4)
 
-	for index := range s.records(group, len(presets), &diagnostics) {
+	for index, row := range s.xmlRoot().records(group, len(presets)) {
 		preset := &presets[index]
 		nameKey := strings.ToLower(strings.TrimSpace(preset.Name))
 
 		if nameKey != "" {
 			if _, exists := seen[nameKey]; exists {
-				diagnostics = append(diagnostics, newDiagnostic(
+				diagnostics = append(diagnostics, row.diagnostic("@name",
 					CodeRandomPresetsDuplicateName,
 					path,
 					fmt.Sprintf(
@@ -887,7 +887,7 @@ func (s *validationSource) checkRandomPresetGroup(
 
 		if preset.Chance != nil &&
 			(!isFiniteFloat64(*preset.Chance) || *preset.Chance < 0 || *preset.Chance > 1) {
-			diagnostics = append(diagnostics, newDiagnostic(
+			diagnostics = append(diagnostics, row.diagnostic("@chance",
 				CodeSpawnableChanceRange,
 				path,
 				fmt.Sprintf(
@@ -900,7 +900,7 @@ func (s *validationSource) checkRandomPresetGroup(
 		}
 
 		if len(preset.Items) == 0 {
-			diagnostics = append(diagnostics, newDiagnostic(
+			diagnostics = append(diagnostics, row.diagnostic("",
 				CodeRandomPresetsEmptyItems,
 				path,
 				fmt.Sprintf(
@@ -911,7 +911,7 @@ func (s *validationSource) checkRandomPresetGroup(
 			))
 		}
 
-		diagnostics = append(diagnostics, checkRandomPresetItems(
+		diagnostics = append(diagnostics, row.checkRandomPresetItems(
 			path,
 			group,
 			preset.Name,
@@ -923,12 +923,12 @@ func (s *validationSource) checkRandomPresetGroup(
 }
 
 // checkSpawnableDamage validates the supplied bounds for a type or item candidate.
-func checkSpawnableDamage(path, owner string, value *SpawnableMinMax) []lint.Diagnostic {
+func (r xmlRef) checkSpawnableDamage(path, owner string, value *SpawnableMinMax) []lint.Diagnostic {
 	var diagnostics []lint.Diagnostic
 
 	if value.Min != nil &&
 		(!isFiniteFloat64(*value.Min) || *value.Min < 0 || *value.Min > 1) {
-		diagnostics = append(diagnostics, newDiagnostic(
+		diagnostics = append(diagnostics, r.diagnostic("damage/@min",
 			CodeSpawnableDamageRange,
 			path,
 			fmt.Sprintf("%s has damage.min=%v outside 0..1", owner, *value.Min),
@@ -937,7 +937,7 @@ func checkSpawnableDamage(path, owner string, value *SpawnableMinMax) []lint.Dia
 
 	if value.Max != nil &&
 		(!isFiniteFloat64(*value.Max) || *value.Max < 0 || *value.Max > 1) {
-		diagnostics = append(diagnostics, newDiagnostic(
+		diagnostics = append(diagnostics, r.diagnostic("damage/@max",
 			CodeSpawnableDamageRange,
 			path,
 			fmt.Sprintf("%s has damage.max=%v outside 0..1", owner, *value.Max),
@@ -945,7 +945,7 @@ func checkSpawnableDamage(path, owner string, value *SpawnableMinMax) []lint.Dia
 	}
 
 	if value.Min != nil && value.Max != nil && *value.Min > *value.Max {
-		diagnostics = append(diagnostics, newDiagnostic(
+		diagnostics = append(diagnostics, r.diagnostic("damage/@min",
 			CodeSpawnableDamageRange,
 			path,
 			fmt.Sprintf("%s has damage.min=%v greater than damage.max=%v", owner, *value.Min, *value.Max),
@@ -956,7 +956,7 @@ func checkSpawnableDamage(path, owner string, value *SpawnableMinMax) []lint.Dia
 }
 
 // checkSpawnableChance validates a cargo or attachment group probability.
-func checkSpawnableChance(
+func (r xmlRef) checkSpawnableChance(
 	path string,
 	typeName string,
 	field string,
@@ -967,7 +967,7 @@ func checkSpawnableChance(
 	}
 
 	return []lint.Diagnostic{
-		newDiagnostic(
+		r.diagnostic("@chance",
 			CodeSpawnableChanceRange,
 			path,
 			fmt.Sprintf(
@@ -981,7 +981,7 @@ func checkSpawnableChance(
 }
 
 // checkSpawnableItemChances validates candidate probabilities or percentage weights.
-func checkSpawnableItemChances(
+func (r xmlRef) checkSpawnableItemChances(
 	path string,
 	typeName string,
 	group string,
@@ -992,7 +992,7 @@ func checkSpawnableItemChances(
 	allChancesPresent := true
 	invalidValue := false
 
-	for index := range items {
+	for index, row := range r.records("item", len(items)) {
 		chance := items[index].Chance
 		if chance == nil {
 			allChancesPresent = false
@@ -1002,7 +1002,7 @@ func checkSpawnableItemChances(
 
 		value := *chance
 		if !isFiniteFloat64(value) || value < 0 {
-			diagnostics = append(diagnostics, newDiagnostic(
+			diagnostics = append(diagnostics, row.diagnostic("@chance",
 				CodeSpawnableChanceRange,
 				path,
 				fmt.Sprintf(
@@ -1031,7 +1031,7 @@ func checkSpawnableItemChances(
 	weightCount := 0
 	fractionalCount := 0
 
-	for index := range items {
+	for index, row := range r.records("item", len(items)) {
 		chance := items[index].Chance
 		if chance == nil {
 			continue
@@ -1048,7 +1048,7 @@ func checkSpawnableItemChances(
 			continue
 		}
 
-		diagnostics = append(diagnostics, newDiagnostic(
+		diagnostics = append(diagnostics, row.diagnostic("@chance",
 			CodeSpawnableChanceRange,
 			path,
 			fmt.Sprintf(
@@ -1070,7 +1070,7 @@ func checkSpawnableItemChances(
 	// BI's mission-file docs omit item chance bounds; vanilla Sakhal groups use
 	// values above 1 that sum to 100, while community references disagree.
 	if math.Abs(sum-100) > 0.01 {
-		diagnostics = append(diagnostics, newDiagnostic(
+		diagnostics = append(diagnostics, r.diagnostic("",
 			CodeSpawnableChanceRange,
 			path,
 			fmt.Sprintf(
@@ -1088,7 +1088,7 @@ func checkSpawnableItemChances(
 	// Ignore zero and exact-one values because they do not identify a scale.
 	// TODO: This majority check is a heuristic; tiny percentage weights may be valid.
 	if fractionalCount > weightCount {
-		diagnostics = append(diagnostics, newDiagnostic(
+		diagnostics = append(diagnostics, r.diagnostic("",
 			CodeSpawnableChanceRange,
 			path,
 			fmt.Sprintf(
@@ -1103,7 +1103,7 @@ func checkSpawnableItemChances(
 }
 
 // checkGlobalsRange validates one parsed globals value against baseline range.
-func checkGlobalsRange(
+func (r xmlRef) checkGlobalsRange(
 	path string,
 	name string,
 	nameKey string,
@@ -1116,7 +1116,7 @@ func checkGlobalsRange(
 
 	if !isFiniteFloat64(value) {
 		return []lint.Diagnostic{
-			newDiagnostic(
+			r.diagnostic("@value",
 				CodeGlobalsOutOfRange,
 				path,
 				fmt.Sprintf("globals var %q value %v is not finite", name, value),
@@ -1126,7 +1126,7 @@ func checkGlobalsRange(
 
 	if spec.hasMin && value < spec.min {
 		return []lint.Diagnostic{
-			newDiagnostic(
+			r.diagnostic("@value",
 				CodeGlobalsOutOfRange,
 				path,
 				fmt.Sprintf(
@@ -1141,7 +1141,7 @@ func checkGlobalsRange(
 
 	if spec.hasMax && value > spec.max {
 		return []lint.Diagnostic{
-			newDiagnostic(
+			r.diagnostic("@value",
 				CodeGlobalsOutOfRange,
 				path,
 				fmt.Sprintf(
@@ -1165,9 +1165,10 @@ func (s *validationSource) analyzeEconomyCoreFile(path string, file *EconomyCore
 
 	seen := make(map[string]struct{}, len(file.Defaults.Defaults))
 	parsed := make(map[string]float64, len(file.Defaults.Defaults))
+	sources := make(map[string]xmlRef)
 	diagnostics := make([]lint.Diagnostic, 0, 8)
 
-	for index := range s.records("default", len(file.Defaults.Defaults), &diagnostics) {
+	for index, row := range s.xmlRoot().records("defaults/default", len(file.Defaults.Defaults)) {
 		name := file.Defaults.Defaults[index].Name
 		value := file.Defaults.Defaults[index].Value
 		nameKey := strings.ToLower(strings.TrimSpace(name))
@@ -1178,7 +1179,7 @@ func (s *validationSource) analyzeEconomyCoreFile(path string, file *EconomyCore
 
 		if _, boolLike := economyCoreBoolDefaults[nameKey]; boolLike &&
 			!isBoolToken(value) {
-			diagnostics = append(diagnostics, newDiagnostic(
+			diagnostics = append(diagnostics, row.diagnostic("@value",
 				CodeEconomyCoreDefaultInvalidBool,
 				path,
 				fmt.Sprintf(
@@ -1190,7 +1191,7 @@ func (s *validationSource) analyzeEconomyCoreFile(path string, file *EconomyCore
 		}
 
 		if _, exists := seen[nameKey]; exists {
-			diagnostics = append(diagnostics, newDiagnostic(
+			diagnostics = append(diagnostics, row.diagnostic("@name",
 				CodeEconomyCoreDuplicateDefaultName,
 				path,
 				fmt.Sprintf(
@@ -1210,14 +1211,14 @@ func (s *validationSource) analyzeEconomyCoreFile(path string, file *EconomyCore
 		}
 
 		parsed[nameKey] = number
+		sources[nameKey] = row
 		diagnostics = append(
 			diagnostics,
-			checkEconomyCoreDefaultRange(path, nameKey, number)...,
+			row.checkEconomyCoreDefaultRange(path, nameKey, number)...,
 		)
 	}
 
-	window := checkEconomyCoreDefaultWindow(path, parsed)
-	s.locate(window, s.root)
+	window := checkEconomyCoreDefaultWindow(path, parsed, sources)
 
 	diagnostics = append(diagnostics, window...)
 
@@ -1248,14 +1249,14 @@ func parseEconomyCoreNumericDefault(nameKey string, value string) (float64, bool
 }
 
 // checkEconomyCoreDefaultRange validates one numeric default against baseline.
-func checkEconomyCoreDefaultRange(
+func (r xmlRef) checkEconomyCoreDefaultRange(
 	path string,
 	nameKey string,
 	value float64,
 ) []lint.Diagnostic {
 	if !isFiniteFloat64(value) {
 		return []lint.Diagnostic{
-			newDiagnostic(
+			r.diagnostic("@value",
 				CodeEconomyCoreDefaultOutOfRange,
 				path,
 				fmt.Sprintf("%s=%v must be finite", nameKey, value),
@@ -1267,7 +1268,7 @@ func checkEconomyCoreDefaultRange(
 	case economyCoreDefaultBackupPeriod:
 		if value < 15 {
 			return []lint.Diagnostic{
-				newDiagnostic(
+				r.diagnostic("@value",
 					CodeEconomyCoreDefaultOutOfRange,
 					path,
 					fmt.Sprintf("%s=%v must be >= 15", nameKey, value),
@@ -1278,7 +1279,7 @@ func checkEconomyCoreDefaultRange(
 	case economyCoreDefaultBackupCount, economyCoreDefaultWorldSegments:
 		if value < 1 {
 			return []lint.Diagnostic{
-				newDiagnostic(
+				r.diagnostic("@value",
 					CodeEconomyCoreDefaultOutOfRange,
 					path,
 					fmt.Sprintf("%s=%v must be >= 1", nameKey, value),
@@ -1289,7 +1290,7 @@ func checkEconomyCoreDefaultRange(
 	case economyCoreDefaultDynRadius:
 		if value < 0 {
 			return []lint.Diagnostic{
-				newDiagnostic(
+				r.diagnostic("@value",
 					CodeEconomyCoreDefaultOutOfRange,
 					path,
 					fmt.Sprintf("%s=%v must be >= 0", nameKey, value),
@@ -1305,12 +1306,13 @@ func checkEconomyCoreDefaultRange(
 func checkEconomyCoreDefaultWindow(
 	path string,
 	parsed map[string]float64,
+	sources map[string]xmlRef,
 ) []lint.Diagnostic {
 	diagnostics := make([]lint.Diagnostic, 0, 2)
 
 	if minValue, okMin := parsed[economyCoreDefaultDynSMin]; okMin {
 		if maxValue, okMax := parsed[economyCoreDefaultDynSMax]; okMax && minValue > maxValue {
-			diagnostics = append(diagnostics, newDiagnostic(
+			diagnostics = append(diagnostics, sources[economyCoreDefaultDynSMin].diagnostic("@value",
 				CodeEconomyCoreDefaultOutOfRange,
 				path,
 				fmt.Sprintf(
@@ -1326,7 +1328,7 @@ func checkEconomyCoreDefaultWindow(
 
 	if minValue, okMin := parsed[economyCoreDefaultDynDMin]; okMin {
 		if maxValue, okMax := parsed[economyCoreDefaultDynDMax]; okMax && minValue > maxValue {
-			diagnostics = append(diagnostics, newDiagnostic(
+			diagnostics = append(diagnostics, sources[economyCoreDefaultDynDMin].diagnostic("@value",
 				CodeEconomyCoreDefaultOutOfRange,
 				path,
 				fmt.Sprintf(
@@ -1373,15 +1375,12 @@ func (s *validationSource) analyzeEconomyFile(path string, file *EconomyFile) []
 				path,
 				fmt.Sprintf("economy section <%s> is missing", section.name),
 			))
-			s.locate(diagnostics[len(diagnostics)-1:], s.root)
+			s.locate(diagnostics[len(diagnostics)-1:], s.xmlRoot().node().open)
 
 			continue
 		}
 
-		flags := checkEconomySectionFlags(path, section.name, section.item)
-		if rows := s.rows[section.name]; len(rows) > 0 {
-			s.locate(flags, rows[len(rows)-1])
-		}
+		flags := s.xmlRoot().checkEconomySectionFlags(path, section.name, section.item)
 
 		diagnostics = append(diagnostics, flags...)
 	}
@@ -1390,7 +1389,7 @@ func (s *validationSource) analyzeEconomyFile(path string, file *EconomyFile) []
 }
 
 // checkEconomySectionFlags validates canonical section attrs for one section.
-func checkEconomySectionFlags(
+func (r xmlRef) checkEconomySectionFlags(
 	path string,
 	sectionName string,
 	section *EconomySection,
@@ -1414,7 +1413,7 @@ func checkEconomySectionFlags(
 	for index := range flags {
 		item := flags[index]
 		if item.value == nil {
-			diagnostics = append(diagnostics, newDiagnostic(
+			diagnostics = append(diagnostics, r.diagnostic(sectionName,
 				CodeEconomyIncompleteSection,
 				path,
 				fmt.Sprintf(
@@ -1431,7 +1430,7 @@ func checkEconomySectionFlags(
 			continue
 		}
 
-		diagnostics = append(diagnostics, newDiagnostic(
+		diagnostics = append(diagnostics, r.diagnostic(sectionName+"/@"+item.name,
 			CodeEconomyIncompleteSection,
 			path,
 			fmt.Sprintf(
@@ -1447,7 +1446,7 @@ func checkEconomySectionFlags(
 }
 
 // checkTypeFlag validates one `<flags />` value in types.xml.
-func checkTypeFlag(
+func (r xmlRef) checkTypeFlag(
 	path string,
 	typeName string,
 	flagName string,
@@ -1458,7 +1457,7 @@ func checkTypeFlag(
 	}
 
 	return []lint.Diagnostic{
-		newDiagnostic(
+		r.diagnostic("flags/@"+flagName,
 			CodeValidateInvalidBool,
 			path,
 			fmt.Sprintf(
@@ -1486,7 +1485,7 @@ func isTypeFlagsIncomplete(flags *TypeFlags) bool {
 }
 
 // checkSpawnableDuplicateItems finds duplicated item names in one child list.
-func checkSpawnableDuplicateItems(
+func (r xmlRef) checkSpawnableDuplicateItems(
 	path string,
 	typeName string,
 	branch string,
@@ -1495,14 +1494,14 @@ func checkSpawnableDuplicateItems(
 	seen := make(map[string]struct{}, len(items))
 	diagnostics := make([]lint.Diagnostic, 0, 2)
 
-	for index := range items {
+	for index, row := range r.records("item", len(items)) {
 		nameKey := lintEntityName(items[index].Name)
 		if nameKey == "" {
 			continue
 		}
 
 		if _, exists := seen[nameKey]; exists {
-			diagnostics = append(diagnostics, newDiagnostic(
+			diagnostics = append(diagnostics, row.diagnostic("@name",
 				CodeSpawnableDuplicateChild,
 				path,
 				fmt.Sprintf(
