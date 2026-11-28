@@ -58,9 +58,12 @@ and this project adheres to [Semantic Versioning][].
 * Keep other blank layers intact
   when saving a previously shared CEProject mask or exporting layers again.
 * Report economycore include failures once and continue checking siblings.
+  Point missing files and cycles at the include declaration.
+  Locate unresolved references in the XML that supplied the merged field.
   Check secondary event references even when no types file is included.
 * Match class and event names exactly in merge and lint checks.
-  Report type overrides in stable name order with their source files.
+  Report type overrides in stable name order with source ranges
+  for both the winning and earlier definitions.
 * Validate XML field casing in context and reject duplicate attributes
   and multiple roots even in unrecognized XML documents.
 * Report missing or blank XML identifiers in class roots, named references,

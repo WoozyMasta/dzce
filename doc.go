@@ -44,8 +44,11 @@ Use [MergedConfig.Get] to retrieve a merged document by kind.
 Merge results contain included files only and do not preload vanilla or base CE datasets.
 Merge and lint checks compare class and event names exactly, including case and surrounding whitespace.
 [AnalyzeLintEconomyCoreTree] reports type overrides in name order.
-Each finding points to the last file defining that type
+Each override points to the last definition of that type
 and lists other sources in order of their last inclusion.
+Unresolved event references point to the field that supplied the merged value.
+Missing files and cycles point to the include declaration.
+Decode errors and conflicting global types point into the target document.
 
 Runnable usage examples are in the package example tests.
 */

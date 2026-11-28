@@ -41,19 +41,20 @@ type MergedConfig struct {
 }
 
 // economyCoreLoader walks includes in merge order.
-// Optional callbacks let the analyzer observe definitions and recover from individual failures.
+// Only tree analysis tracks positions and recovers from individual failures.
 type economyCoreLoader struct {
-	stack   map[string]struct{}                    // stack contains only the active recursion chain.
-	result  *MergedConfig                          // result accumulates successfully merged documents.
-	onError func(parent, target string, err error) // onError receives recoverable include failures.
-	onTypes func(string, *TypesFile)               // onTypes records names before subsequent merges.
-	root    string                                 // root bounds all includes to the resolved mission directory.
-	options MergeOptions                           // options controls include type resolution.
+	stack    map[string]struct{}  // stack contains only the active recursion chain.
+	result   *MergedConfig        // result accumulates successfully merged documents.
+	analysis *economyCoreAnalysis // analysis is nil for ordinary fail-fast loads.
+	root     string               // root bounds all includes to the resolved mission directory.
+	options  MergeOptions         // options controls include type resolution.
 }
 
-// economyCoreDecodeError distinguishes malformed documents from read and merge failures.
-type economyCoreDecodeError struct {
-	error // error includes the source path and decoder context.
+// economyCoreDocumentError retains the failing input only during tree analysis.
+type economyCoreDocumentError struct {
+	error        // error includes the source path and decoder context.
+	kind  Kind   // kind selects the XML model used to locate the failure.
+	data  []byte // data is the exact snapshot passed to the decoder.
 }
 
 // Get returns merged payload for requested kind.
@@ -89,7 +90,7 @@ func LoadMergedEconomyCoreWithOptions(
 }
 
 // Unwrap preserves the original decoder error for errors.Is and errors.As.
-func (e *economyCoreDecodeError) Unwrap() error {
+func (e *economyCoreDocumentError) Unwrap() error {
 	return e.error
 }
 
@@ -132,22 +133,31 @@ func (loader *economyCoreLoader) walk(path string) error {
 
 	core, err := DecodeEconomyCore(raw)
 	if err != nil {
-		return &economyCoreDecodeError{fmt.Errorf("decode economycore %q: %w", path, err)}
+		return loader.documentError(KindEconomyCore, raw, fmt.Errorf("decode economycore %q: %w", path, err))
 	}
 
 	baseDir := filepath.Dir(path)
 
-	for _, group := range core.CE {
+	var references map[*EconomyCoreCEFile]xmlRef
+
+	for i := range core.CE {
+		group := &core.CE[i]
 		folder := strings.TrimSpace(group.Folder)
 
-		for _, include := range group.Files {
+		for j := range group.Files {
+			include := &group.Files[j]
 			target := filepath.Join(baseDir, folder, strings.TrimSpace(include.Name))
-			if err := loader.include(path, target, include); err != nil {
-				if loader.onError == nil {
+
+			if err := loader.include(path, target, *include); err != nil {
+				if loader.analysis == nil {
 					return err
 				}
 
-				loader.onError(path, target, err)
+				if references == nil {
+					references = indexIncludes(path, raw, core)
+				}
+
+				loader.analysis.recordFailure(path, target, references[include], err)
 			}
 		}
 	}
@@ -218,18 +228,18 @@ func (loader *economyCoreLoader) loadAndMergeInclude(path string, kind Kind) err
 
 	value, err := Decode(kind, raw)
 	if err != nil {
-		return &economyCoreDecodeError{fmt.Errorf("decode include %q as %q: %w", path, kind, err)}
-	}
-
-	if types, ok := value.(*TypesFile); ok && loader.onTypes != nil {
-		loader.onTypes(path, types)
+		return loader.documentError(kind, raw, fmt.Errorf("decode include %q as %q: %w", path, kind, err))
 	}
 
 	result := loader.result
 
 	merged, err := mergeKindValue(kind, result.Values[kind], value)
 	if err != nil {
-		return fmt.Errorf("merge include %q as %q: %w", path, kind, err)
+		return loader.documentError(kind, raw, fmt.Errorf("merge include %q as %q: %w", path, kind, err))
+	}
+
+	if loader.analysis != nil {
+		loader.analysis.recordDocument(path, raw, value, merged)
 	}
 
 	result.Values[kind] = merged
@@ -239,4 +249,13 @@ func (loader *economyCoreLoader) loadAndMergeInclude(path string, kind Kind) err
 	})
 
 	return nil
+}
+
+// documentError keeps ordinary loader errors independent of the file buffer.
+func (loader *economyCoreLoader) documentError(kind Kind, raw []byte, err error) error {
+	if loader.analysis == nil {
+		return err
+	}
+
+	return &economyCoreDocumentError{error: err, kind: kind, data: raw}
 }

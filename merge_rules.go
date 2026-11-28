@@ -6,6 +6,12 @@ package dzce
 
 import "fmt"
 
+// globalTypeConflictError identifies the incoming variable that stopped the merge.
+type globalTypeConflictError struct {
+	error     // error describes the mismatched types and wraps ErrMergeConflict.
+	index int // index is the variable ordinal in the incoming document.
+}
+
 // mapPrototypeAccess provides a shared interface for map prototype merge.
 type mapPrototypeAccess interface {
 	getDefaults() *MapPrototypeDefaults
@@ -110,7 +116,7 @@ func mergeGlobalsValue(current any, incoming any) (any, error) {
 		return nil, fmt.Errorf("%w for %s", ErrUnsupportedValue, KindGlobals)
 	}
 
-	for _, inVar := range right.Vars {
+	for i, inVar := range right.Vars {
 		index := findGlobalVarByName(left.Vars, inVar.Name)
 		if index == -1 {
 			left.Vars = append(left.Vars, inVar)
@@ -119,13 +125,15 @@ func mergeGlobalsValue(current any, incoming any) (any, error) {
 		}
 
 		if left.Vars[index].Type != inVar.Type {
-			return nil, fmt.Errorf(
+			err := fmt.Errorf(
 				"%w: globals variable %q type mismatch (%d != %d)",
 				ErrMergeConflict,
 				inVar.Name,
 				left.Vars[index].Type,
 				inVar.Type,
 			)
+
+			return nil, &globalTypeConflictError{index: i, error: err}
 		}
 
 		left.Vars[index].Value = inVar.Value
@@ -949,3 +957,6 @@ func replaceIfNonNil[T any](target **T, incoming *T) {
 
 	*target = incoming
 }
+
+// Unwrap preserves errors.Is checks for ErrMergeConflict.
+func (e *globalTypeConflictError) Unwrap() error { return e.error }

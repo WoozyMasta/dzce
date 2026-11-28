@@ -24,6 +24,13 @@ excluding quotes and CDATA delimiters.
 Missing fields and split text use the enclosing opening tag.
 These ranges are for display and may cover more than one field.
 
+`AnalyzeLintEconomyCoreTree` uses the same ranges across includes.
+Event references point to the file that supplied each field after merging.
+Type overrides include ranges for earlier definitions in `RelatedLocations`.
+Missing files and cycles point to the declaring
+`file` element's `name` attribute.
+If the source cannot be indexed, only the path is available.
+
 JSON validation uses `schemadoc/constraints` with the embedded schemas
 for numeric bounds, enums, string lengths and array sizes.
 CE rules handle broadcast times,

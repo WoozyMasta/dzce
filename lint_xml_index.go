@@ -37,6 +37,13 @@ type xmlAttrSpan struct {
 	value sourceSpan // value excludes both quotes, even for an empty string.
 }
 
+// xmlLocation survives a merge without keeping the input or its index alive.
+type xmlLocation struct {
+	path  string        // path identifies the declaring document even when indexing failed.
+	start lint.Position // start includes the first byte of the field.
+	end   lint.Position // end points just past the field.
+}
+
 // xmlRoot starts navigation at the document element after a successful scan.
 func (s *validationSource) xmlRoot() xmlRef {
 	return xmlRef{source: s}
@@ -162,6 +169,10 @@ func (r xmlRef) textTarget() sourceSpan {
 // children iterates over direct children, skipping complete unrelated subtrees.
 func (r xmlRef) children(name string) iter.Seq[xmlRef] {
 	return func(yield func(xmlRef) bool) {
+		if r.source == nil {
+			return
+		}
+
 		for i := r.index + 1; i < r.node().next; i = r.source.nodes[i].next {
 			child := xmlRef{source: r.source, index: i}
 			if string(child.local(child.name())) == name && !yield(child) {
@@ -243,14 +254,30 @@ func (r xmlRef) target(field string) sourceSpan {
 	return span
 }
 
-// diagnostic attaches a single finding at the point where its field is known.
-func (r xmlRef) diagnostic(field string, code lint.Code, path, message string) lint.Diagnostic {
-	d := newDiagnostic(code, path, message)
-	span := r.target(field)
-	d.Start = r.source.position(path, span.start)
-	d.End = r.source.position(path, span.end)
+// location resolves positions before the source index is released.
+func (r xmlRef) location(path, field string) xmlLocation {
+	loc := xmlLocation{path: path}
+
+	if r.source != nil {
+		span := r.target(field)
+		loc.start = r.source.position(path, span.start)
+		loc.end = r.source.position(path, span.end)
+	}
+
+	return loc
+}
+
+// diagnostic restores a saved source range on a tree finding.
+func (loc xmlLocation) diagnostic(code lint.Code, message string) lint.Diagnostic {
+	d := newDiagnostic(code, loc.path, message)
+	d.Start, d.End = loc.start, loc.end
 
 	return d
+}
+
+// diagnostic attaches a single finding at the point where its field is known.
+func (r xmlRef) diagnostic(field string, code lint.Code, path, message string) lint.Diagnostic {
+	return r.location(path, field).diagnostic(code, message)
 }
 
 // locateXMLError uses the typed decoder cursor to distinguish element text conversion

@@ -71,6 +71,8 @@ func TestAnalyzeLintEconomyCoreTreeCycle(t *testing.T) {
 	if len(diagnostics) != 1 || !hasCode(diagnostics, CodeMergeIncludeCycle) {
 		t.Fatalf("expected one cycle diagnostic, got %+v", diagnostics)
 	}
+
+	checkTreeRange(t, &diagnostics[0], CodeMergeIncludeCycle, "b.xml", "a.xml")
 }
 
 // TestEconomyCoreIncludeFailures checks recovery across nested and sibling includes.
@@ -102,29 +104,20 @@ func TestEconomyCoreIncludeFailures(t *testing.T) {
 	}
 
 	// A partial tree cannot establish whether the secondary event exists.
-	want := map[string]lint.Code{
-		"nested.xml":  CodeMergeUnknownIncludeType,
-		"bad.xml":     CodeParseInvalidXML,
-		"missing.xml": CodeMergeMissingIncludeFile,
-		"broken.xml":  CodeParseInvalidXML,
+	diagnostics := AnalyzeLintEconomyCoreTree(core)
+	if len(diagnostics) != 4 {
+		t.Fatalf("unexpected diagnostics: %+v", diagnostics)
 	}
 
-	diagnostics := AnalyzeLintEconomyCoreTree(core)
+	checkTreeRange(t, &diagnostics[0], CodeMergeUnknownIncludeType, "nested.xml", "unknown")
+	checkTreeRange(t, &diagnostics[1], CodeParseInvalidXML, "bad.xml", "")
+	checkTreeRange(t, &diagnostics[2], CodeMergeMissingIncludeFile, "nested.xml", "missing.xml")
+	checkTreeRange(t, &diagnostics[3], CodeParseInvalidXML, "broken.xml", "")
 
 	for i := range diagnostics {
-		d := &diagnostics[i]
-		name := filepath.Base(d.Path)
-
-		code, ok := want[name]
-		if !ok || d.Code != codeToken(code) || d.Severity != lint.SeverityError {
-			t.Fatalf("unexpected diagnostic: %+v", d)
+		if diagnostics[i].Severity != lint.SeverityError {
+			t.Errorf("unexpected severity: %+v", diagnostics[i])
 		}
-
-		delete(want, name)
-	}
-
-	if len(want) != 0 {
-		t.Fatalf("missing diagnostics: %v", want)
 	}
 }
 
@@ -182,6 +175,8 @@ func TestEconomyCoreMergeConflict(t *testing.T) {
 	if len(diagnostics) != 1 || !hasCode(diagnostics, CodeMergeLoadFailed) {
 		t.Fatalf("expected one merge failure, got %+v", diagnostics)
 	}
+
+	checkTreeRange(t, &diagnostics[0], CodeMergeLoadFailed, "b.xml", "1")
 }
 
 // TestAnalyzeLintEconomyCoreTreeCrossRefsAndOverrides checks overrides and unresolved references.
@@ -325,8 +320,101 @@ func TestEconomyCoreOverrideSources(t *testing.T) {
 			len(d.RelatedLocations) != 2 ||
 			d.RelatedLocations[0].Path != filepath.Join(dir, "z.xml") ||
 			d.RelatedLocations[1].Path != filepath.Join(dir, "a.xml") {
-			t.Errorf("unexpected override for %s: %+v", name, d)
+			t.Fatalf("unexpected override for %s: %+v", name, d)
 		}
+
+		checkTreeRange(t, d, CodeMergeDuplicateTypeOverride, "base.xml", name)
+
+		for _, related := range d.RelatedLocations {
+			checkTreeSpan(t, related.Path, related.Start, related.End, name)
+		}
+	}
+}
+
+// TestTreeEventSources checks inherited fields, overwritten links and repeated names.
+func TestTreeEventSources(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	core := filepath.Join(dir, "core.xml")
+	writeTestFile(t, core, `<economycore><ce>
+		<file name="types.xml" type="types"/>
+		<file name="base.xml" type="events"/>
+		<file name="patch.xml" type="events"/>
+	</ce></economycore>`)
+	writeTestFile(t, filepath.Join(dir, "types.xml"), `<types/>`)
+	writeTestFile(t, filepath.Join(dir, "base.xml"), `<events>
+		<event name="A"><secondary>old</secondary><children>
+			<child type="left"/><child type="same"/><child type="s&#97;me"/>
+		</children></event>
+		<event name="A"><secondary>other</secondary></event>
+		<event name="B"><secondary>inherited</secondary></event>
+	</events>`)
+	writeTestFile(t, filepath.Join(dir, "patch.xml"), `<events>
+		<event name="A"><secondary> new </secondary><children><child type='same'/></children></event>
+		<event name="B"><children><child type="added"/></children></event>
+	</events>`)
+
+	ds := AnalyzeLintEconomyCoreTree(core)
+	if len(ds) != 7 {
+		t.Fatal(ds)
+	}
+
+	checkTreeRange(t, &ds[0], CodeCrossRefMissingEvent, "patch.xml", "new")
+	checkTreeRange(t, &ds[1], CodeCrossRefMissingType, "base.xml", "left")
+	checkTreeRange(t, &ds[2], CodeCrossRefMissingType, "patch.xml", "same")
+	checkTreeRange(t, &ds[3], CodeCrossRefMissingType, "base.xml", "s&#97;me")
+	checkTreeRange(t, &ds[4], CodeCrossRefMissingEvent, "base.xml", "other")
+	checkTreeRange(t, &ds[5], CodeCrossRefMissingEvent, "base.xml", "inherited")
+	checkTreeRange(t, &ds[6], CodeCrossRefMissingType, "patch.xml", "added")
+}
+
+// TestTreeIncludeLocations checks group selection and typed errors in the referenced file.
+func TestTreeIncludeLocations(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	core := filepath.Join(dir, "core.xml")
+	writeTestFile(t, core, `<economycore>
+		<ce><file name="vars.xml" type="globals"/></ce>
+		<ce><file name="missing.xml" type="types"/><file name="../outside.xml" type="types"/></ce>
+	</economycore>`)
+	writeTestFile(t, filepath.Join(dir, "vars.xml"), `<variables><var name="X" value="0" type="bad"/></variables>`)
+
+	ds := AnalyzeLintEconomyCoreTree(core)
+	if len(ds) != 3 {
+		t.Fatal(ds)
+	}
+
+	checkTreeRange(t, &ds[0], CodeParseInvalidXML, "vars.xml", "bad")
+	checkTreeRange(t, &ds[1], CodeMergeMissingIncludeFile, "core.xml", "missing.xml")
+	checkTreeRange(t, &ds[2], CodeMergeIncludePathEscape, "core.xml", "../outside.xml")
+}
+
+// checkTreeRange verifies the rule and the document containing the offending field.
+func checkTreeRange(t *testing.T, d *lint.Diagnostic, code lint.Code, file, want string) {
+	t.Helper()
+
+	if d.Code != codeToken(code) || filepath.Base(d.Path) != file {
+		t.Fatalf("expected %s in %s, got %+v", codeToken(code), file, d)
+	}
+
+	checkTreeSpan(t, d.Path, d.Start, d.End, want)
+}
+
+// checkTreeSpan checks primary and related positions against the original file.
+func checkTreeSpan(t *testing.T, path string, start, end lint.Position, want string) {
+	t.Helper()
+
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if start.File != path || end.File != path || start.Line < 1 || end.Line < start.Line ||
+		start.Offset < 0 || end.Offset < start.Offset || end.Offset > len(raw) ||
+		string(raw[start.Offset:end.Offset]) != want || (want == "" && end.Offset != len(raw)) {
+		t.Fatalf("expected %q in %s, got %+v to %+v", want, path, start, end)
 	}
 }
 

@@ -16,14 +16,15 @@ import (
 
 // economyCoreAnalysis collects findings without changing the loader's merge order.
 type economyCoreAnalysis struct {
-	typeSources map[string][]string         // typeSources lists distinct files in order of last inclusion.
+	events      map[eventLink]xmlLocation   // events tracks the winning definition of each merged reference.
+	typeSources map[string][]xmlLocation    // typeSources lists distinct files in order of last inclusion.
 	failures    map[includeFailure]struct{} // failures suppresses repeated reports through shared branches.
 	diagnostics []lint.Diagnostic           // diagnostics contains the first report of each failure.
 }
 
 // includeFailure identifies a failed operation at its diagnostic location.
 type includeFailure struct {
-	path    string // path identifies the file to correct.
+	path    string // path identifies the failed target.
 	message string // message distinguishes different references in the same file.
 }
 
@@ -36,35 +37,34 @@ func AnalyzeLintEconomyCoreTree(path string) []lint.Diagnostic {
 	}
 
 	analysis := economyCoreAnalysis{
-		typeSources: make(map[string][]string),
+		events:      make(map[eventLink]xmlLocation),
+		typeSources: make(map[string][]xmlLocation),
 		failures:    make(map[includeFailure]struct{}),
 	}
-	loader := economyCoreLoader{
-		onError: analysis.recordFailure,
-		onTypes: analysis.recordTypes,
-	}
+	loader := economyCoreLoader{analysis: &analysis}
 
 	merged, err := loader.load(rootPath)
 	if err != nil {
-		analysis.recordFailure(rootPath, rootPath, err)
+		analysis.recordFailure(rootPath, rootPath, xmlRef{}, err)
 	}
 
 	diagnostics := analysis.diagnostics
 	for _, name := range analysis.overrideNames() {
 		sources := analysis.typeSources[name]
 		last := len(sources) - 1
-		d := newDiagnostic(
+		d := sources[last].diagnostic(
 			CodeMergeDuplicateTypeOverride,
-			sources[last],
 			fmt.Sprintf(
 				"type %q appears in %d include files and uses override merge semantics",
 				name, len(sources),
 			),
 		)
 
-		for _, path := range sources[:last] {
+		for _, source := range sources[:last] {
 			d.RelatedLocations = append(d.RelatedLocations, lint.RelatedLocation{
-				Path:    path,
+				Path:    source.path,
+				Start:   source.start,
+				End:     source.end,
 				Message: "Earlier type definition",
 			})
 		}
@@ -73,17 +73,17 @@ func AnalyzeLintEconomyCoreTree(path string) []lint.Diagnostic {
 	}
 
 	if len(analysis.failures) == 0 {
-		diagnostics = append(diagnostics, analyzeMergedCrossRefs(rootPath, merged)...)
+		diagnostics = append(diagnostics, analysis.analyzeMergedCrossRefs(merged)...)
 	}
 
 	return diagnostics
 }
 
-// recordFailure attributes invalid references to the declaring file and content errors to the target.
-func (analysis *economyCoreAnalysis) recordFailure(parent, target string, err error) {
-	var decodeErr *economyCoreDecodeError
-
+// recordFailure points to the declaring reference unless the target itself is invalid.
+func (analysis *economyCoreAnalysis) recordFailure(parent, target string, ref xmlRef, err error) {
 	code := CodeMergeLoadFailed
+	field := "@name"
+	doc, inDocument := errors.AsType[*economyCoreDocumentError](err)
 
 	switch {
 	case errors.Is(err, ErrEconomyCoreCycle):
@@ -94,28 +94,41 @@ func (analysis *economyCoreAnalysis) recordFailure(parent, target string, err er
 
 	case errors.Is(err, ErrEconomyCoreIncludeEscape):
 		code = CodeMergeIncludePathEscape
-		target = parent
 
 	case errors.Is(err, ErrUnknownFileKind):
 		code = CodeMergeUnknownIncludeType
-		target = parent
+		field = "@type"
 
-	case errors.As(err, &decodeErr):
+	case inDocument && !errors.Is(err, ErrMergeConflict):
 		code = CodeParseInvalidXML
 	}
 
+	// Shared branches can encounter the same failed target more than once.
 	key := includeFailure{path: target, message: err.Error()}
+	if code == CodeMergeIncludePathEscape || code == CodeMergeUnknownIncludeType {
+		key.path = parent
+	}
+
 	if _, seen := analysis.failures[key]; seen {
 		return
 	}
 
 	analysis.failures[key] = struct{}{}
-	analysis.diagnostics = append(analysis.diagnostics, newDiagnostic(code, target, key.message))
+
+	var d lint.Diagnostic
+
+	if inDocument {
+		d = doc.diagnostic(target, code, key.message)
+	} else {
+		d = ref.diagnostic(field, code, parent, key.message)
+	}
+
+	analysis.diagnostics = append(analysis.diagnostics, d)
 }
 
 // recordTypes captures source names before later includes modify the merged document.
-func (analysis *economyCoreAnalysis) recordTypes(path string, file *TypesFile) {
-	for i := range file.Types {
+func (analysis *economyCoreAnalysis) recordTypes(path string, root xmlRef, file *TypesFile) {
+	for i, row := range root.records("type", len(file.Types)) {
 		name := lintEntityName(file.Types[i].Name)
 		if name == "" {
 			continue
@@ -123,11 +136,13 @@ func (analysis *economyCoreAnalysis) recordTypes(path string, file *TypesFile) {
 
 		// Re-including a file restores its priority without adding another source.
 		sources := analysis.typeSources[name]
-		if previous := slices.Index(sources, path); previous >= 0 {
+		previous := slices.IndexFunc(sources, func(src xmlLocation) bool { return src.path == path })
+
+		if previous >= 0 {
 			sources = slices.Delete(sources, previous, previous+1)
 		}
 
-		analysis.typeSources[name] = append(sources, path)
+		analysis.typeSources[name] = append(sources, row.location(path, "@name"))
 	}
 }
 
@@ -147,7 +162,7 @@ func (analysis *economyCoreAnalysis) overrideNames() []string {
 }
 
 // analyzeMergedCrossRefs runs reference checks on merged CE payload.
-func analyzeMergedCrossRefs(path string, merged *MergedConfig) []lint.Diagnostic {
+func (analysis *economyCoreAnalysis) analyzeMergedCrossRefs(merged *MergedConfig) []lint.Diagnostic {
 	if merged == nil {
 		return nil
 	}
@@ -196,9 +211,9 @@ func analyzeMergedCrossRefs(path string, merged *MergedConfig) []lint.Diagnostic
 			secondary := lintEntityName(*event.Secondary)
 			if secondary != "" {
 				if _, ok = eventSet[secondary]; !ok {
-					diagnostics = append(diagnostics, newDiagnostic(
+					source := analysis.events[eventLink{event: eventIndex, child: -1}]
+					diagnostics = append(diagnostics, source.diagnostic(
 						CodeCrossRefMissingEvent,
-						path,
 						fmt.Sprintf(
 							"event %q references unknown secondary event %q",
 							event.Name,
@@ -223,9 +238,9 @@ func analyzeMergedCrossRefs(path string, merged *MergedConfig) []lint.Diagnostic
 				continue
 			}
 
-			diagnostics = append(diagnostics, newDiagnostic(
+			source := analysis.events[eventLink{event: eventIndex, child: childIndex}]
+			diagnostics = append(diagnostics, source.diagnostic(
 				CodeCrossRefMissingType,
-				path,
 				fmt.Sprintf(
 					"event %q child references unknown type %q",
 					event.Name,
