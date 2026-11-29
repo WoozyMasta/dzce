@@ -8,8 +8,11 @@ package dzce
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -21,15 +24,20 @@ import (
 	"testing"
 )
 
+// missionDirEnv overrides the official corpus with a local directory.
 const missionDirEnv = "DZCE_EXTERNAL_MPMISSION_DIR"
 
+// missionXMLNode stores XML element names, attributes, and child elements.
+type missionXMLNode struct {
+	name     string
+	attrs    []xml.Attr
+	children []*missionXMLNode
+}
+
 // TestDecodeRealWorldFixtures validates codec compatibility
-// against external CE directories listed in DZCE_EXTERNAL_MPMISSION_DIR.
+// for recognized files present in each mission.
 func TestDecodeRealWorldFixtures(t *testing.T) {
 	roots := missionRoots(t)
-	if len(roots) == 0 {
-		t.Skip(missionDirEnv + " is not configured")
-	}
 
 	kinds := []struct {
 		kind Kind
@@ -62,14 +70,11 @@ func TestDecodeRealWorldFixtures(t *testing.T) {
 	}
 
 	for _, root := range roots {
-		root = strings.TrimSpace(root)
-		if root == "" {
-			continue
-		}
-
 		for _, target := range kinds {
-			target := target
-			path := filepath.Join(root, target.rel)
+			path := missionFile(root, target.rel)
+			if !fileExists(path) {
+				continue
+			}
 
 			t.Run(path, func(t *testing.T) {
 				data, err := os.ReadFile(path)
@@ -78,6 +83,10 @@ func TestDecodeRealWorldFixtures(t *testing.T) {
 				}
 
 				value, err := Decode(target.kind, data)
+				if negativeMissionFixture(t, path, target.kind, data, err) {
+					return
+				}
+
 				if err != nil {
 					t.Fatalf("Decode(%s) error: %v", path, err)
 				}
@@ -90,146 +99,27 @@ func TestDecodeRealWorldFixtures(t *testing.T) {
 	}
 }
 
-// TestRealMissionJSONModelCoverage detects unmodeled JSON files
-// and fields in installed mission directories under DZCE_EXTERNAL_MPMISSION_DIR.
+// TestRealMissionJSONModelCoverage detects unmodeled JSON files and fields.
 func TestRealMissionJSONModelCoverage(t *testing.T) {
-	roots := missionRoots(t)
-	if len(roots) == 0 {
-		t.Skip(missionDirEnv + " is not configured")
-	}
-
-	for _, root := range roots {
-		root := root
-		t.Run(filepath.Base(root), func(t *testing.T) {
-			references := missionJSONReferences(t, root)
-
-			err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
-				if walkErr != nil {
-					return walkErr
-				}
-				if entry.IsDir() || !strings.EqualFold(filepath.Ext(path), ".json") {
-					return nil
-				}
-
-				kind := DetectKind(path)
-				if kind == KindUnknown {
-					kind = references[missionPathKey(root, path)]
-				}
-				if kind == KindUnknown {
-					t.Errorf("unmodeled JSON file: %s", path)
-					return nil
-				}
-
-				data, readErr := os.ReadFile(path)
-				if readErr != nil {
-					t.Errorf("read %s: %v", path, readErr)
-					return nil
-				}
-
-				value, decodeErr := Decode(kind, data)
-				if decodeErr != nil {
-					t.Errorf("decode %s as %s: %v", path, kind, decodeErr)
-					return nil
-				}
-
-				if _, encodeErr := Encode(kind, value); encodeErr != nil {
-					t.Errorf("encode %s as %s: %v", path, kind, encodeErr)
-				}
-
-				unknown, inspectErr := unknownJSONFields(data, reflect.TypeOf(value))
-				if inspectErr != nil {
-					t.Errorf("inspect %s: %v", path, inspectErr)
-					return nil
-				}
-				for _, field := range unknown {
-					t.Errorf("unmodeled JSON field in %s: %s", path, field)
-				}
-
-				return nil
-			})
-			if err != nil {
-				t.Fatalf("walk mission %s: %v", root, err)
-			}
-		})
-	}
+	checkMissionFiles(t, ".json")
 }
 
-// TestRealMissionXMLModelCoverage detects unmodeled XML elements
-// and attributes in installed mission directories under DZCE_EXTERNAL_MPMISSION_DIR.
+// TestRealMissionXMLModelCoverage detects unmodeled XML elements and attributes.
 func TestRealMissionXMLModelCoverage(t *testing.T) {
-	roots := missionRoots(t)
-	if len(roots) == 0 {
-		t.Skip(missionDirEnv + " is not configured")
-	}
-
-	for _, root := range roots {
-		root := root
-		t.Run(filepath.Base(root), func(t *testing.T) {
-			err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
-				if walkErr != nil {
-					return walkErr
-				}
-				if entry.IsDir() || !strings.EqualFold(filepath.Ext(path), ".xml") {
-					return nil
-				}
-				if strings.EqualFold(filepath.Base(path), "build.xml") {
-					return nil
-				}
-
-				data, readErr := os.ReadFile(path)
-				if readErr != nil {
-					t.Errorf("read %s: %v", path, readErr)
-					return nil
-				}
-
-				kind := DetectKind(path)
-				if kind == KindUnknown {
-					kind = detectKindByContent(path, data)
-				}
-				if kind == KindUnknown {
-					t.Errorf("unmodeled XML file: %s", path)
-					return nil
-				}
-
-				value, decodeErr := Decode(kind, data)
-				if decodeErr != nil {
-					t.Errorf("decode %s as %s: %v", path, kind, decodeErr)
-					return nil
-				}
-
-				if _, encodeErr := Encode(kind, value); encodeErr != nil {
-					t.Errorf("encode %s as %s: %v", path, kind, encodeErr)
-				}
-
-				unknown, inspectErr := unknownXMLFields(data, reflect.TypeOf(value))
-				if inspectErr != nil {
-					t.Errorf("inspect %s: %v", path, inspectErr)
-					return nil
-				}
-				for _, field := range unknown {
-					t.Errorf("unmodeled XML field in %s: %s", path, field)
-				}
-
-				return nil
-			})
-			if err != nil {
-				t.Fatalf("walk mission %s: %v", root, err)
-			}
-		})
-	}
+	checkMissionFiles(t, ".xml")
 }
 
 // TestRealMissionAreaFlagsModelCoverage validates areaflags.map in each mission.
 func TestRealMissionAreaFlagsModelCoverage(t *testing.T) {
 	roots := missionRoots(t)
-	if len(roots) == 0 {
-		t.Skip(missionDirEnv + " is not configured")
-	}
 
 	for _, root := range roots {
-		root := root
 		t.Run(filepath.Base(root), func(t *testing.T) {
 			path := filepath.Join(root, "areaflags.map")
+			if !fileExists(path) {
+				t.Skip("mission has no area flags")
+			}
+
 			if kind := DetectKind(path); kind != KindAreaFlagsMap {
 				t.Fatalf("DetectKind(%s) = %s, want %s", path, kind, KindAreaFlagsMap)
 			}
@@ -253,6 +143,7 @@ func TestRealMissionAreaFlagsModelCoverage(t *testing.T) {
 			if err != nil {
 				t.Fatalf("decode encoded %s: %v", path, err)
 			}
+
 			if !reflect.DeepEqual(decoded, roundTripped) {
 				t.Fatalf("round-trip changed decoded data in %s", path)
 			}
@@ -260,48 +151,135 @@ func TestRealMissionAreaFlagsModelCoverage(t *testing.T) {
 	}
 }
 
-// missionRoots finds mission directories under the configured mpmissions root.
-func missionRoots(t *testing.T) []string {
+// checkMissionFiles checks all documents, including nonstandard names and seasonal overlays.
+func checkMissionFiles(t *testing.T, ext string) {
 	t.Helper()
 
-	raw := strings.TrimSpace(os.Getenv(missionDirEnv))
-	if raw == "" {
-		var err error
-		raw, err = missionDirFromDotEnv()
-		if err != nil {
-			t.Fatalf("read .env: %v", err)
+	for _, root := range missionRoots(t) {
+		t.Run(filepath.Base(root), func(t *testing.T) {
+			var references map[string]Kind
+
+			inspect := unknownXMLFields
+
+			if ext == ".json" {
+				references = missionJSONReferences(t, root)
+				inspect = unknownJSONFields
+			}
+
+			dir, err := os.OpenRoot(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			defer func() {
+				if err := dir.Close(); err != nil {
+					t.Error(err)
+				}
+			}()
+
+			err = fs.WalkDir(dir.FS(), ".", func(name string, entry fs.DirEntry, walkErr error) error {
+				if walkErr != nil {
+					return walkErr
+				}
+
+				if entry.IsDir() || !strings.EqualFold(filepath.Ext(name), ext) ||
+					strings.EqualFold(entry.Name(), "build.xml") {
+					return nil
+				}
+
+				data, readErr := dir.ReadFile(filepath.FromSlash(name))
+				if readErr != nil {
+					return readErr
+				}
+
+				path := filepath.Join(root, name)
+				kind := DetectKind(path)
+
+				if kind == KindUnknown {
+					if ext == ".json" {
+						kind = references[missionPathKey(root, path)]
+					} else {
+						kind = detectKindByContent(path, data)
+					}
+				}
+
+				if kind == KindUnknown {
+					t.Errorf("unmodeled file: %s", path)
+
+					return nil
+				}
+
+				value, decodeErr := Decode(kind, data)
+				if negativeMissionFixture(t, path, kind, data, decodeErr) {
+					return nil
+				}
+
+				if decodeErr != nil {
+					t.Errorf("decode %s as %s: %v", path, kind, decodeErr)
+
+					return nil
+				}
+
+				if _, encodeErr := Encode(kind, value); encodeErr != nil {
+					t.Errorf("encode %s as %s: %v", path, kind, encodeErr)
+				}
+
+				unknown, inspectErr := inspect(data, reflect.TypeOf(value))
+				if inspectErr != nil {
+					t.Errorf("inspect %s: %v", path, inspectErr)
+
+					return nil
+				}
+
+				for _, field := range unknown {
+					t.Errorf("unmodeled field in %s: %s", path, field)
+				}
+
+				return nil
+			})
+			if err != nil {
+				t.Fatalf("walk mission %s: %v", root, err)
+			}
+		})
+	}
+}
+
+// negativeMissionFixture checks specific invalid upstream inputs from 7d5a029.
+// Normalize Git line endings for identification only.
+// Changed files undergo the usual checks.
+func negativeMissionFixture(t *testing.T, path string, kind Kind, data []byte, err error) bool {
+	t.Helper()
+
+	if kind != KindSpawnableTypes && kind != KindEffectArea {
+		return false
+	}
+
+	sum := sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))
+	switch hex.EncodeToString(sum[:]) {
+	case "331cbc77ca6cdb0ae5e5379392c6363abb2e29ae1fa9d7d0c1f01c820c126df6",
+		"fe02b07ce5c7945e71dce0175cc932ed16955ec486c12ec38c7931c6eba8f388":
+		// Walpurgis Night and Halloween on Enoch contain "--" inside XML comments.
+		syntax, ok := errors.AsType[*xml.SyntaxError](err)
+		if !ok || !strings.Contains(syntax.Msg, "--") {
+			t.Errorf("%s: expected an invalid XML comment, got %v", path, err)
 		}
-	}
-	if raw == "" {
-		return nil
-	}
 
-	root := filepath.Clean(raw)
-	if fileExists(filepath.Join(root, "cfggameplay.json")) {
-		return []string{root}
-	}
-
-	entries, err := os.ReadDir(root)
-	if err != nil {
-		t.Fatalf("read mpmissions directory %s: %v", root, err)
-	}
-
-	roots := make([]string, 0, len(entries))
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
+	case "168870c061eca19760cb70783c23990c37116f0db3f0e960c6e3ce7da22edf92",
+		"0e2708616792f2769ec2303cc3038aceeb9be28157319d0c4c99d4c1ca3fac4a",
+		"5758276e20bc4b1c8faf756f103c31b475d7fd07870a16ca7bc2faf3e1b66e4f":
+		// Three Halloween variants supply a number for a boolean field.
+		mismatch, ok := errors.AsType[*json.UnmarshalTypeError](err)
+		if !ok || mismatch.Value != "number" || !strings.HasSuffix(mismatch.Field, ".OuterRingToggle") {
+			t.Errorf("%s: expected numeric OuterRingToggle, got %v", path, err)
 		}
-		mission := filepath.Join(root, entry.Name())
-		if fileExists(filepath.Join(mission, "cfggameplay.json")) {
-			roots = append(roots, mission)
-		}
-	}
-	sort.Strings(roots)
-	if len(roots) == 0 {
-		t.Fatalf("no mission directories with cfggameplay.json found under %s", root)
+
+	default:
+		return false
 	}
 
-	return roots
+	t.Logf("negative fixture %s: %v", path, err)
+
+	return true
 }
 
 // missionDirFromDotEnv reads the mission root only when the environment omits it.
@@ -311,10 +289,11 @@ func missionDirFromDotEnv() (string, error) {
 		if os.IsNotExist(err) {
 			return "", nil
 		}
+
 		return "", err
 	}
 
-	for _, line := range strings.Split(string(data), "\n") {
+	for line := range strings.SplitSeq(string(data), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
@@ -324,6 +303,7 @@ func missionDirFromDotEnv() (string, error) {
 		if !ok || strings.TrimSpace(key) != missionDirEnv {
 			continue
 		}
+
 		value = strings.TrimSpace(value)
 		if len(value) >= 2 &&
 			(value[0] == '\'' && value[len(value)-1] == '\'' ||
@@ -340,6 +320,7 @@ func missionDirFromDotEnv() (string, error) {
 // fileExists reports whether path names an existing regular file.
 func fileExists(path string) bool {
 	info, err := os.Stat(path)
+
 	return err == nil && info.Mode().IsRegular()
 }
 
@@ -347,7 +328,11 @@ func fileExists(path string) bool {
 func missionJSONReferences(t *testing.T, root string) map[string]Kind {
 	t.Helper()
 
-	path := filepath.Join(root, "cfggameplay.json")
+	path := missionFile(root, "cfggameplay.json")
+	if !fileExists(path) {
+		return nil
+	}
+
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read gameplay config %s: %v", path, err)
@@ -359,15 +344,18 @@ func missionJSONReferences(t *testing.T, root string) map[string]Kind {
 	}
 
 	references := make(map[string]Kind)
+
 	if gameplay.PlayerData != nil {
 		for _, name := range gameplay.PlayerData.SpawnGearPresetFiles {
 			addMissionJSONReference(t, root, references, name, KindGameplayGearPresets)
 		}
 	}
+
 	if gameplay.WorldsData != nil {
 		for _, name := range gameplay.WorldsData.ObjectSpawnersArr {
 			addMissionJSONReference(t, root, references, name, KindObjectSpawner)
 		}
+
 		for _, name := range gameplay.WorldsData.PlayerRestrictedAreaFiles {
 			addMissionJSONReference(t, root, references, name, KindPlayerRestrictedArea)
 		}
@@ -388,6 +376,7 @@ func addMissionJSONReference(
 
 	if !filepath.IsLocal(name) {
 		t.Errorf("mission JSON reference escapes mission root: %q", name)
+
 		return
 	}
 
@@ -411,35 +400,33 @@ func unknownJSONFields(data []byte, model reflect.Type) ([]string, error) {
 	decoder.UseNumber()
 
 	var value any
+
 	if err := decoder.Decode(&value); err != nil {
 		return nil, fmt.Errorf("decode JSON for model inspection: %w", err)
 	}
 
 	unknown := make([]string, 0)
 	collectUnknownJSONFields(value, model, "$", &unknown)
+
 	unknown = uniqueSorted(unknown)
 
 	return unknown, nil
 }
 
-// missionXMLNode stores XML element names, attributes, and child elements.
-type missionXMLNode struct {
-	name     string
-	attrs    []xml.Attr
-	children []*missionXMLNode
-}
-
 // unknownXMLFields reports XML elements and attributes absent from a model.
 func unknownXMLFields(data []byte, model reflect.Type) ([]string, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(data))
+
 	var root *missionXMLNode
+
 	stack := make([]*missionXMLNode, 0)
 
 	for {
 		token, err := decoder.Token()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
+
 		if err != nil {
 			return nil, fmt.Errorf("parse XML for model inspection: %w", err)
 		}
@@ -453,6 +440,7 @@ func unknownXMLFields(data []byte, model reflect.Type) ([]string, error) {
 				parent := stack[len(stack)-1]
 				parent.children = append(parent.children, node)
 			}
+
 			stack = append(stack, node)
 
 		case xml.EndElement:
@@ -463,11 +451,12 @@ func unknownXMLFields(data []byte, model reflect.Type) ([]string, error) {
 	}
 
 	if root == nil {
-		return nil, fmt.Errorf("XML document has no root element")
+		return nil, errors.New("XML document has no root element")
 	}
 
 	unknown := make([]string, 0)
 	collectUnknownXMLFields(root, model, "$", &unknown)
+
 	unknown = uniqueSorted(unknown)
 
 	return unknown, nil
@@ -477,6 +466,7 @@ func unknownXMLFields(data []byte, model reflect.Type) ([]string, error) {
 func uniqueSorted(values []string) []string {
 	seen := make(map[string]struct{}, len(values))
 	unique := make([]string, 0, len(values))
+
 	for _, value := range values {
 		if _, ok := seen[value]; ok {
 			continue
@@ -485,6 +475,7 @@ func uniqueSorted(values []string) []string {
 		seen[value] = struct{}{}
 		unique = append(unique, value)
 	}
+
 	sort.Strings(unique)
 
 	return unique
@@ -495,9 +486,11 @@ func collectUnknownXMLFields(node *missionXMLNode, model reflect.Type, path stri
 	for model.Kind() == reflect.Pointer {
 		model = model.Elem()
 	}
+
 	if model.Kind() == reflect.Slice || model.Kind() == reflect.Array {
 		model = model.Elem()
 	}
+
 	if model.Kind() != reflect.Struct {
 		return
 	}
@@ -506,14 +499,15 @@ func collectUnknownXMLFields(node *missionXMLNode, model reflect.Type, path stri
 	attributes := make(map[string]struct{})
 	allowAnyElement := false
 	allowAnyAttribute := false
-	for index := 0; index < model.NumField(); index++ {
-		field := model.Field(index)
+
+	for field := range model.Fields() {
 		if !field.IsExported() || field.Name == "XMLName" {
 			continue
 		}
 
 		parts := strings.Split(field.Tag.Get("xml"), ",")
 		name := parts[0]
+
 		if name == "-" {
 			continue
 		}
@@ -521,12 +515,15 @@ func collectUnknownXMLFields(node *missionXMLNode, model reflect.Type, path stri
 		isAttribute := false
 		isAny := false
 		isText := false
+
 		for _, option := range parts[1:] {
 			switch option {
 			case "attr":
 				isAttribute = true
+
 			case "any":
 				isAny = true
+
 			case "chardata", "innerxml", "comment":
 				isText = true
 			}
@@ -538,6 +535,7 @@ func collectUnknownXMLFields(node *missionXMLNode, model reflect.Type, path stri
 			} else {
 				allowAnyElement = true
 			}
+
 			continue
 		}
 
@@ -548,8 +546,10 @@ func collectUnknownXMLFields(node *missionXMLNode, model reflect.Type, path stri
 		if name == "" {
 			name = field.Name
 		}
+
 		if isAttribute {
 			attributes[name] = struct{}{}
+
 			continue
 		}
 
@@ -560,6 +560,7 @@ func collectUnknownXMLFields(node *missionXMLNode, model reflect.Type, path stri
 		if attribute.Name.Space == "xmlns" || attribute.Name.Local == "xmlns" {
 			continue
 		}
+
 		if _, ok := attributes[attribute.Name.Local]; !ok && !allowAnyAttribute {
 			*unknown = append(*unknown, path+".@"+attribute.Name.Local)
 		}
@@ -568,10 +569,12 @@ func collectUnknownXMLFields(node *missionXMLNode, model reflect.Type, path stri
 	for _, child := range node.children {
 		fieldType, ok := elements[child.name]
 		childPath := path + "." + child.name
+
 		if !ok {
 			if !allowAnyElement {
 				*unknown = append(*unknown, childPath)
 			}
+
 			continue
 		}
 
@@ -595,8 +598,10 @@ func collectUnknownJSONFields(value any, model reflect.Type, path string, unknow
 		for name, child := range typed {
 			fieldType, ok := fields[name]
 			childPath := path + "." + name
+
 			if !ok {
 				*unknown = append(*unknown, childPath)
+
 				continue
 			}
 
@@ -618,19 +623,20 @@ func collectUnknownJSONFields(value any, model reflect.Type, path string, unknow
 // jsonFields indexes exported struct fields by their JSON property names.
 func jsonFields(model reflect.Type) map[string]reflect.Type {
 	fields := make(map[string]reflect.Type, model.NumField())
-	for index := 0; index < model.NumField(); index++ {
-		field := model.Field(index)
+	for field := range model.Fields() {
 		if !field.IsExported() {
 			continue
 		}
 
-		tag := strings.Split(field.Tag.Get("json"), ",")[0]
+		tag, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 		if tag == "-" {
 			continue
 		}
+
 		if tag == "" {
 			tag = field.Name
 		}
+
 		fields[tag] = field.Type
 	}
 

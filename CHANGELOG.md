@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning][].
 
 ### Added
 
+* Test available mission files and seasonal overlays
+  from the official DayZ Central Economy repository
+  or a local directory with `make test-integration`.
 * Add `FieldSchema.NumericBounds` for exact numeric limits,
   including signed 64-bit network IDs.
   Refresh weather and underground trigger schemas.

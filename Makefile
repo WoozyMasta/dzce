@@ -23,9 +23,9 @@ ci-debian:
 	MSYS_NO_PATHCONV=1 docker run --rm -v "$(CURDIR):/ci" -w /ci docker.io/golang:1-trixie \
 		sh -c 'make ci'
 
-.PHONY: test-all test test-386 test-race test-compat
+.PHONY: test-all test test-386 test-race test-compat test-integration
 
-test-all: test test-386 test-race test-compat
+test-all: test test-386 test-race test-compat test-integration
 
 test:
 	$(GO) test ./...
@@ -41,6 +41,9 @@ test-compat:
 	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 $(GO) build ./...
 	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) build ./...
 	CGO_ENABLED=0 GOOS=windows GOARCH=arm64 $(GO) build ./...
+
+test-integration:
+	$(GO) test -tags=integration -count=1 -run "^Test(RealMission|DecodeRealWorldFixtures)" .
 
 .PHONY: bench bench-fast bench-reset
 
