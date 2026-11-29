@@ -43,6 +43,8 @@
         "displayNavInfo": true
     },
     "VehicleData": {
-        "boatDecayMultiplier": 1
+        "boatDecayMultiplier": 1,
+        "motorbikeDecayMultiplier": 2,
+        "carDecayMultiplier": 0
     }
 }

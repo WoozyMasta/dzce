@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning][].
 
 ### Added
 
+* Preserve `carDecayMultiplier` and `motorbikeDecayMultiplier`
+  in gameplay vehicle settings, including explicit zero values.
 * Test available mission files and seasonal overlays
   from the official DayZ Central Economy repository
   or a local directory with `make test-integration`.

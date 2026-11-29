@@ -305,6 +305,15 @@ func TestTypedDecodeFunctions(t *testing.T) {
 		t.Fatalf("DecodeGameplay() version mismatch")
 	}
 
+	vehicle := gameplay.VehicleData
+	if vehicle == nil ||
+		vehicle.CarDecayMultiplier == nil ||
+		*vehicle.CarDecayMultiplier != 0 ||
+		vehicle.MotorbikeDecayMultiplier == nil ||
+		*vehicle.MotorbikeDecayMultiplier != 2 {
+		t.Fatalf("unexpected vehicle decay multipliers: %+v", vehicle)
+	}
+
 	gearPresets, err := DecodeGameplayGearPresets(
 		readSampleByKind(t, KindGameplayGearPresets),
 	)

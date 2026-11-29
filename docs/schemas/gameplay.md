@@ -130,8 +130,8 @@ hit indicator and map presentation.
 
 Key: `VehicleData`
 
-VehicleData controls vehicle behavior such as boat decay and whether attached
-car or bike wheels can detach or take damage.
+VehicleData controls vehicle decay and whether attached car or bike wheels can
+detach or take damage.
 
 | Attribute | Value |
 | --- | --- |
@@ -1445,7 +1445,7 @@ GameplayVehicleData controls vehicle decay and wheel behavior.
 | Attribute | Value |
 | --- | --- |
 | Type | `object` |
-| Properties | 5 |
+| Properties | 7 |
 | Additional properties | boolean schema=false |
 
 ### GameplayVehicleData.boatDecayMultiplier
@@ -1520,6 +1520,34 @@ CanDetachAttachedCarWheels allows attached car wheels to detach.
 | Type | `boolean` |
 | Required | no |
 | Default | `true` |
+
+### GameplayVehicleData.carDecayMultiplier
+
+Key: `carDecayMultiplier`
+
+Path: [`VehicleData`](#gameplayfilegameplayvehicledata).`carDecayMultiplier`
+
+CarDecayMultiplier scales how quickly cars decay.
+
+| Attribute | Value |
+| --- | --- |
+| Type | `number` |
+| Required | no |
+| Examples | `0` |
+
+### GameplayVehicleData.motorbikeDecayMultiplier
+
+Key: `motorbikeDecayMultiplier`
+
+Path: [`VehicleData`](#gameplayfilegameplayvehicledata).`motorbikeDecayMultiplier`
+
+MotorbikeDecayMultiplier scales how quickly motorcycles decay.
+
+| Attribute | Value |
+| --- | --- |
+| Type | `number` |
+| Required | no |
+| Examples | `2` |
 
 ## GameplayWorldsData
 

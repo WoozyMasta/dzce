@@ -143,7 +143,7 @@
         },
         "VehicleData": {
           "$ref": "#/$defs/GameplayVehicleData",
-          "description": "VehicleData controls vehicle behavior such as boat decay and whether attached car or bike wheels can detach or take damage."
+          "description": "VehicleData controls vehicle decay and whether attached car or bike wheels can detach or take damage."
         },
         "WorldsData": {
           "$ref": "#/$defs/GameplayWorldsData",
@@ -603,6 +603,20 @@
           "default": true,
           "description": "CanDetachAttachedCarWheels allows attached car wheels to detach.",
           "type": "boolean"
+        },
+        "carDecayMultiplier": {
+          "description": "CarDecayMultiplier scales how quickly cars decay.",
+          "examples": [
+            0
+          ],
+          "type": "number"
+        },
+        "motorbikeDecayMultiplier": {
+          "description": "MotorbikeDecayMultiplier scales how quickly motorcycles decay.",
+          "examples": [
+            2
+          ],
+          "type": "number"
         }
       },
       "type": "object"

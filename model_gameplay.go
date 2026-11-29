@@ -34,7 +34,7 @@ type GameplayFile struct {
 	// require their corresponding inventory items and which navigation details are shown.
 	MapData *GameplayMapData `json:"MapData,omitempty"`
 
-	// VehicleData controls vehicle behavior such as boat decay
+	// VehicleData controls vehicle decay
 	// and whether attached car or bike wheels can detach or take damage.
 	VehicleData *GameplayVehicleData `json:"VehicleData,omitempty"`
 
@@ -381,6 +381,12 @@ type GameplayVehicleData struct {
 	// BoatDecayMultiplier scales how quickly boats decay.
 	// A larger multiplier makes decay faster; 1 leaves the normal rate unchanged.
 	BoatDecayMultiplier *float64 `json:"boatDecayMultiplier,omitempty" jsonschema:"example=1"`
+
+	// MotorbikeDecayMultiplier scales how quickly motorcycles decay.
+	MotorbikeDecayMultiplier *float64 `json:"motorbikeDecayMultiplier,omitempty" jsonschema:"example=2"`
+
+	// CarDecayMultiplier scales how quickly cars decay.
+	CarDecayMultiplier *float64 `json:"carDecayMultiplier,omitempty" jsonschema:"example=0"`
 
 	// CanDetachAttachedCarWheels allows attached car wheels to detach.
 	CanDetachAttachedCarWheels *bool `json:"canDetachAttachedCarWheels,omitempty" jsonschema:"default=true"`
