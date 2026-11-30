@@ -30,6 +30,15 @@ var (
 	// ErrXMLRootCount reports an XML document without exactly one root element.
 	ErrXMLRootCount = errors.New("XML document must have exactly one root element")
 
+	// ErrXMLPatchPath reports a pointer that does not select an existing scalar.
+	ErrXMLPatchPath = errors.New("invalid XML patch path")
+
+	// ErrXMLPatchConflict reports ambiguous source data or overlapping edits.
+	ErrXMLPatchConflict = errors.New("ambiguous XML patch target")
+
+	// ErrXMLPatchValue reports a replacement that cannot be represented or decoded.
+	ErrXMLPatchValue = errors.New("invalid XML patch value")
+
 	// ErrEconomyCoreCycle reports recursive economycore include cycle.
 	ErrEconomyCoreCycle = errors.New("economycore include cycle")
 

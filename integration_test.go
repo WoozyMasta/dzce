@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -32,6 +33,67 @@ type missionXMLNode struct {
 	name     string
 	attrs    []xml.Attr
 	children []*missionXMLNode
+}
+
+// TestRealMissionPatchXML checks a scalar edit against the original catalog bytes.
+func TestRealMissionPatchXML(t *testing.T) {
+	for _, root := range missionRoots(t) {
+		t.Run(filepath.Base(root), func(t *testing.T) {
+			path := missionFile(root, filepath.Join("db", "types.xml"))
+
+			data, err := os.ReadFile(path)
+			if errors.Is(err, os.ErrNotExist) {
+				t.Skip("mission has no types catalog")
+			}
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			catalog, err := DecodeTypes(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			for i := range catalog.Types {
+				nominal := catalog.Types[i].Nominal
+				if nominal == nil {
+					continue
+				}
+
+				// Pick a marker absent from the source so the byte comparison is unambiguous.
+				marker := 123456789
+				for bytes.Contains(data, []byte(strconv.Itoa(marker))) {
+					marker++
+				}
+
+				edit := XMLEdit{Path: fmt.Sprintf("/type/%d/nominal", i), Value: strconv.Itoa(marker)}
+
+				got, err := PatchXML(KindTypes, data, edit)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				patched, err := DecodeTypes(got)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				if patched.Types[i].Nominal == nil || *patched.Types[i].Nominal != marker {
+					t.Fatalf("wrong replacement at %s", edit.Path)
+				}
+
+				before, after, found := bytes.Cut(got, []byte(edit.Value))
+				if !found || !bytes.HasPrefix(data, before) || !bytes.HasSuffix(data, after) {
+					t.Fatalf("unexpected changes outside %s", edit.Path)
+				}
+
+				return
+			}
+
+			t.Skip("catalog has no nominal values")
+		})
+	}
 }
 
 // TestDecodeRealWorldFixtures validates codec compatibility

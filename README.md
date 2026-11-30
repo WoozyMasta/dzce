@@ -42,7 +42,7 @@ Documentation and generated schema references are listed in
 
 ## Quick Start
 
-Kind-based decode/encode:
+### Decoding and encoding by kind
 
 ```go
 kind := dzce.DetectKind("db/types.xml")
@@ -60,7 +60,37 @@ if err != nil {
 _ = out
 ```
 
-Path-based load/save:
+### Editing XML values
+
+`PatchXML` accepts JSON Pointers into the typed model.
+Omit the XML root name and use zero-based indices for arrays.
+The model's XML tags determine whether a property
+is an attribute or element text.
+
+```go
+updated, err := dzce.PatchXML(dzce.KindTypes, input,
+    dzce.XMLEdit{Path: "/type/0/nominal", Value: "25"},
+    dzce.XMLEdit{Path: "/type/0/flags/count_in_map", Value: "1"},
+)
+if err != nil {
+    return err
+}
+
+result := dzce.ValidateContentAs(dzce.KindTypes, "types.xml", updated)
+_ = result
+```
+
+Pass unescaped strings. The patch preserves attribute delimiters, CDATA
+wrappers, surrounding text whitespace and every byte outside the edits.
+CDATA replacements cannot contain `]]>` or a carriage return.
+
+All paths refer to the same input.
+Missing fields, repeated singular elements,
+split text and overlapping edits fail the entire batch.
+The input stays untouched. The result must decode as the selected kind.
+Semantic validation is separate. Insertions and deletions are unsupported.
+
+### Loading and saving files
 
 ```go
 kind, value, err := dzce.LoadFile("path/to/db/types.xml")

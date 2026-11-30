@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning][].
 
 ### Added
 
+* Add `PatchXML` to replace existing XML values by JSON Pointer
+  while preserving comments, formatting and unknown elements.
 * Preserve `carDecayMultiplier` and `motorbikeDecayMultiplier`
   in gameplay vehicle settings, including explicit zero values.
 * Test available mission files and seasonal overlays

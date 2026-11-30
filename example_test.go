@@ -12,6 +12,22 @@ import (
 	"github.com/woozymasta/dzce"
 )
 
+// ExamplePatchXML changes a value while preserving a comment and single quotes.
+func ExamplePatchXML() {
+	input := []byte(`<types><!-- fruit --><type name='Apple'><nominal>10</nominal></type></types>`)
+
+	out, err := dzce.PatchXML(dzce.KindTypes, input,
+		dzce.XMLEdit{Path: "/type/0/nominal", Value: "25"},
+	)
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Println(string(out))
+
+	// Output: <types><!-- fruit --><type name='Apple'><nominal>25</nominal></type></types>
+}
+
 // ExampleDecode shows how to decode a types catalog and encode the typed result.
 func ExampleDecode() {
 	kind := dzce.DetectKind("db/types.xml")

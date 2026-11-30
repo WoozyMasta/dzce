@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 WoozyMasta
+// Source: https://github.com/woozymasta/dzce
+
+package dzce
+
+import (
+	"bytes"
+	"errors"
+	"strings"
+	"testing"
+)
+
+// TestPatchXML preserves all bytes outside the selected values in an unordered batch.
+func TestPatchXML(t *testing.T) {
+	t.Parallel()
+
+	const (
+		head = "\uFEFF<?xml version='1.0'?>\r\n<types>\r\n" +
+			`  <type name="A"><nominal>9</nominal></type><!-- keep &#65; -->` + "\r\n" +
+			`  <extension><type name="A"/></extension>` + "\r\n"
+		tail  = "\r\n</types>\r\n"
+		input = head + `  <type name = 'A' mod="&#65;"><nominal>  10  </nominal>` +
+			`<flags crafted='0' count_in_map = "1" /></type>` + tail
+		want = head + `  <type name = 'B &amp; C' mod="&#65;"><nominal>  7  </nominal>` +
+			`<flags crafted='0' count_in_map = "0" /></type>` + tail
+	)
+
+	data := []byte(input)
+	got, err := PatchXML(KindTypes, data,
+		XMLEdit{Path: "/type/1/flags/count_in_map", Value: "0"},
+		XMLEdit{Path: "/type/1/name", Value: "B & C"},
+		XMLEdit{Path: "/type/1/nominal", Value: "7"},
+	)
+
+	if err != nil || string(got) != want {
+		t.Fatalf("patch: %v\ngot  %q\nwant %q", err, got, want)
+	}
+
+	got[0] = 0
+
+	if string(data) != input {
+		t.Fatal("patch mutated or aliased the original input")
+	}
+}
+
+// TestPatchXMLContexts checks escaping, recursion and typed repairs.
+func TestPatchXMLContexts(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		kind  Kind
+		input string
+		path  string
+		value string
+		want  string
+	}{
+		{
+			kind:  KindMessages,
+			input: `<messages><message><text><!--info--><![CDATA[old]]></text></message></messages>`,
+			path:  "/message/0/text",
+			value: "<текст> & more",
+			want:  `<messages><message><text><!--info--><![CDATA[<текст> & more]]></text></message></messages>`,
+		},
+		{
+			kind:  KindMessages,
+			input: `<messages><message><text>old</text></message></messages>`,
+			path:  "/message/0/text",
+			value: "<b> & &#65;",
+			want:  `<messages><message><text>&lt;b&gt; &amp; &amp;#65;</text></message></messages>`,
+		},
+		{
+			kind:  KindTypes,
+			input: `<types><type name=''/></types>`,
+			path:  "/type/0/name",
+			value: `a'"<&`,
+			want:  `<types><type name='a&#39;&#34;&lt;&amp;'/></types>`,
+		},
+		{
+			kind:  KindSpawnableTypes,
+			input: `<spawnabletypes><type><cargo><item><cargo><item/><item chance=".5"/></cargo></item></cargo></type></spawnabletypes>`,
+			path:  "/type/0/cargo/0/item/0/cargo/0/item/1/chance",
+			value: "0.75",
+			want:  `<spawnabletypes><type><cargo><item><cargo><item/><item chance="0.75"/></cargo></item></cargo></type></spawnabletypes>`,
+		},
+		{
+			kind:  KindWeather,
+			input: `<weather enable="bad" reset="0"/>`,
+			path:  "/enable",
+			value: "yes",
+			want:  `<weather enable="yes" reset="0"/>`,
+		},
+		{
+			kind:  KindTypes,
+			input: `<types><type name="X"><nominal>bad</nominal></type></types>`,
+			path:  "/type/0/nominal",
+			value: "-1",
+			want:  `<types><type name="X"><nominal>-1</nominal></type></types>`,
+		},
+	} {
+		got, err := PatchXML(tc.kind, []byte(tc.input), XMLEdit{Path: tc.path, Value: tc.value})
+		if err != nil || string(got) != tc.want {
+			t.Errorf("%s: got %s, %v, want %s", tc.path, got, err, tc.want)
+		}
+	}
+}
+
+// TestXMLPointerTags checks escaped JSON names independent of XML spelling.
+func TestXMLPointerTags(t *testing.T) {
+	t.Parallel()
+
+	type record struct {
+		Label string `json:"a/b~c" xml:"label,attr"`
+	}
+
+	src := validationSource{data: []byte(`<record label="old"/>`)}
+	if _, err := src.checkXMLDocument("", xmlFormat[record]{}); err != nil {
+		t.Fatal(err)
+	}
+
+	lists := make(xmlLists)
+	change, err := lists.resolve(src.xmlRoot(), XMLEdit{Path: "/a~1b~0c", Value: "new"})
+
+	if err != nil || string(src.data[change.span.start:change.span.end]) != "old" {
+		t.Fatalf("unexpected target: %+v, %v", change, err)
+	}
+}
+
+// TestPatchXMLPaths rejects malformed pointers and incomplete or absent targets.
+func TestPatchXMLPaths(t *testing.T) {
+	t.Parallel()
+
+	data := []byte(`<types><type name="A"><nominal>1</nominal><extension>2</extension></type></types>`)
+	for _, path := range []string{
+		"", "/", "type/0/name", "/types/type/0/name", "/type", "/type/0", "/type/0/name/",
+		"/type/0/nominal/0", "/type/0/@name", "/type/0/Name", "/type/0/extension", "/type/0/min",
+		"/type/-/name", "/type/-1/name", "/type/+0/name", "/type/00/name", "/type//name",
+		"/type/1/name", "/type/99999999999999999999999/name", "/type/0/~2", "/type/0/~1name",
+	} {
+		got, err := PatchXML(KindTypes, data, XMLEdit{Path: path, Value: "2"})
+		if got != nil || !errors.Is(err, ErrXMLPatchPath) {
+			t.Errorf("%q: got %s, %v", path, got, err)
+		}
+	}
+}
+
+// TestPatchXMLAtomic rejects ambiguous targets and invalid values without partial output.
+func TestPatchXMLAtomic(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		body  string
+		path  string
+		value string
+		want  error
+	}{
+		{`<nominal>1</nominal><nominal>2</nominal>`, "nominal", "3", ErrXMLPatchConflict},
+		{`<flags crafted="0"/><flags crafted="1"/>`, "flags/crafted", "1", ErrXMLPatchConflict},
+		{`<flags crafted="0" x:crafted="1"/>`, "flags/crafted", "1", ErrXMLPatchConflict},
+		{`<nominal>1<!--split-->2</nominal>`, "nominal", "4", ErrXMLPatchConflict},
+		{`<nominal>1<unknown/></nominal>`, "nominal", "3", ErrXMLPatchConflict},
+		{`<nominal/>`, "nominal", "3", ErrXMLPatchPath},
+		{`<flags/>`, "flags/crafted", "1", ErrXMLPatchPath},
+		{`<nominal>1</nominal>`, "nominal", "abc", ErrXMLPatchValue},
+		{`<nominal>1</nominal>`, "nominal", "", ErrXMLPatchValue},
+		{`<nominal>1</nominal>`, "nominal", "2\x00", ErrXMLPatchValue},
+		{`<nominal>1</nominal>`, "nominal", "\xff", ErrXMLPatchValue},
+		{`<nominal><![CDATA[1]]></nominal>`, "nominal", "2]]>", ErrXMLPatchValue},
+		{`<nominal><![CDATA[1]]></nominal>`, "nominal", "2\r", ErrXMLPatchValue},
+		{"", "name", "duplicate", ErrXMLPatchConflict},
+	} {
+		input := `<types><type name="">` + tc.body + `</type></types>`
+		data := []byte(input)
+		got, err := PatchXML(KindTypes, data,
+			XMLEdit{Path: "/type/0/name", Value: "changed"},
+			XMLEdit{Path: "/type/0/" + tc.path, Value: tc.value},
+		)
+
+		if got != nil || !errors.Is(err, tc.want) || string(data) != input {
+			t.Errorf("%s (%q): got %q, %v, want %v", tc.body, tc.value, got, err, tc.want)
+		}
+	}
+}
+
+// TestPatchXMLDocument checks kind selection and full-document parsing even without edits.
+func TestPatchXMLDocument(t *testing.T) {
+	t.Parallel()
+
+	for _, kind := range []Kind{KindUnknown, KindGameplay, KindAreaFlagsMap} {
+		if _, err := PatchXML(kind, []byte("<types/>")); !errors.Is(err, ErrUnsupportedKind) {
+			t.Errorf("%s: %v", kind, err)
+		}
+	}
+
+	for _, input := range []string{"", "<types>", "<events/>", "<types/><types/>", `<types x="1" x="2"/>`} {
+		if got, err := PatchXML(KindTypes, []byte(input)); err == nil || got != nil {
+			t.Errorf("%q: got %q, %v", input, got, err)
+		}
+	}
+
+	data := []byte("<types/>")
+	got, err := PatchXML(KindTypes, data)
+
+	if err != nil || !bytes.Equal(data, got) || &data[0] == &got[0] {
+		t.Fatalf("empty patch: %s, %v", got, err)
+	}
+
+	_, err = PatchXML(KindWeather, []byte(`<weather enable="1"/>`), XMLEdit{Path: "/enable", Value: "bad"})
+	if !errors.Is(err, ErrXMLPatchValue) || !strings.Contains(err.Error(), "bad") {
+		t.Fatalf("expected invalid toggle, got %v", err)
+	}
+}

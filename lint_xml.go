@@ -31,6 +31,7 @@ type xmlElement struct {
 	typ        reflect.Type           // typ identifies the model for typed attribute conversion.
 	children   map[string]*xmlElement // children maps element names to their nested fields.
 	attributes map[string]struct{}    // attributes contains exact XML attribute names.
+	properties map[string]xmlProperty // properties maps JSON Pointer tokens to XML fields.
 	required   []string               // required lists the attributes checked by existing CE rules.
 }
 
@@ -188,6 +189,7 @@ func describeXML(t reflect.Type, known map[reflect.Type]*xmlElement) *xmlElement
 		typ:        t,
 		children:   make(map[string]*xmlElement),
 		attributes: make(map[string]struct{}),
+		properties: make(map[string]xmlProperty),
 		required:   requiredXMLAttributes(t),
 	}
 	// Spawnable items can recursively contain cargo and attachments.
@@ -199,7 +201,15 @@ func describeXML(t reflect.Type, known map[reflect.Type]*xmlElement) *xmlElement
 			continue
 		}
 
-		if strings.HasPrefix(options, "attr") {
+		attr := strings.HasPrefix(options, "attr")
+
+		if key, _, _ := strings.Cut(field.Tag.Get("json"), ","); key != "" && key != "-" {
+			// Encode once so pointer resolution can compare tokens without unescaping.
+			key = strings.ReplaceAll(strings.ReplaceAll(key, "~", "~0"), "/", "~1")
+			fields.properties[key] = xmlProperty{name: name, attr: attr, typ: field.Type}
+		}
+
+		if attr {
 			fields.attributes[name] = struct{}{}
 		} else {
 			fields.children[name] = describeXML(field.Type, known)

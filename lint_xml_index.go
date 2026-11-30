@@ -120,16 +120,27 @@ func (r xmlRef) attributeAt(index int) xmlAttrSpan {
 
 // attribute returns the last matching local name, as in typed XML decoding.
 func (r xmlRef) attribute(name string) (sourceSpan, bool) {
-	var value sourceSpan
+	value, _ := r.attributeSpan(name)
+
+	return value, value.start != 0
+}
+
+// attributeSpan retains the last occurrence for decoding and flags ambiguous writes.
+func (r xmlRef) attributeSpan(name string) (sourceSpan, bool) {
+	var (
+		value    sourceSpan
+		repeated bool
+	)
 
 	for attr := range r.attributes() {
 		raw := r.source.data[attr.name.start:attr.name.end]
 		if !bytes.HasPrefix(raw, []byte("xmlns:")) && string(r.local(attr.name)) == name {
+			repeated = value.start != 0
 			value = attr.value
 		}
 	}
 
-	return value, value.start != 0
+	return value, repeated
 }
 
 // scalar returns a contiguous value only for a leaf with one meaningful text token.
