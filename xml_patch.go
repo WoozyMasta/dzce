@@ -16,13 +16,28 @@ import (
 	"unicode/utf8"
 )
 
-// XMLEdit replaces one existing XML scalar addressed through the CE model.
+const (
+	// XMLReplace updates an existing scalar value. It is the default operation.
+	XMLReplace XMLPatchOp = "replace"
+	// XMLAdd inserts an absent scalar field into an existing parent.
+	XMLAdd XMLPatchOp = "add"
+	// XMLRemove deletes an existing scalar field.
+	XMLRemove XMLPatchOp = "remove"
+)
+
+// XMLPatchOp selects how an edit changes a model field.
+type XMLPatchOp string
+
+// XMLEdit addresses one scalar field through the CE model.
 type XMLEdit struct {
 	// Path is a JSON Pointer using JSON field names and zero-based array indices.
 	Path string `json:"path"`
 
 	// Value is the unescaped XML value, including the lexical form of numbers and flags.
 	Value string `json:"value"`
+
+	// Op defaults to [XMLReplace]. [XMLRemove] requires an empty Value.
+	Op XMLPatchOp `json:"op,omitempty"`
 }
 
 // xmlProperty connects a model property to its representation in the XML index.
@@ -41,7 +56,7 @@ type xmlListKey struct {
 // xmlLists caches sibling indices for batches that edit many entries in a large catalog.
 type xmlLists map[xmlListKey][]int
 
-// xmlReplacement covers only the source bytes to splice, excluding XML delimiters.
+// xmlReplacement describes one splice in the original document.
 type xmlReplacement struct {
 	value string     // value is encoded for the selected XML context.
 	path  string     // path identifies a conflicting edit.
@@ -50,12 +65,12 @@ type xmlReplacement struct {
 
 // PatchXML applies all edits to the same original document and returns an independent copy.
 // On failure it returns nil and leaves data unchanged.
-// Only existing attributes and contiguous element text are editable.
-// Surrounding text whitespace is preserved.
+// Edits can replace, add or remove scalar fields on existing parent elements.
+// Replacements preserve surrounding text whitespace. Additions append in request order.
 //
 // Paths use the JSON representation of kind, without the XML root name.
-// Missing targets return [ErrXMLPatchPath].
-// Ambiguous targets and repeated edits return [ErrXMLPatchConflict].
+// Missing parents and missing replacement or removal targets return [ErrXMLPatchPath].
+// Ambiguous targets, existing add targets and repeated edits return [ErrXMLPatchConflict].
 // An unrepresentable value or a result that fails typed decoding returns [ErrXMLPatchValue].
 // Use [ValidateContentAs] separately for semantic checks.
 func PatchXML(kind Kind, data []byte, edits ...XMLEdit) ([]byte, error) {
@@ -71,16 +86,9 @@ func PatchXML(kind Kind, data []byte, edits ...XMLEdit) ([]byte, error) {
 		return nil, fmt.Errorf("index XML: %w", err)
 	}
 
-	lists := make(xmlLists)
-	changes := make([]xmlReplacement, 0, len(edits))
-
-	for _, edit := range edits {
-		change, err := lists.resolve(src.xmlRoot(), edit)
-		if err != nil {
-			return nil, fmt.Errorf("patch %q: %w", edit.Path, err)
-		}
-
-		changes = append(changes, change)
+	changes, err := planXMLEdits(src.xmlRoot(), edits)
+	if err != nil {
+		return nil, err
 	}
 
 	result, err := applyXMLReplacements(data, changes)
@@ -96,43 +104,92 @@ func PatchXML(kind Kind, data []byte, edits ...XMLEdit) ([]byte, error) {
 	return result, nil
 }
 
-// resolve follows model fields, consuming an index only for slices.
-func (lists xmlLists) resolve(row xmlRef, edit XMLEdit) (xmlReplacement, error) {
-	path, ok := strings.CutPrefix(edit.Path, "/")
+// planXMLEdits groups insertions so a self-closing parent expands only once.
+func planXMLEdits(root xmlRef, edits []XMLEdit) ([]xmlReplacement, error) {
+	lists := make(xmlLists)
+	seen := make(map[string]struct{}, len(edits))
+	additions := make(map[xmlRef]*xmlAdditions)
+	changes := make([]xmlReplacement, 0, len(edits))
+
+	for _, edit := range edits {
+		if _, exists := seen[edit.Path]; exists {
+			return nil, fmt.Errorf("%w: %q", ErrXMLPatchConflict, edit.Path)
+		}
+
+		seen[edit.Path] = struct{}{}
+
+		parent, field, err := lists.resolve(root, edit.Path)
+		if err != nil {
+			return nil, fmt.Errorf("patch %q: %w", edit.Path, err)
+		}
+
+		if edit.Op == XMLAdd {
+			group := additions[parent]
+			if group == nil {
+				group = &xmlAdditions{}
+				additions[parent] = group
+			}
+
+			if err := group.add(parent, field, edit); err != nil {
+				return nil, fmt.Errorf("add %q: %w", edit.Path, err)
+			}
+
+			continue
+		}
+
+		change, err := parent.editField(field, edit)
+		if err != nil {
+			return nil, fmt.Errorf("patch %q: %w", edit.Path, err)
+		}
+
+		changes = append(changes, change)
+	}
+
+	for parent, group := range additions {
+		changes = group.appendChanges(changes, parent)
+	}
+
+	return changes, nil
+}
+
+// resolve follows model fields to the existing parent of a scalar.
+func (lists xmlLists) resolve(row xmlRef, pointer string) (xmlRef, xmlProperty, error) {
+	path, ok := strings.CutPrefix(pointer, "/")
 	if !ok {
-		return xmlReplacement{}, ErrXMLPatchPath
+		return xmlRef{}, xmlProperty{}, ErrXMLPatchPath
 	}
 
 	tokens := strings.Split(path, "/")
-	for len(tokens) != 0 {
+
+	for {
 		model := row.node().model
 		if model == nil {
-			return xmlReplacement{}, ErrXMLPatchPath
+			return xmlRef{}, xmlProperty{}, ErrXMLPatchPath
 		}
 
 		field, found := model.properties[tokens[0]]
 		if !found {
-			return xmlReplacement{}, ErrXMLPatchPath
+			return xmlRef{}, xmlProperty{}, ErrXMLPatchPath
 		}
 
 		tokens = tokens[1:]
-		if len(tokens) == 0 && edit.Value == "" && field.requiresValue() {
-			return xmlReplacement{}, ErrXMLPatchValue
+		if len(tokens) == 0 {
+			if field.typ.Kind() == reflect.Slice || model.children[field.name] != nil && !field.attr {
+				return xmlRef{}, xmlProperty{}, ErrXMLPatchPath
+			}
+
+			return row, field, nil
 		}
 
 		if field.attr {
-			if len(tokens) != 0 {
-				return xmlReplacement{}, ErrXMLPatchPath
-			}
-
-			return row.patchAttribute(field.name, edit)
+			return xmlRef{}, xmlProperty{}, ErrXMLPatchPath
 		}
 
 		var err error
 
 		if field.typ.Kind() == reflect.Slice {
-			if len(tokens) == 0 {
-				return xmlReplacement{}, ErrXMLPatchPath
+			if len(tokens) < 2 {
+				return xmlRef{}, xmlProperty{}, ErrXMLPatchPath
 			}
 
 			row, err = lists.item(row, field.name, tokens[0])
@@ -142,11 +199,42 @@ func (lists xmlLists) resolve(row xmlRef, edit XMLEdit) (xmlReplacement, error) 
 		}
 
 		if err != nil {
-			return xmlReplacement{}, err
+			return xmlRef{}, xmlProperty{}, err
 		}
 	}
+}
 
-	return row.patchText(edit)
+// editField applies the stricter checks required when deleting markup.
+func (r xmlRef) editField(field xmlProperty, edit XMLEdit) (xmlReplacement, error) {
+	switch edit.Op {
+	case XMLRemove:
+		if edit.Value != "" {
+			return xmlReplacement{}, ErrXMLPatchValue
+		}
+
+	case "", XMLReplace:
+		if edit.Value == "" && field.requiresValue() {
+			return xmlReplacement{}, ErrXMLPatchValue
+		}
+
+	default:
+		return xmlReplacement{}, fmt.Errorf("%w: operation %q", ErrXMLPatchValue, edit.Op)
+	}
+
+	if field.attr {
+		return r.patchAttribute(field.name, edit)
+	}
+
+	child, err := r.onlyChild(field.name)
+	if err != nil {
+		return xmlReplacement{}, err
+	}
+
+	if edit.Op == XMLRemove {
+		return child.removeElement(edit.Path)
+	}
+
+	return child.patchText(edit)
 }
 
 // requiresValue prevents encoding/xml from silently converting empty numbers to zero.
@@ -206,16 +294,23 @@ func (r xmlRef) onlyChild(name string) (xmlRef, error) {
 
 // patchAttribute requires a unique local name across namespace prefixes.
 func (r xmlRef) patchAttribute(name string, edit XMLEdit) (xmlReplacement, error) {
-	span, repeated := r.attributeSpan(name)
+	attr, repeated := r.attributeSpan(name)
 	if repeated {
 		return xmlReplacement{}, ErrXMLPatchConflict
 	}
 
-	if span.start == 0 {
+	if attr.name.start == 0 {
 		return xmlReplacement{}, ErrXMLPatchPath
 	}
 
-	return edit.replacement(span, false)
+	if edit.Op == XMLRemove {
+		return xmlReplacement{
+			path: edit.Path,
+			span: sourceSpan{start: skipXMLSpaceBack(r.source.data, attr.name.start), end: attr.value.end + 1},
+		}, nil
+	}
+
+	return edit.replacement(attr.value, false)
 }
 
 // patchText preserves layout and CDATA wrappers.

@@ -118,11 +118,11 @@ func TestXMLPointerTags(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	lists := make(xmlLists)
-	change, err := lists.resolve(src.xmlRoot(), XMLEdit{Path: "/a~1b~0c", Value: "new"})
-
-	if err != nil || string(src.data[change.span.start:change.span.end]) != "old" {
-		t.Fatalf("unexpected target: %+v, %v", change, err)
+	changes, err := planXMLEdits(src.xmlRoot(), []XMLEdit{{Path: "/a~1b~0c", Value: "new"}})
+	if err != nil ||
+		len(changes) != 1 ||
+		string(src.data[changes[0].span.start:changes[0].span.end]) != "old" {
+		t.Fatalf("unexpected target: %+v, %v", changes, err)
 	}
 }
 

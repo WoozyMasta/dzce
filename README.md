@@ -84,11 +84,20 @@ Pass unescaped strings. The patch preserves attribute delimiters, CDATA
 wrappers, surrounding text whitespace and every byte outside the edits.
 CDATA replacements cannot contain `]]>` or a carriage return.
 
-All paths refer to the same input.
-Missing fields, repeated singular elements,
-split text and overlapping edits fail the entire batch.
-The input stays untouched. The result must decode as the selected kind.
-Semantic validation is separate. Insertions and deletions are unsupported.
+All paths refer to the same input. Choose an operation with `XMLEdit.Op`.
+
+* `XMLReplace` (default) changes an existing value.
+* `XMLAdd` appends a missing attribute or scalar element to an existing parent.
+  New fields follow request order within each group.
+  Adding a child expands a self-closing parent.
+* `XMLRemove` deletes an existing scalar field. Leave `Value` empty.
+  Removal fails if the element contains comments, attributes or children.
+
+The original bytes stay untouched.
+Duplicate paths, ambiguous targets and overlapping edits fail the entire batch.
+The result must decode as the selected kind. Semantic validation is separate.
+Array indices select existing records.
+Adding or removing whole records is unsupported.
 
 ### Loading and saving files
 
