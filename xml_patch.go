@@ -7,6 +7,7 @@ package dzce
 import (
 	"bytes"
 	"cmp"
+	"encoding/json"
 	"encoding/xml"
 	"fmt"
 	"reflect"
@@ -19,16 +20,16 @@ import (
 const (
 	// XMLReplace updates an existing scalar value. It is the default operation.
 	XMLReplace XMLPatchOp = "replace"
-	// XMLAdd inserts an absent scalar field into an existing parent.
+	// XMLAdd inserts an absent scalar field or an array record.
 	XMLAdd XMLPatchOp = "add"
-	// XMLRemove deletes an existing scalar field.
+	// XMLRemove deletes an existing scalar field or array record.
 	XMLRemove XMLPatchOp = "remove"
 )
 
 // XMLPatchOp selects how an edit changes a model field.
 type XMLPatchOp string
 
-// XMLEdit addresses one scalar field through the CE model.
+// XMLEdit addresses a scalar field or an array record through the CE model.
 type XMLEdit struct {
 	// Path is a JSON Pointer using JSON field names and zero-based array indices.
 	Path string `json:"path"`
@@ -38,6 +39,9 @@ type XMLEdit struct {
 
 	// Op defaults to [XMLReplace]. [XMLRemove] requires an empty Value.
 	Op XMLPatchOp `json:"op,omitempty"`
+
+	// Record is a JSON object for [XMLAdd] at an array index or "-". Leave Value empty.
+	Record json.RawMessage `json:"record,omitempty"`
 }
 
 // xmlProperty connects a model property to its representation in the XML index.
@@ -45,6 +49,13 @@ type xmlProperty struct {
 	typ  reflect.Type // typ identifies arrays and the scalar value type.
 	name string       // name is the local XML name.
 	attr bool         // attr selects an attribute instead of a child element.
+}
+
+// xmlPatchTarget identifies a field on an original parent, optionally with a terminal array index.
+type xmlPatchTarget struct {
+	parent xmlRef      // parent contains the field before any edit.
+	index  string      // index is empty for scalar fields.
+	field  xmlProperty // field supplies the XML name and Go type.
 }
 
 // xmlListKey distinguishes repeated fields of different parents or element names.
@@ -65,8 +76,10 @@ type xmlReplacement struct {
 
 // PatchXML applies all edits to the same original document and returns an independent copy.
 // On failure it returns nil and leaves data unchanged.
-// Edits can replace, add or remove scalar fields on existing parent elements.
-// Replacements preserve surrounding text whitespace. Additions append in request order.
+// Scalar fields support replacement, addition and removal.
+// Array records support insertion before an original index,
+// append at "-" or the original length, and removal.
+// Multiple appends at "-" retain request order. All parents must already exist.
 //
 // Paths use the JSON representation of kind, without the XML root name.
 // Missing parents and missing replacement or removal targets return [ErrXMLPatchPath].
@@ -108,29 +121,42 @@ func PatchXML(kind Kind, data []byte, edits ...XMLEdit) ([]byte, error) {
 func planXMLEdits(root xmlRef, edits []XMLEdit) ([]xmlReplacement, error) {
 	lists := make(xmlLists)
 	seen := make(map[string]struct{}, len(edits))
-	additions := make(map[xmlRef]*xmlAdditions)
+	additions := make(xmlInsertions)
 	changes := make([]xmlReplacement, 0, len(edits))
 
 	for _, edit := range edits {
-		if _, exists := seen[edit.Path]; exists {
+		appendRecord := edit.Op == XMLAdd && strings.HasSuffix(edit.Path, "/-")
+		if _, exists := seen[edit.Path]; exists && !appendRecord {
 			return nil, fmt.Errorf("%w: %q", ErrXMLPatchConflict, edit.Path)
 		}
 
 		seen[edit.Path] = struct{}{}
 
-		parent, field, err := lists.resolve(root, edit.Path)
+		target, err := lists.resolve(root, edit.Path)
 		if err != nil {
 			return nil, fmt.Errorf("patch %q: %w", edit.Path, err)
 		}
 
-		if edit.Op == XMLAdd {
-			group := additions[parent]
-			if group == nil {
-				group = &xmlAdditions{}
-				additions[parent] = group
+		if target.index != "" {
+			change, err := lists.editRecord(target, edit, additions)
+			if err != nil {
+				return nil, fmt.Errorf("patch %q: %w", edit.Path, err)
 			}
 
-			if err := group.add(parent, field, edit); err != nil {
+			if change != nil {
+				changes = append(changes, *change)
+			}
+
+			continue
+		}
+
+		if edit.Record != nil {
+			return nil, fmt.Errorf("patch %q: %w", edit.Path, ErrXMLPatchValue)
+		}
+
+		parent, field := target.parent, target.field
+		if edit.Op == XMLAdd {
+			if err := additions.group(parent).add(parent, field, edit); err != nil {
 				return nil, fmt.Errorf("add %q: %w", edit.Path, err)
 			}
 
@@ -152,11 +178,16 @@ func planXMLEdits(root xmlRef, edits []XMLEdit) ([]xmlReplacement, error) {
 	return changes, nil
 }
 
-// resolve follows model fields to the existing parent of a scalar.
-func (lists xmlLists) resolve(row xmlRef, pointer string) (xmlRef, xmlProperty, error) {
+// xmlPointerToken encodes a JSON property as a single reference token.
+func xmlPointerToken(name string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(name, "~", "~0"), "/", "~1")
+}
+
+// resolve follows model fields to the existing parent of a scalar or record.
+func (lists xmlLists) resolve(row xmlRef, pointer string) (xmlPatchTarget, error) {
 	path, ok := strings.CutPrefix(pointer, "/")
 	if !ok {
-		return xmlRef{}, xmlProperty{}, ErrXMLPatchPath
+		return xmlPatchTarget{}, ErrXMLPatchPath
 	}
 
 	tokens := strings.Split(path, "/")
@@ -164,32 +195,36 @@ func (lists xmlLists) resolve(row xmlRef, pointer string) (xmlRef, xmlProperty, 
 	for {
 		model := row.node().model
 		if model == nil {
-			return xmlRef{}, xmlProperty{}, ErrXMLPatchPath
+			return xmlPatchTarget{}, ErrXMLPatchPath
 		}
 
 		field, found := model.properties[tokens[0]]
 		if !found {
-			return xmlRef{}, xmlProperty{}, ErrXMLPatchPath
+			return xmlPatchTarget{}, ErrXMLPatchPath
 		}
 
 		tokens = tokens[1:]
 		if len(tokens) == 0 {
 			if field.typ.Kind() == reflect.Slice || model.children[field.name] != nil && !field.attr {
-				return xmlRef{}, xmlProperty{}, ErrXMLPatchPath
+				return xmlPatchTarget{}, ErrXMLPatchPath
 			}
 
-			return row, field, nil
+			return xmlPatchTarget{parent: row, field: field}, nil
 		}
 
 		if field.attr {
-			return xmlRef{}, xmlProperty{}, ErrXMLPatchPath
+			return xmlPatchTarget{}, ErrXMLPatchPath
 		}
 
 		var err error
 
 		if field.typ.Kind() == reflect.Slice {
+			if len(tokens) == 1 && tokens[0] != "" {
+				return xmlPatchTarget{parent: row, field: field, index: tokens[0]}, nil
+			}
+
 			if len(tokens) < 2 {
-				return xmlRef{}, xmlProperty{}, ErrXMLPatchPath
+				return xmlPatchTarget{}, ErrXMLPatchPath
 			}
 
 			row, err = lists.item(row, field.name, tokens[0])
@@ -199,7 +234,7 @@ func (lists xmlLists) resolve(row xmlRef, pointer string) (xmlRef, xmlProperty, 
 		}
 
 		if err != nil {
-			return xmlRef{}, xmlProperty{}, err
+			return xmlPatchTarget{}, err
 		}
 	}
 }
@@ -248,13 +283,8 @@ func (field xmlProperty) requiresValue() bool {
 		typ.Kind() != reflect.Slice && typ != reflect.TypeFor[WeatherToggle]()
 }
 
-// item accepts only canonical array indices and never interprets "-" as append.
-func (lists xmlLists) item(parent xmlRef, name, token string) (xmlRef, error) {
-	index, err := strconv.Atoi(token)
-	if err != nil || index < 0 || strconv.Itoa(index) != token {
-		return xmlRef{}, ErrXMLPatchPath
-	}
-
+// list returns the original sibling indices shared by all edits on this parent.
+func (lists xmlLists) list(parent xmlRef, name string) []int {
 	key := xmlListKey{parent: parent.index, name: name}
 	items, found := lists[key]
 
@@ -266,6 +296,27 @@ func (lists xmlLists) item(parent xmlRef, name, token string) (xmlRef, error) {
 		lists[key] = items
 	}
 
+	return items
+}
+
+// xmlArrayIndex accepts only canonical nonnegative decimal indices.
+func xmlArrayIndex(token string) (int, error) {
+	index, err := strconv.Atoi(token)
+	if err != nil || index < 0 || strconv.Itoa(index) != token {
+		return 0, ErrXMLPatchPath
+	}
+
+	return index, nil
+}
+
+// item resolves an existing entry when navigating into a nested object.
+func (lists xmlLists) item(parent xmlRef, name, token string) (xmlRef, error) {
+	index, err := xmlArrayIndex(token)
+	if err != nil {
+		return xmlRef{}, err
+	}
+
+	items := lists.list(parent, name)
 	if index >= len(items) {
 		return xmlRef{}, ErrXMLPatchPath
 	}
@@ -335,16 +386,25 @@ func (r xmlRef) patchText(edit XMLEdit) (xmlReplacement, error) {
 	return edit.replacement(span, cdata)
 }
 
-// replacement rejects characters that encoding/xml would silently replace with U+FFFD.
-func (edit XMLEdit) replacement(span sourceSpan, cdata bool) (xmlReplacement, error) {
-	if !utf8.ValidString(edit.Value) {
-		return xmlReplacement{}, ErrXMLPatchValue
+// validXMLValue rejects characters that encoding/xml would silently replace with U+FFFD.
+func validXMLValue(value string) bool {
+	if !utf8.ValidString(value) {
+		return false
 	}
 
-	for _, ch := range edit.Value {
+	for _, ch := range value {
 		if (ch < 0x20 && ch != '\t' && ch != '\r' && ch != '\n') || ch == 0xfffe || ch == 0xffff {
-			return xmlReplacement{}, ErrXMLPatchValue
+			return false
 		}
+	}
+
+	return true
+}
+
+// replacement escapes one scalar for its XML context.
+func (edit XMLEdit) replacement(span sourceSpan, cdata bool) (xmlReplacement, error) {
+	if !validXMLValue(edit.Value) {
+		return xmlReplacement{}, ErrXMLPatchValue
 	}
 
 	value := edit.Value

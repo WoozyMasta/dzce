@@ -9,10 +9,24 @@ import (
 	"strings"
 )
 
+// xmlInsertions groups appended fields and records by their original parent.
+type xmlInsertions map[xmlRef]*xmlAdditions
+
 // xmlAdditions preserves request order within the attributes and children of one parent.
 type xmlAdditions struct {
 	attrs    []string // attrs includes the separator before each new attribute.
-	children []string // children contains complete, escaped scalar elements.
+	children []string // children contains complete scalar elements and records.
+}
+
+// group keeps one expansion per self-closing parent.
+func (insertions xmlInsertions) group(parent xmlRef) *xmlAdditions {
+	group := insertions[parent]
+	if group == nil {
+		group = &xmlAdditions{}
+		insertions[parent] = group
+	}
+
+	return group
 }
 
 // add accepts only missing fields. All checks use the original parent.
@@ -101,9 +115,7 @@ func (group *xmlAdditions) appendChanges(changes []xmlReplacement, parent xmlRef
 	}
 
 	if len(group.children) != 0 {
-		closePos := node.open.end + bytes.LastIndexByte(data[node.open.end:node.end], '<')
-		pos := skipXMLSpaceBack(data, closePos)
-		separator := parent.childSeparator(data[pos:closePos])
+		pos, separator := parent.childInsertion()
 		changes = append(changes, xmlReplacement{
 			span:  sourceSpan{start: pos, end: pos},
 			value: separator + strings.Join(group.children, separator),
@@ -113,23 +125,31 @@ func (group *xmlAdditions) appendChanges(changes []xmlReplacement, parent xmlRef
 	return changes
 }
 
-// childSeparator reuses a sibling's indentation without duplicating comments or blank lines.
-func (r xmlRef) childSeparator(trailing []byte) string {
+// childInsertion locates the end of the body and reuses a sibling's indentation.
+func (r xmlRef) childInsertion() (int, string) {
 	data := r.source.data
 	node := r.node()
+
+	if node.open.end == node.end {
+		return node.open.end - 2, ""
+	}
+
+	closePos := node.open.end + bytes.LastIndexByte(data[node.open.end:node.end], '<')
+	pos := skipXMLSpaceBack(data, closePos)
 
 	if r.index+1 < node.next {
 		start := r.source.nodes[r.index+1].open.start
 		space := data[skipXMLSpaceBack(data, start):start]
 
-		return lastXMLIndent(space)
+		return pos, lastXMLIndent(space)
 	}
 
+	trailing := data[pos:closePos]
 	if bytes.ContainsAny(trailing, "\r\n") {
-		return lastXMLIndent(trailing) + "\t"
+		return pos, lastXMLIndent(trailing) + "\t"
 	}
 
-	return string(trailing)
+	return pos, string(trailing)
 }
 
 // lastXMLIndent keeps only the last line break and its indentation.
@@ -177,6 +197,13 @@ func (r xmlRef) removeElement(path string) (xmlReplacement, error) {
 		}
 	}
 
+	return r.removal(path), nil
+}
+
+// removal also removes a preceding indentation line when present.
+func (r xmlRef) removal(path string) xmlReplacement {
+	node := r.node()
+	data := r.source.data
 	start := node.open.start
 	space := data[skipXMLSpaceBack(data, start):start]
 
@@ -184,5 +211,5 @@ func (r xmlRef) removeElement(path string) (xmlReplacement, error) {
 		start -= len(lastXMLIndent(space))
 	}
 
-	return xmlReplacement{path: path, span: sourceSpan{start: start, end: node.end}}, nil
+	return xmlReplacement{path: path, span: sourceSpan{start: start, end: node.end}}
 }

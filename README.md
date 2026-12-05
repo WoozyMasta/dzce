@@ -94,10 +94,42 @@ All paths refer to the same input. Choose an operation with `XMLEdit.Op`.
   Removal fails if the element contains comments, attributes or children.
 
 The original bytes stay untouched.
-Duplicate paths, ambiguous targets and overlapping edits fail the entire batch.
+Duplicate scalar paths, ambiguous targets and overlapping edits fail the batch.
 The result must decode as the selected kind. Semantic validation is separate.
-Array indices select existing records.
-Adding or removing whole records is unsupported.
+
+### Editing XML arrays
+
+Pass a JSON object in `Record` for an insertion.
+Use the same property names and types as the corresponding model.
+Leave `Value` empty.
+
+```go
+updated, err := dzce.PatchXML(dzce.KindTypes, input,
+    dzce.XMLEdit{Op: dzce.XMLRemove, Path: "/type/0"},
+    dzce.XMLEdit{
+        Op:     dzce.XMLAdd,
+        Path:   "/type/-",
+        Record: json.RawMessage(`{"name":"Apple","nominal":25}`),
+    },
+)
+if err != nil {
+    return err
+}
+
+_ = updated
+```
+
+An insertion at `/type/1` goes before the original second record.
+The original array length and `-` both append.
+Multiple additions at `/type/-` follow request order.
+All indices refer to the original document,
+including edits inside nested arrays such as `/type/0/usage/-`.
+
+Only the new record is serialized.
+Unknown or repeated JSON keys and `null` values fail the batch.
+Insertion into mixed content is ambiguous.
+Removing a record containing comments or unmodeled XML also fails.
+To update an existing record, patch its individual fields.
 
 ### Loading and saving files
 

@@ -18,8 +18,8 @@ and this project adheres to [Semantic Versioning][].
 
 ### Added
 
-* Add `PatchXML` to replace, add or remove scalar XML fields by JSON Pointer
-  while preserving comments, formatting and unknown elements.
+* Add `PatchXML` to edit scalar fields and insert or remove array records
+  by JSON Pointer while preserving comments, formatting and unknown elements.
 * Preserve `carDecayMultiplier` and `motorbikeDecayMultiplier`
   in gameplay vehicle settings, including explicit zero values.
 * Test available mission files and seasonal overlays

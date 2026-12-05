@@ -30,7 +30,7 @@ var (
 	// ErrXMLRootCount reports an XML document without exactly one root element.
 	ErrXMLRootCount = errors.New("XML document must have exactly one root element")
 
-	// ErrXMLPatchPath reports an invalid scalar path or a missing required target.
+	// ErrXMLPatchPath reports an invalid field or record path or a missing target.
 	ErrXMLPatchPath = errors.New("invalid XML patch path")
 
 	// ErrXMLPatchConflict reports ambiguous targets, existing add targets or overlapping edits.

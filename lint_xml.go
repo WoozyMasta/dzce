@@ -205,8 +205,7 @@ func describeXML(t reflect.Type, known map[reflect.Type]*xmlElement) *xmlElement
 
 		if key, _, _ := strings.Cut(field.Tag.Get("json"), ","); key != "" && key != "-" {
 			// Encode once so pointer resolution can compare tokens without unescaping.
-			key = strings.ReplaceAll(strings.ReplaceAll(key, "~", "~0"), "/", "~1")
-			fields.properties[key] = xmlProperty{name: name, attr: attr, typ: field.Type}
+			fields.properties[xmlPointerToken(key)] = xmlProperty{name: name, attr: attr, typ: field.Type}
 		}
 
 		if attr {
