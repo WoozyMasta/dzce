@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning][].
 
 ### Added
 
+* Add opt-in strict XML validation for unknown elements,
+  unknown attributes and unexpected text in containers.
 * Add `PatchXML` to edit scalar fields and insert or remove array records
   by JSON Pointer while preserving comments, formatting and unknown elements.
 * Preserve `carDecayMultiplier` and `motorbikeDecayMultiplier`

@@ -153,13 +153,18 @@ func (r xmlRef) scalar() (sourceSpan, bool) {
 		return sourceSpan{}, false
 	}
 
-	raw := r.source.data[span.start:span.end]
+	return r.source.xmlTextSpan(span), true
+}
+
+// xmlTextSpan excludes CDATA delimiters from a single character token.
+func (s *validationSource) xmlTextSpan(span sourceSpan) sourceSpan {
+	raw := s.data[span.start:span.end]
 	if bytes.HasPrefix(raw, []byte("<![CDATA[")) {
 		span.start += len("<![CDATA[")
 		span.end -= len("]]>")
 	}
 
-	return span, true
+	return span
 }
 
 // textTarget narrows a diagnostic to the trimmed scalar while the index retains its full spelling.

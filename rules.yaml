@@ -347,3 +347,27 @@ rules:
     message: invalid broadcast time
     description: Use four ASCII digits for startTime and endTime, with hours from 00 to 23 and minutes from 00 to 59. Broadcast windows may cross midnight.
     default_severity: warning
+  - id: dzce.validate.unknown-xml-element
+    module: dzce
+    scope: validate
+    scope_description: Validation diagnostics for CE configuration shapes and values.
+    code: DZCE2010
+    message: unknown XML element
+    description: Strict XML validation found a child element the CE model ignores. Check its spelling and parent. Only the outermost unknown element is reported.
+    default_severity: error
+  - id: dzce.validate.unknown-xml-attribute
+    module: dzce
+    scope: validate
+    scope_description: Validation diagnostics for CE configuration shapes and values.
+    code: DZCE2011
+    message: unknown XML attribute
+    description: Strict XML validation found an attribute the CE model ignores. Check its spelling and whether it belongs on this element.
+    default_severity: error
+  - id: dzce.validate.unexpected-xml-text
+    module: dzce
+    scope: validate
+    scope_description: Validation diagnostics for CE configuration shapes and values.
+    code: DZCE2012
+    message: unexpected XML text
+    description: Strict XML validation found text in a container that accepts only attributes and child elements. Check for stray characters between tags.
+    default_severity: error

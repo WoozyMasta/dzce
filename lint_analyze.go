@@ -176,6 +176,14 @@ type AnalysisResult struct {
 	ErrorCount int `json:"errorCount"`
 }
 
+// ValidationOptions configures single-document checks.
+// The zero value uses the same rules as the package-level validation functions.
+type ValidationOptions struct {
+	// StrictXML reports unknown elements, unknown attributes and unexpected
+	// text in modeled containers as errors. It has no effect on other formats.
+	StrictXML bool `json:"strictXML,omitempty"`
+}
+
 // globalsRangeSpec stores baseline range constraints for one globals key.
 type globalsRangeSpec struct {
 	min    float64 // min stores minimum accepted value.
@@ -185,11 +193,42 @@ type globalsRangeSpec struct {
 }
 
 // ValidateContent decodes one CE file and runs its structural and semantic checks.
+//
 // XML must have one root and unique attributes. Known CE names are case-sensitive.
-// JSON decodes into its Go model without strict unknown-field or generated JSON Schema validation.
+// Unknown fields are accepted by default. See [ValidationOptions] for strict XML checks.
 // Parse and check failures appear in the returned result;
 // unsupported kinds have status [AnalysisStatusUnsupported].
 func ValidateContent(path string, data []byte) AnalysisResult {
+	return ValidationOptions{}.ValidateContent(path, data)
+}
+
+// ValidateContentAs runs [ValidateContent] checks using kind without format detection.
+//
+// The path only identifies the source in diagnostics.
+// An unregistered kind, including [KindUnknown],
+// returns [AnalysisStatusUnsupported] without findings.
+func ValidateContentAs(kind Kind, path string, data []byte) AnalysisResult {
+	return ValidationOptions{}.ValidateContentAs(kind, path, data)
+}
+
+// ValidateFile reads and validates one CE file.
+func ValidateFile(path string) (AnalysisResult, error) {
+	return ValidationOptions{}.ValidateFile(path)
+}
+
+// ValidateFileAs reads a file and runs [ValidateContentAs] with the supplied kind.
+// Only file read failures return a non-nil error.
+func ValidateFileAs(kind Kind, path string) (AnalysisResult, error) {
+	return ValidationOptions{}.ValidateFileAs(kind, path)
+}
+
+// AnalyzeLintContent returns the complete analysis result for CE content.
+func AnalyzeLintContent(path string, data []byte) AnalysisResult {
+	return ValidateContent(path, data)
+}
+
+// ValidateContent applies these options to [ValidateContent].
+func (o ValidationOptions) ValidateContent(path string, data []byte) AnalysisResult {
 	normalizedPath := strings.TrimSpace(path)
 	kind := DetectKind(normalizedPath)
 
@@ -199,51 +238,43 @@ func ValidateContent(path string, data []byte) AnalysisResult {
 
 	format, _ := DefaultRegistry().Get(kind)
 
-	return validateContent(format, normalizedPath, data)
+	return o.validateContent(format, normalizedPath, data)
 }
 
-// ValidateContentAs runs [ValidateContent] checks using kind without format detection.
-// The path only identifies the source in diagnostics. An unregistered kind,
-// including [KindUnknown], returns [AnalysisStatusUnsupported] without findings.
-func ValidateContentAs(kind Kind, path string, data []byte) AnalysisResult {
+// ValidateContentAs applies these options to [ValidateContentAs].
+func (o ValidationOptions) ValidateContentAs(kind Kind, path string, data []byte) AnalysisResult {
 	format, ok := DefaultRegistry().Get(kind)
 	if !ok {
 		return AnalysisResult{Status: AnalysisStatusUnsupported}
 	}
 
-	return validateContent(format, strings.TrimSpace(path), data)
+	return o.validateContent(format, strings.TrimSpace(path), data)
 }
 
-// ValidateFile reads and validates one CE file.
-func ValidateFile(path string) (AnalysisResult, error) {
+// ValidateFile applies these options to [ValidateFile].
+func (o ValidationOptions) ValidateFile(path string) (AnalysisResult, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return AnalysisResult{}, fmt.Errorf("read CE file %q: %w", path, err)
 	}
 
-	return ValidateContent(path, data), nil
+	return o.ValidateContent(path, data), nil
 }
 
-// ValidateFileAs reads a file and runs [ValidateContentAs] with the supplied kind.
-// Only file read failures return a non-nil error.
-func ValidateFileAs(kind Kind, path string) (AnalysisResult, error) {
+// ValidateFileAs applies these options to [ValidateFileAs].
+func (o ValidationOptions) ValidateFileAs(kind Kind, path string) (AnalysisResult, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return AnalysisResult{}, fmt.Errorf("read CE file %q: %w", path, err)
 	}
 
-	return ValidateContentAs(kind, path, data), nil
-}
-
-// AnalyzeLintContent returns the complete analysis result for CE content.
-func AnalyzeLintContent(path string, data []byte) AnalysisResult {
-	return ValidateContent(path, data)
+	return o.ValidateContentAs(kind, path, data), nil
 }
 
 // validateContent checks the selected format. A nil format keeps structural
 // XML diagnostics when automatic detection cannot identify the root.
-func validateContent(format Format, normalizedPath string, data []byte) AnalysisResult {
-	s := validationSource{data: data}
+func (o ValidationOptions) validateContent(format Format, normalizedPath string, data []byte) AnalysisResult {
+	s := validationSource{data: data, strictXML: o.StrictXML}
 	model, isXML := format.(xmlModel)
 	jsonCodec, isJSON := format.(jsonModel)
 

@@ -20,10 +20,11 @@ type sourceSpan struct {
 
 // validationSource tracks locations for one validation call.
 type validationSource struct {
-	nodes []xmlNode  // nodes indexes XML elements in preorder.
-	data  []byte     // data is the unmodified input, including line endings.
-	lines []int      // lines holds line starts, built only for files with findings.
-	token sourceSpan // token tracks the last XML token, including failures.
+	nodes     []xmlNode  // nodes indexes XML elements in preorder.
+	data      []byte     // data is the unmodified input, including line endings.
+	lines     []int      // lines holds line starts, built only for files with findings.
+	token     sourceSpan // token tracks the last XML token, including failures.
+	strictXML bool       // strictXML enables checks for content ignored by the XML model.
 }
 
 // position uses byte columns, matching encoding/xml's InputPos.

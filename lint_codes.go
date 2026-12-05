@@ -69,6 +69,15 @@ const (
 
 	// CodeValidateBroadcastTime reports a four-character time outside the HHMM clock format.
 	CodeValidateBroadcastTime lint.Code = 2009
+
+	// CodeValidateUnknownXMLElement reports an unmodeled child in strict XML mode.
+	CodeValidateUnknownXMLElement lint.Code = 2010
+
+	// CodeValidateUnknownXMLAttribute reports an unmodeled attribute in strict XML mode.
+	CodeValidateUnknownXMLAttribute lint.Code = 2011
+
+	// CodeValidateUnexpectedXMLText reports text in an element-only container.
+	CodeValidateUnexpectedXMLText lint.Code = 2012
 )
 
 const (

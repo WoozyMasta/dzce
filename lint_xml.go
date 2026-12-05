@@ -21,6 +21,10 @@ import (
 // xmlRoots caches immutable field trees by the registered root model type.
 var xmlRoots sync.Map
 
+// xmlScalar marks a known text field during strict scanning.
+// Unlike an unknown subtree, it still needs checks for attributes and nested tags.
+var xmlScalar = &xmlElement{}
+
 // xmlModel supplies the element tree for a registered XML codec.
 type xmlModel interface {
 	xmlRoot() *xmlElement
@@ -78,11 +82,21 @@ func (s *validationSource) checkXMLDocument(path string, model xmlModel) ([]lint
 					fields = model.xmlRoot()
 				}
 			} else if parent := s.nodes[stack[len(stack)-1]].model; parent != nil {
-				fields = parent.children[name]
-				if expected := xmlCaseMismatch(parent.children, name); expected != "" {
+				var known bool
+
+				fields, known = parent.children[name]
+				if known {
+					if fields == nil && s.strictXML {
+						fields = xmlScalar
+					}
+				} else if expected := xmlCaseMismatch(parent.children, name); expected != "" {
 					diagnostics = append(diagnostics, newDiagnostic(
 						CodeValidateXMLNameCase, path,
 						fmt.Sprintf("element <%s> is ignored, use <%s>", name, expected),
+					))
+				} else if s.strictXML {
+					diagnostics = append(diagnostics, newDiagnostic(
+						CodeValidateUnknownXMLElement, path, fmt.Sprintf("unknown element <%s>", name),
 					))
 				}
 			}
@@ -117,6 +131,10 @@ func (s *validationSource) checkXMLDocument(path string, model xmlModel) ([]lint
 
 		case xml.EndElement:
 			node := &s.nodes[stack[len(stack)-1]]
+			if node.model == xmlScalar {
+				node.model = nil
+			}
+
 			node.next = len(s.nodes)
 			node.end = s.token.end
 			stack = stack[:len(stack)-1]
@@ -127,7 +145,13 @@ func (s *validationSource) checkXMLDocument(path string, model xmlModel) ([]lint
 				element = bytes.TrimPrefix(element, []byte("\uFEFF"))
 			}
 
-			if len(bytes.TrimSpace(element)) == 0 {
+			if s.strictXML {
+				element = bytes.Trim(element, " \t\r\n")
+			} else {
+				element = bytes.TrimSpace(element)
+			}
+
+			if len(element) == 0 {
 				continue
 			}
 
@@ -135,7 +159,23 @@ func (s *validationSource) checkXMLDocument(path string, model xmlModel) ([]lint
 				return diagnostics, ErrXMLTextOutsideRoot
 			}
 
-			node := &s.nodes[stack[len(stack)-1]]
+			ref := xmlRef{source: s, index: stack[len(stack)-1]}
+
+			node := ref.node()
+			if s.strictXML && node.model != nil && node.model != xmlScalar {
+				span := s.xmlTextSpan(s.token)
+				raw := s.data[span.start:span.end]
+				trimmed := bytes.Trim(raw, " \t\r\n")
+				span.start += bytes.Index(raw, trimmed)
+				span.end = span.start + len(trimmed)
+
+				diagnostics = append(diagnostics, newDiagnostic(
+					CodeValidateUnexpectedXMLText, path,
+					fmt.Sprintf("unexpected text in <%s>", ref.local(ref.name())),
+				))
+				s.locate(diagnostics[len(diagnostics)-1:], span)
+			}
+
 			if node.text.end == 0 {
 				node.text = s.token
 			} else {
@@ -249,12 +289,8 @@ func requiredXMLAttributes(t reflect.Type) []string {
 	}
 }
 
-// xmlCaseMismatch suggests a known spelling only when the exact name is absent.
+// xmlCaseMismatch suggests the expected spelling for an unmatched name.
 func xmlCaseMismatch[V any](names map[string]V, name string) string {
-	if _, ok := names[name]; ok {
-		return ""
-	}
-
 	for expected := range names {
 		if strings.EqualFold(name, expected) {
 			return expected
@@ -269,12 +305,24 @@ func (fields *xmlElement) checkAttributes(path string, element xml.StartElement,
 	var diagnostics []lint.Diagnostic
 
 	for i, attr := range element.Attr {
-		if attr.Name.Space == "xmlns" {
+		if attr.Name.Space == "xmlns" || attr.Name.Space == "" && attr.Name.Local == "xmlns" {
+			continue
+		}
+
+		if _, known := fields.attributes[attr.Name.Local]; known {
 			continue
 		}
 
 		expected := xmlCaseMismatch(fields.attributes, attr.Name.Local)
 		if expected == "" {
+			if ref.source.strictXML {
+				diagnostics = append(diagnostics, newDiagnostic(
+					CodeValidateUnknownXMLAttribute, path,
+					fmt.Sprintf("<%s> ignores unknown attribute @%s", element.Name.Local, attr.Name.Local),
+				))
+				ref.source.locate(diagnostics[len(diagnostics)-1:], ref.attributeAt(i).name)
+			}
+
 			continue
 		}
 

@@ -19,6 +19,7 @@ For data in memory, use [Decode] and [Encode] with an explicit [Kind].
 [ValidateContent] checks data in memory.
 Both report parsing errors and rule violations in [AnalysisResult].
 Use [ValidateFileAs] or [ValidateContentAs] to override format detection.
+Enable [ValidationOptions.StrictXML] to report content ignored by the XML model.
 
 # Economy core includes
 

@@ -5,7 +5,7 @@
 
 This document contains the current registry of lint rules.
 
-Total rules: 43.
+Total rules: 46.
 
 ## dzce
 
@@ -573,6 +573,9 @@ Codes:
 [DZCE2007](#dzce2007),
 [DZCE2008](#dzce2008),
 [DZCE2009](#dzce2009),
+[DZCE2010](#dzce2010),
+[DZCE2011](#dzce2011),
+[DZCE2012](#dzce2012),
 
 #### `DZCE2001`
 
@@ -694,4 +697,46 @@ Invalid broadcast time
 | Rule ID | `dzce.validate.broadcast-time` |
 | Scope | `validate` |
 | Severity | `warning` |
+| Enabled | `true` (implicit) |
+
+#### `DZCE2010`
+
+Unknown XML element
+
+> Strict XML validation found a child element the CE model ignores. Check its
+> spelling and parent. Only the outermost unknown element is reported.
+
+| Field | Value |
+| --- | --- |
+| Rule ID | `dzce.validate.unknown-xml-element` |
+| Scope | `validate` |
+| Severity | `error` |
+| Enabled | `true` (implicit) |
+
+#### `DZCE2011`
+
+Unknown XML attribute
+
+> Strict XML validation found an attribute the CE model ignores. Check its
+> spelling and whether it belongs on this element.
+
+| Field | Value |
+| --- | --- |
+| Rule ID | `dzce.validate.unknown-xml-attribute` |
+| Scope | `validate` |
+| Severity | `error` |
+| Enabled | `true` (implicit) |
+
+#### `DZCE2012`
+
+Unexpected XML text
+
+> Strict XML validation found text in a container that accepts only attributes
+> and child elements. Check for stray characters between tags.
+
+| Field | Value |
+| --- | --- |
+| Rule ID | `dzce.validate.unexpected-xml-text` |
+| Scope | `validate` |
+| Severity | `error` |
 | Enabled | `true` (implicit) |

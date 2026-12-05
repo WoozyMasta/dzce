@@ -129,6 +129,36 @@ var diagnosticCatalog = []lint.CodeSpec{
 			"and minutes from 00 to 59. Broadcast windows may cross midnight.",
 	),
 	withDescription(
+		lint.ErrorCodeSpec(
+			CodeValidateUnknownXMLElement,
+			ScopeValidate,
+			"unknown-xml-element",
+			"unknown XML element",
+		),
+		"Strict XML validation found a child element the CE model ignores. "+
+			"Check its spelling and parent. Only the outermost unknown element is reported.",
+	),
+	withDescription(
+		lint.ErrorCodeSpec(
+			CodeValidateUnknownXMLAttribute,
+			ScopeValidate,
+			"unknown-xml-attribute",
+			"unknown XML attribute",
+		),
+		"Strict XML validation found an attribute the CE model ignores. "+
+			"Check its spelling and whether it belongs on this element.",
+	),
+	withDescription(
+		lint.ErrorCodeSpec(
+			CodeValidateUnexpectedXMLText,
+			ScopeValidate,
+			"unexpected-xml-text",
+			"unexpected XML text",
+		),
+		"Strict XML validation found text in a container that accepts only attributes and child elements. "+
+			"Check for stray characters between tags.",
+	),
+	withDescription(
 		lint.WarningCodeSpec(
 			CodeTypesDuplicateName,
 			ScopeSemantic,
