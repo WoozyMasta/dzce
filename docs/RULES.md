@@ -5,7 +5,7 @@
 
 This document contains the current registry of lint rules.
 
-Total rules: 46.
+Total rules: 50.
 
 ## dzce
 
@@ -576,6 +576,10 @@ Codes:
 [DZCE2010](#dzce2010),
 [DZCE2011](#dzce2011),
 [DZCE2012](#dzce2012),
+[DZCE2013](#dzce2013),
+[DZCE2014](#dzce2014),
+[DZCE2015](#dzce2015),
+[DZCE2016](#dzce2016),
 
 #### `DZCE2001`
 
@@ -737,6 +741,62 @@ Unexpected XML text
 | Field | Value |
 | --- | --- |
 | Rule ID | `dzce.validate.unexpected-xml-text` |
+| Scope | `validate` |
+| Severity | `error` |
+| Enabled | `true` (implicit) |
+
+#### `DZCE2013`
+
+Unknown JSON key
+
+> The selected CE model ignores this key. Check its spelling and parent
+> object.
+
+| Field | Value |
+| --- | --- |
+| Rule ID | `dzce.validate.unknown-json-key` |
+| Scope | `validate` |
+| Severity | `error` |
+| Enabled | `true` (implicit) |
+
+#### `DZCE2014`
+
+Incorrect JSON key casing
+
+> Use the exact spelling from the schema even when the decoder accepts a case
+> variant.
+
+| Field | Value |
+| --- | --- |
+| Rule ID | `dzce.validate.json-key-case` |
+| Scope | `validate` |
+| Severity | `error` |
+| Enabled | `true` (implicit) |
+
+#### `DZCE2015`
+
+Duplicate JSON key
+
+> Keep one occurrence per object. Case variants of a modeled key target the
+> same field.
+
+| Field | Value |
+| --- | --- |
+| Rule ID | `dzce.validate.duplicate-json-key` |
+| Scope | `validate` |
+| Severity | `error` |
+| Enabled | `true` (implicit) |
+
+#### `DZCE2016`
+
+Unexpected JSON null
+
+> Supply a typed value or omit the optional property. Array items must have
+> the declared type.
+
+| Field | Value |
+| --- | --- |
+| Rule ID | `dzce.validate.json-null` |
 | Scope | `validate` |
 | Severity | `error` |
 | Enabled | `true` (implicit) |

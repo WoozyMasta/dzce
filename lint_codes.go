@@ -78,6 +78,18 @@ const (
 
 	// CodeValidateUnexpectedXMLText reports text in an element-only container.
 	CodeValidateUnexpectedXMLText lint.Code = 2012
+
+	// CodeValidateUnknownJSONKey reports a property absent from a modeled object.
+	CodeValidateUnknownJSONKey lint.Code = 2013
+
+	// CodeValidateJSONKeyCase reports a key matched only by case folding.
+	CodeValidateJSONKeyCase lint.Code = 2014
+
+	// CodeValidateDuplicateJSONKey reports a repeated key in one object.
+	CodeValidateDuplicateJSONKey lint.Code = 2015
+
+	// CodeValidateJSONNull reports null where the model expects a typed value.
+	CodeValidateJSONNull lint.Code = 2016
 )
 
 const (

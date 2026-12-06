@@ -17,17 +17,21 @@ func TestJSONBinding(t *testing.T) {
 
 	var (
 		checks [8]*jsonCheck
+		strict [8]*jsonProjection
 		group  sync.WaitGroup
 	)
 
 	for i := range checks {
-		group.Go(func() { checks[i] = codec.jsonConstraints() })
+		group.Go(func() {
+			checks[i] = codec.jsonConstraints()
+			strict[i] = checks[i].strict()
+		})
 	}
 
 	group.Wait()
 
-	for _, check := range checks {
-		if check == nil || check != checks[0] {
+	for i, check := range checks {
+		if check == nil || check != checks[0] || strict[i] == nil || strict[i] != strict[0] {
 			t.Fatal("expected a shared binding")
 		}
 	}
@@ -45,6 +49,11 @@ func TestJSONBinding(t *testing.T) {
 
 		visit = func(node *jsonProjection, path string) {
 			seen[path] = true
+
+			if node == nil {
+				return
+			}
+
 			if node.item != nil {
 				visit(node.item, path+"[]")
 			}
@@ -59,6 +68,15 @@ func TestJSONBinding(t *testing.T) {
 		for path := range check.fields {
 			if !seen[path] {
 				t.Errorf("%s: no model binding for %s", kind, path)
+			}
+		}
+
+		clear(seen)
+		visit(check.strict(), "$")
+
+		for field := range check.validator.Fields() {
+			if !seen[field.Path] {
+				t.Errorf("%s: no strict binding for %s", kind, field.Path)
 			}
 		}
 	}

@@ -182,6 +182,10 @@ type ValidationOptions struct {
 	// StrictXML reports unknown elements, unknown attributes and unexpected
 	// text in modeled containers as errors. It has no effect on other formats.
 	StrictXML bool `json:"strictXML,omitempty"`
+
+	// StrictJSON reports unknown, miscapitalized and repeated keys,
+	// and explicit nulls in typed fields and array items.
+	StrictJSON bool `json:"strictJSON,omitempty"`
 }
 
 // globalsRangeSpec stores baseline range constraints for one globals key.
@@ -195,7 +199,7 @@ type globalsRangeSpec struct {
 // ValidateContent decodes one CE file and runs its structural and semantic checks.
 //
 // XML must have one root and unique attributes. Known CE names are case-sensitive.
-// Unknown fields are accepted by default. See [ValidationOptions] for strict XML checks.
+// Unknown fields are accepted by default. See [ValidationOptions] for strict checks.
 // Parse and check failures appear in the returned result;
 // unsupported kinds have status [AnalysisStatusUnsupported].
 func ValidateContent(path string, data []byte) AnalysisResult {
@@ -304,6 +308,12 @@ func (o ValidationOptions) validateContent(format Format, normalizedPath string,
 		return result
 	}
 
+	var strict *jsonProjection
+
+	if isJSON && o.StrictJSON {
+		strict = jsonCodec.jsonConstraints().strict()
+	}
+
 	value, err := format.Decode(data)
 	if err != nil {
 		kind := format.Kind()
@@ -333,7 +343,8 @@ func (o ValidationOptions) validateContent(format Format, normalizedPath string,
 
 		failure := diagnostics[len(diagnostics)-1:]
 		if isJSON {
-			s.locateJSONError(failure, err)
+			extra := s.locateJSONError(normalizedPath, failure, err, strict)
+			diagnostics = append(diagnostics, extra...)
 		} else if isXML {
 			s.locateXMLError(failure, err)
 		}
@@ -345,8 +356,8 @@ func (o ValidationOptions) validateContent(format Format, normalizedPath string,
 
 	if isJSON {
 		findings = s.analyzeJSON(normalizedPath, value, jsonCodec.jsonConstraints())
-		if len(findings) > 0 {
-			s.locateJSONFields(findings)
+		if len(findings) > 0 || strict != nil {
+			diagnostics = s.locateJSONFields(normalizedPath, findings, strict)
 		}
 	} else {
 		findings = s.analyzeDecodedValue(normalizedPath, value)

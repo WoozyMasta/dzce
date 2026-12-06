@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -23,7 +24,7 @@ func (s *validationSource) emptyJSONStrings() map[string]bool {
 
 	empty := make(map[string]bool)
 
-	s.walkJSON(func(path []byte, span sourceSpan) {
+	s.walkJSON("", nil, func(path []byte, span sourceSpan) {
 		if string(s.data[span.start:span.end]) == `""` {
 			empty[strings.ToLower(string(path))] = true
 		}
@@ -33,8 +34,10 @@ func (s *validationSource) emptyJSONStrings() map[string]bool {
 }
 
 // locateJSONFields resolves the canonical "field: detail" prefix produced by the constraint checks.
-// Scan only documents with findings and keep only requested paths.
-func (s *validationSource) locateJSONFields(findings []lint.Diagnostic) {
+// Strict checks share this traversal and return findings with their own key and value spans.
+func (s *validationSource) locateJSONFields(
+	file string, findings []lint.Diagnostic, model *jsonProjection,
+) []lint.Diagnostic {
 	longest := 0
 	targets := make(map[string][]int, len(findings))
 
@@ -49,7 +52,7 @@ func (s *validationSource) locateJSONFields(findings []lint.Diagnostic) {
 		longest = max(longest, len(key))
 	}
 
-	s.walkJSON(func(path []byte, span sourceSpan) {
+	return s.walkJSON(file, model, func(path []byte, span sourceSpan) {
 		if len(path) > longest {
 			return
 		}
@@ -62,7 +65,9 @@ func (s *validationSource) locateJSONFields(findings []lint.Diagnostic) {
 }
 
 // locateJSONError translates encoding/json's one-based offsets into source ranges.
-func (s *validationSource) locateJSONError(failure []lint.Diagnostic, err error) {
+func (s *validationSource) locateJSONError(
+	file string, failure []lint.Diagnostic, err error, model *jsonProjection,
+) []lint.Diagnostic {
 	var (
 		syntax   *json.SyntaxError
 		mismatch *json.UnmarshalTypeError
@@ -76,7 +81,7 @@ func (s *validationSource) locateJSONError(failure []lint.Diagnostic, err error)
 	case errors.As(err, &mismatch):
 		offset := int(mismatch.Offset) - 1
 
-		s.walkJSON(func(path []byte, span sourceSpan) {
+		return s.walkJSON(file, model, func(path []byte, span sourceSpan) {
 			if span.start == offset || span.end-1 == offset {
 				s.locate(failure, span)
 
@@ -88,17 +93,52 @@ func (s *validationSource) locateJSONError(failure []lint.Diagnostic, err error)
 		start := bytes.Index(s.data, []byte("null"))
 		s.locate(failure, sourceSpan{start: start, end: start + 4})
 	}
+
+	return nil
 }
 
 // walkJSON revisits syntactically valid input to get exact value boundaries.
 // UseNumber avoids rejecting large numbers in unknown fields.
-func (s *validationSource) walkJSON(visit func([]byte, sourceSpan)) {
+func (s *validationSource) walkJSON(
+	file string, model *jsonProjection, visit func([]byte, sourceSpan),
+) []lint.Diagnostic {
+	var findings []lint.Diagnostic
+
 	decoder := json.NewDecoder(bytes.NewReader(s.data))
 	decoder.UseNumber()
 
-	var walk func([]byte) error
+	// InputOffset before a key can still point at the preceding comma.
+	// Keep the raw quoted span even when the decoded key contains escapes.
+	readKey := func(path []byte, node *jsonProjection, seen map[string]bool) ([]byte, *jsonProjection, error) {
+		before := int(decoder.InputOffset())
 
-	walk = func(path []byte) error {
+		key, err := decoder.Token()
+		if err != nil {
+			return nil, nil, err
+		}
+
+		name := key.(string)
+		child := appendJSONKey(path, name)
+
+		if seen == nil {
+			return child, nil, nil
+		}
+
+		next, code, message := node.checkKey(name, seen)
+		if message != "" {
+			end := int(decoder.InputOffset())
+			start := before + bytes.IndexByte(s.data[before:end], '"')
+
+			findings = append(findings, newDiagnostic(code, file, string(child)+": "+message))
+			s.locate(findings[len(findings)-1:], sourceSpan{start: start, end: end})
+		}
+
+		return child, next, nil
+	}
+
+	var walk func([]byte, *jsonProjection) error
+
+	walk = func(path []byte, node *jsonProjection) error {
 		rest := bytes.TrimLeft(s.data[decoder.InputOffset():], " \t\r\n,:")
 		start := len(s.data) - len(rest)
 
@@ -107,29 +147,39 @@ func (s *validationSource) walkJSON(visit func([]byte, sourceSpan)) {
 			return err
 		}
 
+		if token == nil && node != nil {
+			findings = append(findings, newDiagnostic(CodeValidateJSONNull, file, string(path)+": unexpected null"))
+			s.locate(findings[len(findings)-1:], sourceSpan{start: start, end: int(decoder.InputOffset())})
+		}
+
 		if delim, ok := token.(json.Delim); ok {
+			var seen map[string]bool
+
+			if node != nil && delim == '{' && len(node.fields) > 0 {
+				seen = make(map[string]bool)
+			}
+
 			for i := 0; decoder.More(); i++ {
-				var child []byte
+				var (
+					child []byte
+					next  *jsonProjection
+				)
 
 				if delim == '{' {
-					key, err := decoder.Token()
+					child, next, err = readKey(path, node, seen)
 					if err != nil {
 						return err
 					}
-
-					name := key.(string)
-					if strings.ContainsAny(name, ".[]") {
-						child = strconv.AppendQuote(append(path, '['), name)
-						child = append(child, ']')
-					} else {
-						child = append(append(path, '.'), name...)
-					}
 				} else {
+					if node != nil {
+						next = node.item
+					}
+
 					child = strconv.AppendInt(append(path, '['), int64(i), 10)
 					child = append(child, ']')
 				}
 
-				if err := walk(child); err != nil {
+				if err := walk(child, next); err != nil {
 					return err
 				}
 			}
@@ -145,5 +195,63 @@ func (s *validationSource) walkJSON(visit func([]byte, sourceSpan)) {
 	}
 
 	// The typed decoder already checked syntax. Location lookup is best effort.
-	_ = walk([]byte("$"))
+	_ = walk([]byte("$"), model)
+
+	return findings
+}
+
+// appendJSONKey quotes names that would otherwise change or obscure the path.
+func appendJSONKey(path []byte, name string) []byte {
+	if name == "" || strings.ContainsAny(name, ".[]\"\\") || !strconv.CanBackquote(name) {
+		path = strconv.AppendQuote(append(path, '['), name)
+
+		return append(path, ']')
+	}
+
+	return append(append(path, '.'), name...)
+}
+
+// checkKey prefers exact names, then the first folded match as in encoding/json.
+// A second spelling of the same field gets a single duplicate diagnostic.
+func (p *jsonProjection) checkKey(name string, seen map[string]bool) (*jsonProjection, lint.Code, string) {
+	var match *jsonProperty
+
+	for i := range p.fields {
+		field := &p.fields[i]
+		if field.name == name {
+			match = field
+
+			break
+		}
+
+		if match == nil && strings.EqualFold(field.name, name) {
+			match = field
+		}
+	}
+
+	var child *jsonProjection
+
+	key := name
+
+	if match != nil {
+		key = match.name
+		child = match.child
+	}
+
+	if seen[key] {
+		return child, CodeValidateDuplicateJSONKey, fmt.Sprintf("duplicate key %q", key)
+	}
+
+	seen[key] = true
+
+	switch {
+	case match == nil:
+		return nil, CodeValidateUnknownJSONKey, "unknown key"
+
+	case name != key:
+		return child, CodeValidateJSONKeyCase, fmt.Sprintf("use %q", key)
+
+	default:
+		return child, 0, ""
+	}
 }

@@ -159,6 +159,42 @@ var diagnosticCatalog = []lint.CodeSpec{
 			"Check for stray characters between tags.",
 	),
 	withDescription(
+		lint.ErrorCodeSpec(
+			CodeValidateUnknownJSONKey,
+			ScopeValidate,
+			"unknown-json-key",
+			"unknown JSON key",
+		),
+		"The selected CE model ignores this key. Check its spelling and parent object.",
+	),
+	withDescription(
+		lint.ErrorCodeSpec(
+			CodeValidateJSONKeyCase,
+			ScopeValidate,
+			"json-key-case",
+			"incorrect JSON key casing",
+		),
+		"Use the exact spelling from the schema even when the decoder accepts a case variant.",
+	),
+	withDescription(
+		lint.ErrorCodeSpec(
+			CodeValidateDuplicateJSONKey,
+			ScopeValidate,
+			"duplicate-json-key",
+			"duplicate JSON key",
+		),
+		"Keep one occurrence per object. Case variants of a modeled key target the same field.",
+	),
+	withDescription(
+		lint.ErrorCodeSpec(
+			CodeValidateJSONNull,
+			ScopeValidate,
+			"json-null",
+			"unexpected JSON null",
+		),
+		"Supply a typed value or omit the optional property. Array items must have the declared type.",
+	),
+	withDescription(
 		lint.WarningCodeSpec(
 			CodeTypesDuplicateName,
 			ScopeSemantic,

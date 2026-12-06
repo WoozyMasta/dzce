@@ -20,6 +20,8 @@ For data in memory, use [Decode] and [Encode] with an explicit [Kind].
 Both report parsing errors and rule violations in [AnalysisResult].
 Use [ValidateFileAs] or [ValidateContentAs] to override format detection.
 Enable [ValidationOptions.StrictXML] to report content ignored by the XML model.
+Enable [ValidationOptions.StrictJSON] to check key spelling,
+duplicates and explicit nulls in typed JSON values.
 
 # Economy core includes
 

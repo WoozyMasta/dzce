@@ -371,3 +371,35 @@ rules:
     message: unexpected XML text
     description: Strict XML validation found text in a container that accepts only attributes and child elements. Check for stray characters between tags.
     default_severity: error
+  - id: dzce.validate.unknown-json-key
+    module: dzce
+    scope: validate
+    scope_description: Validation diagnostics for CE configuration shapes and values.
+    code: DZCE2013
+    message: unknown JSON key
+    description: The selected CE model ignores this key. Check its spelling and parent object.
+    default_severity: error
+  - id: dzce.validate.json-key-case
+    module: dzce
+    scope: validate
+    scope_description: Validation diagnostics for CE configuration shapes and values.
+    code: DZCE2014
+    message: incorrect JSON key casing
+    description: Use the exact spelling from the schema even when the decoder accepts a case variant.
+    default_severity: error
+  - id: dzce.validate.duplicate-json-key
+    module: dzce
+    scope: validate
+    scope_description: Validation diagnostics for CE configuration shapes and values.
+    code: DZCE2015
+    message: duplicate JSON key
+    description: Keep one occurrence per object. Case variants of a modeled key target the same field.
+    default_severity: error
+  - id: dzce.validate.json-null
+    module: dzce
+    scope: validate
+    scope_description: Validation diagnostics for CE configuration shapes and values.
+    code: DZCE2016
+    message: unexpected JSON null
+    description: Supply a typed value or omit the optional property. Array items must have the declared type.
+    default_severity: error

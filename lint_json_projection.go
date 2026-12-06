@@ -5,6 +5,7 @@
 package dzce
 
 import (
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"strings"
@@ -12,7 +13,7 @@ import (
 	"github.com/woozymasta/schemadoc/constraints"
 )
 
-// jsonProjection stores only branches used by structural checks.
+// jsonProjection stores the model branches selected by a schema index.
 type jsonProjection struct {
 	item   *jsonProjection // item describes a slice element, including nested coordinate rows.
 	fields []jsonProperty  // fields bind JSON names to direct Go struct fields.
@@ -30,6 +31,11 @@ type jsonProperty struct {
 func bindJSON(t reflect.Type, pattern string, fields map[string]constraints.Field) *jsonProjection {
 	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
+	}
+
+	// Raw payloads such as CustomSpawn accept any JSON, including null.
+	if t == reflect.TypeFor[json.RawMessage]() {
+		return nil
 	}
 
 	p := &jsonProjection{}

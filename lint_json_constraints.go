@@ -36,6 +36,7 @@ type jsonCheck struct {
 	validator  *constraints.Validator       // validator checks the decoded CE representation.
 	fields     map[string]constraints.Field // fields retain structural rules and their ancestors.
 	projection *jsonProjection              // projection binds the schema to this kind's Go model.
+	strict     func() *jsonProjection       // strict lazily binds every field, including unconstrained properties.
 }
 
 // jsonConstraints shares the lazy schema binding across calls to the same codec.
@@ -60,6 +61,9 @@ func jsonSchema[T any](name string) func() *jsonCheck {
 			validator:  v,
 			fields:     fields,
 			projection: bindJSON(reflect.TypeFor[T](), "$", fields),
+			strict: sync.OnceValue(func() *jsonProjection {
+				return bindJSON(reflect.TypeFor[T](), "$", v.Index(nil))
+			}),
 		}
 	})
 }

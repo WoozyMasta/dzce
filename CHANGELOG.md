@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning][].
 
 ### Added
 
+* Add opt-in strict JSON validation for unknown,
+  miscapitalized and repeated keys and explicit nulls in typed values.
 * Add opt-in strict XML validation for individual documents
   and economy core trees, including unknown elements,
   unknown attributes and unexpected text in containers.
