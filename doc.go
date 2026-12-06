@@ -28,6 +28,8 @@ The result contains only the included data.
 [MergedConfig.Get] retrieves a merged document by kind.
 
 [AnalyzeLintEconomyCoreTree] checks includes, type overrides, and event references.
+Use [ValidationOptions.AnalyzeLintEconomyCoreTree]
+with StrictXML to check XML structure throughout the tree.
 Diagnostics point to the source files that supplied the values.
 
 # CEProject maps

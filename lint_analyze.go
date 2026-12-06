@@ -176,7 +176,7 @@ type AnalysisResult struct {
 	ErrorCount int `json:"errorCount"`
 }
 
-// ValidationOptions configures single-document checks.
+// ValidationOptions configures single-document and economy core tree checks.
 // The zero value uses the same rules as the package-level validation functions.
 type ValidationOptions struct {
 	// StrictXML reports unknown elements, unknown attributes and unexpected

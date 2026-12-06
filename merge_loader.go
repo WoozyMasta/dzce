@@ -140,6 +140,11 @@ func (loader *economyCoreLoader) walk(path string) error {
 
 	var references map[*EconomyCoreCEFile]xmlRef
 
+	// Default analysis needs the core index only when an include fails.
+	if loader.analysis != nil && loader.analysis.checked != nil {
+		references = loader.analysis.indexIncludes(path, raw, core)
+	}
+
 	for i := range core.CE {
 		group := &core.CE[i]
 		folder := strings.TrimSpace(group.Folder)
@@ -154,7 +159,7 @@ func (loader *economyCoreLoader) walk(path string) error {
 				}
 
 				if references == nil {
-					references = indexIncludes(path, raw, core)
+					references = loader.analysis.indexIncludes(path, raw, core)
 				}
 
 				loader.analysis.recordFailure(path, target, references[include], err)
@@ -239,7 +244,7 @@ func (loader *economyCoreLoader) loadAndMergeInclude(path string, kind Kind) err
 	}
 
 	if loader.analysis != nil {
-		loader.analysis.recordDocument(path, raw, value, merged)
+		loader.analysis.recordDocument(path, kind, raw, value, merged)
 	}
 
 	result.Values[kind] = merged

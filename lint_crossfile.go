@@ -19,7 +19,8 @@ type economyCoreAnalysis struct {
 	events      map[eventLink]xmlLocation   // events tracks the winning definition of each merged reference.
 	typeSources map[string][]xmlLocation    // typeSources lists distinct files in order of last inclusion.
 	failures    map[includeFailure]struct{} // failures suppresses repeated reports through shared branches.
-	diagnostics []lint.Diagnostic           // diagnostics contains the first report of each failure.
+	checked     map[MergeSource]struct{}    // checked tracks XML reports by path and kind, or is nil in default mode.
+	diagnostics []lint.Diagnostic           // diagnostics collects findings in traversal order.
 }
 
 // includeFailure identifies a failed operation at its diagnostic location.
@@ -31,6 +32,15 @@ type includeFailure struct {
 // AnalyzeLintEconomyCoreTree checks includes and overrides across the entire tree.
 // It continues after failed includes and checks cross-references only after a complete merge.
 func AnalyzeLintEconomyCoreTree(path string) []lint.Diagnostic {
+	return ValidationOptions{}.AnalyzeLintEconomyCoreTree(path)
+}
+
+// AnalyzeLintEconomyCoreTree applies [AnalyzeLintEconomyCoreTree] checks.
+//
+// StrictXML adds structural checks once per XML path and kind,
+// including the root and nested cores.
+// Per-file semantic checks remain separate.
+func (o ValidationOptions) AnalyzeLintEconomyCoreTree(path string) []lint.Diagnostic {
 	rootPath := strings.TrimSpace(path)
 	if rootPath == "" {
 		return nil
@@ -41,6 +51,10 @@ func AnalyzeLintEconomyCoreTree(path string) []lint.Diagnostic {
 		typeSources: make(map[string][]xmlLocation),
 		failures:    make(map[includeFailure]struct{}),
 	}
+	if o.StrictXML {
+		analysis.checked = make(map[MergeSource]struct{})
+	}
+
 	loader := economyCoreLoader{analysis: &analysis}
 
 	merged, err := loader.load(rootPath)
@@ -118,7 +132,7 @@ func (analysis *economyCoreAnalysis) recordFailure(parent, target string, ref xm
 	var d lint.Diagnostic
 
 	if inDocument {
-		d = doc.diagnostic(target, code, key.message)
+		d = analysis.documentDiagnostic(doc, target, code, key.message)
 	} else {
 		d = ref.diagnostic(field, code, parent, key.message)
 	}

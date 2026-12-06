@@ -6,6 +6,7 @@ package dzce
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/woozymasta/lintkit/lint"
 )
@@ -16,12 +17,52 @@ type eventLink struct {
 	child int // child is the merged child index, or -1 for secondary.
 }
 
-// documentRoot indexes only documents used by tree rules.
-// A permissive typed decode can succeed on structurally invalid input.
-// Keep the path in that case.
-func documentRoot(path string, raw []byte, model xmlModel) xmlRef {
+// scanXML uses the loader's snapshot and declared kind, even for custom names.
+// Repeated includes still need fresh positions for their merge priority.
+func (analysis *economyCoreAnalysis) scanXML(path string, kind Kind, raw []byte) (*validationSource, error) {
+	format, _ := DefaultRegistry().Get(kind)
+	model, ok := format.(xmlModel)
+
+	if !ok {
+		return nil, nil
+	}
+
 	src := validationSource{data: raw}
-	if _, err := src.checkXMLDocument(path, model); err != nil {
+	key := MergeSource{Kind: kind, Path: path}
+
+	if analysis.checked != nil {
+		_, seen := analysis.checked[key]
+		src.strictXML = !seen
+	}
+
+	findings, err := src.checkXMLDocument(path, model)
+	if src.strictXML {
+		analysis.checked[key] = struct{}{}
+
+		sortSourceFindings(findings)
+
+		analysis.diagnostics = append(analysis.diagnostics, findings...)
+	}
+
+	return &src, err
+}
+
+// documentRoot handles structural errors tolerated by the typed decoder.
+// A failed scan leaves only the path available for merge diagnostics.
+func (analysis *economyCoreAnalysis) documentRoot(path string, kind Kind, raw []byte) xmlRef {
+	src, err := analysis.scanXML(path, kind, raw)
+	if src == nil {
+		return xmlRef{}
+	}
+
+	if err != nil {
+		if src.strictXML {
+			analysis.diagnostics = append(analysis.diagnostics, newDiagnostic(
+				CodeParseInvalidXML, path, fmt.Sprintf("failed to parse XML payload: %v", err),
+			))
+			src.locate(analysis.diagnostics[len(analysis.diagnostics)-1:], src.token)
+		}
+
 		return xmlRef{}
 	}
 
@@ -29,8 +70,10 @@ func documentRoot(path string, raw []byte, model xmlModel) xmlRef {
 }
 
 // indexIncludes pairs each declaration with its own group and occurrence.
-func indexIncludes(path string, raw []byte, core *EconomyCoreFile) map[*EconomyCoreCEFile]xmlRef {
-	root := documentRoot(path, raw, xmlFormat[EconomyCoreFile]{})
+func (analysis *economyCoreAnalysis) indexIncludes(
+	path string, raw []byte, core *EconomyCoreFile,
+) map[*EconomyCoreCEFile]xmlRef {
+	root := analysis.documentRoot(path, KindEconomyCore, raw)
 	refs := make(map[*EconomyCoreCEFile]xmlRef)
 
 	for i, group := range root.records("ce", len(core.CE)) {
@@ -44,14 +87,20 @@ func indexIncludes(path string, raw []byte, core *EconomyCoreFile) map[*EconomyC
 }
 
 // recordDocument saves only the fields needed after all includes have merged.
-func (analysis *economyCoreAnalysis) recordDocument(path string, raw []byte, value, merged any) {
+func (analysis *economyCoreAnalysis) recordDocument(path string, kind Kind, raw []byte, value, merged any) {
+	if kind != KindTypes && kind != KindEvents && analysis.checked == nil {
+		return
+	}
+
+	root := analysis.documentRoot(path, kind, raw)
+
 	switch file := value.(type) {
 	case *TypesFile:
-		analysis.recordTypes(path, documentRoot(path, raw, xmlFormat[TypesFile]{}), file)
+		analysis.recordTypes(path, root, file)
 
 	case *EventsFile:
 		if result, ok := merged.(*EventsFile); ok {
-			analysis.recordEvents(path, documentRoot(path, raw, xmlFormat[EventsFile]{}), file, result)
+			analysis.recordEvents(path, root, file, result)
 		}
 	}
 }
@@ -90,18 +139,18 @@ func (analysis *economyCoreAnalysis) recordEvents(path string, root xmlRef, file
 	}
 }
 
-// diagnostic locates target errors using the exact bytes that failed to load.
-func (e *economyCoreDocumentError) diagnostic(path string, code lint.Code, message string) lint.Diagnostic {
+// documentDiagnostic locates a loader failure without reporting the same parse error twice.
+func (analysis *economyCoreAnalysis) documentDiagnostic(
+	e *economyCoreDocumentError, path string, code lint.Code, message string,
+) lint.Diagnostic {
 	d := []lint.Diagnostic{newDiagnostic(code, path, message)}
-	format, _ := DefaultRegistry().Get(e.kind)
-	model, ok := format.(xmlModel)
+	src, err := analysis.scanXML(path, e.kind, e.data)
 
-	if !ok {
+	if src == nil {
 		return d[0]
 	}
 
-	src := validationSource{data: e.data}
-	if _, err := src.checkXMLDocument(path, model); err != nil {
+	if err != nil {
 		src.locate(d, src.token)
 	} else if conflict, ok := errors.AsType[*globalTypeConflictError](e); ok {
 		for i, row := range src.xmlRoot().records("var", conflict.index+1) {

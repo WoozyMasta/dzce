@@ -391,6 +391,103 @@ func TestTreeIncludeLocations(t *testing.T) {
 	checkTreeRange(t, &ds[2], CodeMergeIncludePathEscape, "core.xml", "../outside.xml")
 }
 
+// TestStrictXMLTree checks source positions and merge priority across shared branches.
+func TestStrictXMLTree(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	core := filepath.Join(dir, "root.xml")
+	writeTestFile(t, core, `<economycore extra="1"><ce>
+		<file name="nested.xml" type="economycore"/>
+		<file name="overlay.xml" type="types"/>
+		<file name="nested.xml" type="economycore"/>
+		<file name="links.xml" type="events"/>
+	</ce></economycore>`)
+	writeTestFile(t, filepath.Join(dir, "nested.xml"), `<economycore><ce>
+		<file name="base.xml" type="types"/>
+		<file name="notes.xml" type="messages"/>
+	</ce><extension/></economycore>`)
+	writeTestFile(t, filepath.Join(dir, "base.xml"), `<types>
+		<type name="A"><nominal>-1</nominal></type>¨
+	</types>`)
+	writeTestFile(t, filepath.Join(dir, "notes.xml"), `<messages><message><typo/></message></messages>`)
+	writeTestFile(t, filepath.Join(dir, "overlay.xml"), `<types><type name="A"/></types>`)
+	writeTestFile(t, filepath.Join(dir, "links.xml"), `<events>
+		<event name="E" custom="1"><children><child type="Missing"/></children></event>
+	</events>`)
+
+	options := ValidationOptions{StrictXML: true}
+	ds := options.AnalyzeLintEconomyCoreTree(core)
+
+	if len(ds) != 7 {
+		t.Fatal(ds)
+	}
+
+	checkTreeRange(t, &ds[0], CodeValidateUnknownXMLAttribute, "root.xml", "extra")
+	checkTreeRange(t, &ds[1], CodeValidateUnknownXMLElement, "nested.xml", "extension")
+	checkTreeRange(t, &ds[2], CodeValidateUnexpectedXMLText, "base.xml", "¨")
+	checkTreeRange(t, &ds[3], CodeValidateUnknownXMLElement, "notes.xml", "typo")
+	checkTreeRange(t, &ds[4], CodeValidateUnknownXMLAttribute, "links.xml", "custom")
+	checkTreeRange(t, &ds[5], CodeMergeDuplicateTypeOverride, "base.xml", "A")
+	checkTreeRange(t, &ds[6], CodeCrossRefMissingType, "links.xml", "Missing")
+
+	if got := AnalyzeLintEconomyCoreTree(core); len(got) != 2 {
+		t.Fatalf("default analysis changed: %+v", got)
+	}
+}
+
+// TestStrictXMLTreeFailures checks partial scans, failed loads and continued traversal.
+func TestStrictXMLTreeFailures(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	core := filepath.Join(dir, "core.xml")
+	writeTestFile(t, core, `<economycore><ce>
+		<file name="bad.xml" type="types"/>
+		<file name="bad.xml" type="types"/>
+		<file name="missing.xml" type="types"/>
+		<file name="vars.xml" type="globals"/>
+		<file name="tail.xml" type="types"/>
+	</ce></economycore>`)
+	writeTestFile(t, filepath.Join(dir, "bad.xml"), `<types><unknown/>`)
+	writeTestFile(t, filepath.Join(dir, "vars.xml"), `<variables>
+		<var name="X" value="0" type="bad" mod="1"/>
+	</variables>`)
+	writeTestFile(t, filepath.Join(dir, "tail.xml"), `<types><type/><Type/></types>`)
+
+	options := ValidationOptions{StrictXML: true}
+	ds := options.AnalyzeLintEconomyCoreTree(core)
+
+	if len(ds) != 7 {
+		t.Fatal(ds)
+	}
+
+	checkTreeRange(t, &ds[0], CodeValidateUnknownXMLElement, "bad.xml", "unknown")
+	checkTreeRange(t, &ds[1], CodeParseInvalidXML, "bad.xml", "")
+	checkTreeRange(t, &ds[2], CodeMergeMissingIncludeFile, "core.xml", "missing.xml")
+	checkTreeRange(t, &ds[3], CodeValidateUnknownXMLAttribute, "vars.xml", "mod")
+	checkTreeRange(t, &ds[4], CodeParseInvalidXML, "vars.xml", "bad")
+	checkTreeRange(t, &ds[5], CodeValidateMissingRequiredAttr, "tail.xml", "<type/>")
+	checkTreeRange(t, &ds[6], CodeValidateXMLNameCase, "tail.xml", "Type")
+}
+
+// TestStrictXMLTreeRoot checks trailing input ignored by typed decoding.
+func TestStrictXMLTreeRoot(t *testing.T) {
+	t.Parallel()
+
+	core := filepath.Join(t.TempDir(), "core.xml")
+	writeTestFile(t, core, `<economycore/><other/>`)
+
+	options := ValidationOptions{StrictXML: true}
+	ds := options.AnalyzeLintEconomyCoreTree(core)
+
+	if len(ds) != 1 {
+		t.Fatal(ds)
+	}
+
+	checkTreeRange(t, &ds[0], CodeParseInvalidXML, "core.xml", "<other/>")
+}
+
 // checkTreeRange verifies the rule and the document containing the offending field.
 func checkTreeRange(t *testing.T, d *lint.Diagnostic, code lint.Code, file, want string) {
 	t.Helper()
