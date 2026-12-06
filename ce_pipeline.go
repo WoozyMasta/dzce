@@ -87,6 +87,16 @@ func (pipeline CEPipeline) Forward() (*CEForwardResult, error) {
 		return nil, fmt.Errorf("decode CEProject config %q: %w", pipeline.ConfigPath, err)
 	}
 
+	// Validate before extraction folds duplicate territory names into a map.
+	if pipeline.TerritoriesDir != "" && config.TerritoryTypeList != nil {
+		names := make(projectNames)
+		for _, item := range config.TerritoryTypeList.Types {
+			if err := names.addTerritory(item.Name); err != nil {
+				return nil, err
+			}
+		}
+	}
+
 	mapFile, err := BuildAreaFlagsFromCEProjectLayerDir(config, pipeline.LayersDir)
 	if err != nil {
 		return nil, err
@@ -101,7 +111,7 @@ func (pipeline CEPipeline) Forward() (*CEForwardResult, error) {
 		return nil, err
 	}
 
-	if err = writeFile600(pipeline.AreaFlagsMapPath, encodedMap); err != nil {
+	if err = writeFileAtomic(pipeline.AreaFlagsMapPath, encodedMap); err != nil {
 		return nil, fmt.Errorf("write area flags %q: %w", pipeline.AreaFlagsMapPath, err)
 	}
 
@@ -178,14 +188,6 @@ func (pipeline CEPipeline) Restore(
 		return nil, err
 	}
 
-	if err := SaveCEProjectLayerMasksToDirWithOptions(
-		masks,
-		pipeline.LayersDir,
-		options.LayerImageOptions,
-	); err != nil {
-		return nil, err
-	}
-
 	encodedConfig, err := EncodeCEProjectConfig(config)
 	if err != nil {
 		return nil, err
@@ -195,7 +197,15 @@ func (pipeline CEPipeline) Restore(
 		return nil, err
 	}
 
-	if err = writeFile600(pipeline.ConfigPath, encodedConfig); err != nil {
+	if err := SaveCEProjectLayerMasksToDirWithOptions(
+		masks,
+		pipeline.LayersDir,
+		options.LayerImageOptions,
+	); err != nil {
+		return nil, err
+	}
+
+	if err = writeFileAtomic(pipeline.ConfigPath, encodedConfig); err != nil {
 		return nil, fmt.Errorf("write CEProject config %q: %w", pipeline.ConfigPath, err)
 	}
 
@@ -219,6 +229,8 @@ func LoadTerritoryFilesFromDir(dir string) (map[string]*TerritoryFile, error) {
 		return nil, fmt.Errorf("read territory directory %q: %w", dir, err)
 	}
 
+	seen := make(projectNames)
+
 	for _, fileName := range names {
 		path := filepath.Join(dir, fileName)
 
@@ -238,6 +250,10 @@ func LoadTerritoryFilesFromDir(dir string) (map[string]*TerritoryFile, error) {
 		base := strings.TrimSpace(strings.TrimSuffix(fileName, filepath.Ext(fileName)))
 		if base == "" {
 			continue
+		}
+
+		if err := seen.add(base); err != nil {
+			return nil, err
 		}
 
 		data, readErr := os.ReadFile(path)
@@ -266,16 +282,25 @@ func SaveTerritoryFilesToDir(
 		return ErrEmptyTerritoryDirPath
 	}
 
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("mkdir %q: %w", dir, err)
-	}
-
 	keys := make([]string, 0, len(files))
 	for name := range files {
 		keys = append(keys, name)
 	}
 
 	sort.Strings(keys)
+
+	names := make(projectNames, len(keys))
+	for _, key := range keys {
+		if files[key] != nil {
+			if err := names.addTerritory(key); err != nil {
+				return err
+			}
+		}
+	}
+
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("mkdir %q: %w", dir, err)
+	}
 
 	for _, key := range keys {
 		file := files[key]
@@ -284,9 +309,6 @@ func SaveTerritoryFilesToDir(
 		}
 
 		fileName := normalizeTerritoryFileName(key)
-		if fileName == "" {
-			continue
-		}
 
 		encoded, err := EncodeTerritory(file)
 		if err != nil {
@@ -294,7 +316,7 @@ func SaveTerritoryFilesToDir(
 		}
 
 		path := filepath.Join(dir, fileName)
-		if err = writeFile600(path, encoded); err != nil {
+		if err = writeFileAtomic(path, encoded); err != nil {
 			return fmt.Errorf("write territory file %q: %w", path, err)
 		}
 	}
@@ -348,6 +370,13 @@ func ensureParentDirForFile(path string) error {
 	}
 
 	return nil
+}
+
+// addTerritory compares output stems with or without the optional XML suffix.
+func (names projectNames) addTerritory(name string) error {
+	file := normalizeTerritoryFileName(name)
+
+	return names.add(strings.TrimSuffix(file, filepath.Ext(file)))
 }
 
 // normalizeTerritoryFileName normalizes territory output file name.

@@ -190,7 +190,11 @@ Notes:
 
 * map-only restore cannot reconstruct independent `usage=0/value=0` layers
 * restore reuses existing masks for those layers from `LayersDir`
-* a template must match the raster size, world size and section depths
+* a template must match the raster size,
+  world size and section depths and represent every active flag at each pixel
+* layer names and territory filenames must be unique ignoring case
+* each output file is replaced atomically.
+  An I/O error can leave a partially updated project
 * synthetic restore (without template) uses deterministic pseudo-random colors
 * territory XML omits editor names, visibility and the zone attribute `d`.
   Restore keeps the template's territories when no files are supplied.

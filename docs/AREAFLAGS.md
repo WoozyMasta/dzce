@@ -145,6 +145,22 @@ stops the restore before output is written.
 The template's raster and world sizes must match both axes of the map.
 Its dictionaries must produce the same section depths as the map.
 Each layer mask must fit its section, including when a source image is absent.
+Restore checks that the template can reproduce every active flag at each pixel.
+For example, a layer combining two flags
+can only represent pixels where both are set.
+If one occurs alone, another layer must cover that pixel.
+
+Layer lookup ignores case and prefers TGA.
+Multiple matching files with the same priority are ambiguous.
+Missing layers still count as empty.
+Layer names and territory filenames must be portable and unique ignoring case.
+Territory names with and without the XML extension refer to the same output.
+
+With `ReuseBlankLayerFile`, empty masks share one file per raster size.
+Additional sizes use numbered suffixes to avoid layer name conflicts.
+The pipeline replaces files individually.
+An I/O failure can leave earlier outputs updated.
+Use a separate output directory for an all-or-nothing publication step.
 
 ## Binary Layout: areaflags.map
 

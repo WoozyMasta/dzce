@@ -5,8 +5,8 @@
 package dzce
 
 import (
-	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -20,6 +20,9 @@ const (
 	// ceProjectValueOnlyRasterXOffset aligns value-only mask pixels.
 	ceProjectValueOnlyRasterXOffset = 0
 )
+
+// maskPaths groups candidate paths by case-insensitive layer name.
+type maskPaths map[string][]string
 
 // territoryZoneKey identifies a zone by all exported attributes within a territory type.
 type territoryZoneKey struct {
@@ -67,6 +70,10 @@ func BuildAreaFlagsFromCEProjectMasks(
 
 	if config.Layers == nil {
 		return nil, ErrMissingCEProjectLayers
+	}
+
+	if err := validateLayerNames(config.Layers.Layers); err != nil {
+		return nil, err
 	}
 
 	layerSize, worldSize, err := projectDimensions(config)
@@ -250,6 +257,8 @@ func ExportAreaFlagsBitMasksToTGADir(
 
 // ExportCEProjectLayerMasksFromAreaFlags projects bit-planes back
 // into masks by layer `usage_flags`/`value_flags` definitions from CEProject config.
+//
+// It rejects templates that cannot reproduce all active flags at every pixel.
 func ExportCEProjectLayerMasksFromAreaFlags(
 	config *CEProjectConfigFile,
 	file *AreaFlagsMapFile,
@@ -262,8 +271,8 @@ func ExportCEProjectLayerMasksFromAreaFlags(
 		return nil, ErrMissingCEProjectLayers
 	}
 
-	if file == nil {
-		return nil, ErrNilAreaFlagsFile
+	if err := file.Validate(); err != nil {
+		return nil, err
 	}
 
 	valueBits, err := file.ValueBits()
@@ -275,17 +284,30 @@ func ExportCEProjectLayerMasksFromAreaFlags(
 		return nil, err
 	}
 
-	output := make(map[string]*MaskImage, len(config.Layers.Layers))
-	for _, layer := range config.Layers.Layers {
-		name := strings.TrimSpace(layer.Name)
-		if name == "" {
-			return nil, ErrEmptyLayerName
-		}
+	layers := config.Layers.Layers
+	if err := validateLayerNames(layers); err != nil {
+		return nil, err
+	}
 
+	groups := make([]uint64, len(layers))
+	for i, layer := range layers {
 		usageFlags, valueFlags, parseErr := projectLayerFlags(layer, file.Header.UsageBits, valueBits)
 		if parseErr != nil {
 			return nil, parseErr
 		}
+
+		groups[i] = uint64(usageFlags) | uint64(valueFlags)<<file.Header.UsageBits
+	}
+
+	if err := validatePlaneCoverage(file, groups); err != nil {
+		return nil, err
+	}
+
+	output := make(map[string]*MaskImage, len(layers))
+	for i, layer := range layers {
+		name := strings.TrimSpace(layer.Name)
+		usageFlags := uint32(groups[i]&math.MaxUint32) & ((1 << file.Header.UsageBits) - 1)
+		valueFlags := uint32((groups[i] >> file.Header.UsageBits) & math.MaxUint32)
 
 		mask, maskErr := NewMaskImage(file.Header.LayerWidth, file.Header.LayerHeight)
 		if maskErr != nil {
@@ -429,8 +451,12 @@ func ExportCEProjectLayerMasksFromAreaFlagsWithLayerDir(
 
 		name := strings.TrimSpace(layer.Name)
 
-		path, ok := paths[strings.ToLower(name)]
-		if !ok {
+		path, err := paths.lookup(name)
+		if err != nil {
+			return nil, err
+		}
+
+		if path == "" {
 			continue
 		}
 
@@ -475,10 +501,6 @@ func SaveCEProjectLayerMasksToDirWithOptions(
 	dir string,
 	options MaskImageEncodeOptions,
 ) error {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("mkdir %q: %w", dir, err)
-	}
-
 	names := make([]string, 0, len(masks))
 	for name := range masks {
 		names = append(names, name)
@@ -491,66 +513,71 @@ func SaveCEProjectLayerMasksToDirWithOptions(
 		format = MaskImageFormatTGA
 	}
 
-	extension := "." + format
+	if !validProjectLayerName(format) {
+		return fmt.Errorf("invalid layer extension %q", format)
+	}
 
 	options.Format = format
-	if !options.ReuseBlankLayerFile {
-		for _, name := range names {
-			path := filepath.Join(dir, name+extension)
-			if err := SaveMaskImageFileWithOptions(path, masks[name], options); err != nil {
-				return err
-			}
-		}
+	extension := "." + format
+	reserved := make(projectNames, len(names))
 
-		return nil
-	}
-
-	blankByName := make(map[string]bool, len(masks))
 	for _, name := range names {
-		isBlank, err := isMaskImageBlank(masks[name])
-		if err != nil {
+		if err := reserved.add(name); err != nil {
 			return err
 		}
 
-		blankByName[name] = isBlank
-	}
+		mask := masks[name]
+		if mask == nil {
+			return fmt.Errorf("mask %q: %w", name, ErrNilMaskImage)
+		}
 
-	blankLayerName := uniqueBlankLayerBaseName(
-		names,
-		options.BlankLayerFileName,
-	)
-	blankPath := filepath.Join(dir, blankLayerName+extension)
-	blankSourceName := ""
-
-	for _, name := range names {
-		if blankByName[name] {
-			blankSourceName = name
-
-			break
+		if err := validateMaskPixelBuffer(mask); err != nil {
+			return fmt.Errorf("mask %q: %w", name, err)
 		}
 	}
 
-	if blankSourceName != "" {
-		if err := SaveMaskImageFileWithOptions(
-			blankPath,
-			masks[blankSourceName],
-			options,
-		); err != nil {
-			return err
-		}
+	blankName := strings.TrimSpace(options.BlankLayerFileName)
+	if blankName == "" {
+		blankName = "_blank"
 	}
+
+	if options.ReuseBlankLayerFile && !validProjectLayerName(blankName) {
+		return fmt.Errorf("invalid blank layer name %q", blankName)
+	}
+
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("mkdir %q: %w", dir, err)
+	}
+
+	sources := make(map[[2]uint32]string)
 
 	for _, name := range names {
 		path := filepath.Join(dir, name+extension)
-		if blankSourceName != "" && blankByName[name] {
-			if err := linkOrCopyFile(blankPath, path); err != nil {
+		mask := masks[name]
+
+		if !options.ReuseBlankLayerFile || !isMaskImageBlank(mask) {
+			if err := SaveMaskImageFileWithOptions(path, mask, options); err != nil {
 				return err
 			}
 
 			continue
 		}
 
-		if err := SaveMaskImageFileWithOptions(path, masks[name], options); err != nil {
+		size := [2]uint32{mask.Width, mask.Height}
+		source := sources[size]
+
+		if source == "" {
+			base := reserved.reserveBlank(blankName)
+			source = filepath.Join(dir, base+extension)
+
+			if err := SaveMaskImageFileWithOptions(source, mask, options); err != nil {
+				return err
+			}
+
+			sources[size] = source
+		}
+
+		if err := linkOrCopyFile(source, path); err != nil {
 			return err
 		}
 	}
@@ -822,47 +849,14 @@ func inferCEProjectTerritoryName(block TerritoryBlock, index int) string {
 }
 
 // isMaskImageBlank reports whether mask has no non-zero pixels.
-func isMaskImageBlank(mask *MaskImage) (bool, error) {
-	if mask == nil {
-		return false, fmt.Errorf("%w: nil", ErrUnsupportedValue)
-	}
-
-	if err := validateMaskPixelBuffer(mask); err != nil {
-		return false, err
-	}
-
+func isMaskImageBlank(mask *MaskImage) bool {
 	for _, pixel := range mask.Pixels {
 		if pixel != 0 {
-			return false, nil
+			return false
 		}
 	}
 
-	return true, nil
-}
-
-// uniqueBlankLayerBaseName returns non-conflicting blank file base name.
-func uniqueBlankLayerBaseName(existing []string, requested string) string {
-	name := strings.TrimSpace(requested)
-	if name == "" {
-		name = "_blank"
-	}
-
-	existingSet := make(map[string]struct{}, len(existing))
-	for _, item := range existing {
-		existingSet[strings.ToLower(strings.TrimSpace(item))] = struct{}{}
-	}
-
-	base := name
-	for suffix := 0; ; suffix++ {
-		candidate := base
-		if suffix > 0 {
-			candidate = fmt.Sprintf("%s_%d", base, suffix)
-		}
-
-		if _, exists := existingSet[strings.ToLower(candidate)]; !exists {
-			return candidate
-		}
-	}
+	return true
 }
 
 // linkOrCopyFile links destination to source, copying when hard links are unavailable.
@@ -871,13 +865,22 @@ func linkOrCopyFile(source string, destination string) error {
 		return nil
 	}
 
-	if removeErr := os.Remove(destination); removeErr != nil &&
-		!errors.Is(removeErr, os.ErrNotExist) {
-		return fmt.Errorf("remove %q before link: %w", destination, removeErr)
-	}
-
 	if err := os.Link(source, destination); err == nil {
 		return nil
+	}
+
+	// Stage a replacement link without removing the current layer first.
+	dir, err := os.MkdirTemp(filepath.Dir(destination), ".dzce-link-*")
+	if err == nil {
+		staged := filepath.Join(dir, "layer")
+		defer func() {
+			_ = os.Remove(staged)
+			_ = os.Remove(dir)
+		}()
+
+		if err := os.Link(source, staged); err == nil {
+			return replaceFileAtomic(staged, destination)
+		}
 	}
 
 	data, err := os.ReadFile(source)
@@ -885,7 +888,7 @@ func linkOrCopyFile(source string, destination string) error {
 		return fmt.Errorf("read blank layer %q: %w", source, err)
 	}
 
-	if err = writeFile600(destination, data); err != nil {
+	if err = writeFileAtomic(destination, data); err != nil {
 		return fmt.Errorf("write blank layer %q: %w", destination, err)
 	}
 
@@ -910,8 +913,12 @@ func loadCEProjectLayerMasksFromDir(
 			return nil, ErrEmptyLayerName
 		}
 
-		path, ok := layerFiles[strings.ToLower(name)]
-		if !ok {
+		path, err := layerFiles.lookup(name)
+		if err != nil {
+			return nil, err
+		}
+
+		if path == "" {
 			// Missing layer file is treated as empty mask.
 			continue
 		}
@@ -927,15 +934,30 @@ func loadCEProjectLayerMasksFromDir(
 	return output, nil
 }
 
-// indexMaskFilesByBaseName indexes files in directory by lowercase basename.
-// If multiple extensions exist for one layer, `.tga` takes precedence.
-func indexMaskFilesByBaseName(dir string) (map[string]string, error) {
+// lookup checks ambiguity only for requested layers, ignoring unrelated files.
+func (paths maskPaths) lookup(name string) (string, error) {
+	matches := paths[strings.ToLower(name)]
+	switch len(matches) {
+	case 0:
+		return "", nil
+
+	case 1:
+		return matches[0], nil
+
+	default:
+		return "", fmt.Errorf("ambiguous masks for layer %q: %v", name, matches)
+	}
+}
+
+// indexMaskFilesByBaseName retains only the best candidates for each name.
+// TGA takes precedence over other extensions regardless of directory order.
+func indexMaskFilesByBaseName(dir string) (maskPaths, error) {
 	names, err := readDirNamesSorted(dir)
 	if err != nil {
 		return nil, fmt.Errorf("read CEProject layer directory %q: %w", dir, err)
 	}
 
-	output := make(map[string]string, len(names))
+	output := make(maskPaths, len(names))
 	for _, name := range names {
 		path := filepath.Join(dir, name)
 
@@ -948,7 +970,7 @@ func indexMaskFilesByBaseName(dir string) (map[string]string, error) {
 			continue
 		}
 
-		ext := strings.ToLower(filepath.Ext(name))
+		ext := filepath.Ext(name)
 		if ext == "" {
 			continue
 		}
@@ -961,18 +983,22 @@ func indexMaskFilesByBaseName(dir string) (map[string]string, error) {
 		}
 
 		key := strings.ToLower(base)
-		currentPath, exists := output[key]
+		matches := output[key]
 
-		if !exists {
-			output[key] = path
+		if len(matches) != 0 {
+			currentTGA := strings.EqualFold(filepath.Ext(matches[0]), ".tga")
+			newTGA := strings.EqualFold(ext, ".tga")
 
-			continue
+			if currentTGA && !newTGA {
+				continue
+			}
+
+			if newTGA && !currentTGA {
+				matches = nil
+			}
 		}
 
-		currentExt := strings.ToLower(filepath.Ext(currentPath))
-		if currentExt != ".tga" && ext == ".tga" {
-			output[key] = path
-		}
+		output[key] = append(matches, path)
 	}
 
 	return output, nil

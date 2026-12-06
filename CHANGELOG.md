@@ -67,8 +67,12 @@ and this project adheres to [Semantic Versioning][].
 
 ### Fixed
 
-* Keep other blank layers intact
-  when saving a previously shared CEProject mask or exporting layers again.
+* Reject CEProject templates that would lose active map flags on restore.
+  Resolve mixed-case TGA extensions
+  and reject ambiguous masks and conflicting output names.
+* Replace CEProject outputs atomically per file
+  and share blank masks only when their dimensions match.
+  Saving a previously shared mask leaves other layers intact.
 * Report economycore include failures once and continue checking siblings.
   Point missing files and cycles at the include declaration.
   Locate unresolved references in the XML that supplied the merged field.

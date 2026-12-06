@@ -78,7 +78,7 @@ type MaskImageEncodeOptions struct {
 
 	// ReuseBlankLayerFile enables deduplicated output
 	// for fully empty masks in CEProject layer directory writers
-	// by emitting one blank file and linking empty layer files to it when possible.
+	// by linking masks of the same dimensions to a shared file when possible.
 	ReuseBlankLayerFile bool
 }
 

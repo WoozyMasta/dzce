@@ -34,14 +34,6 @@ func readDirNamesSorted(path string) ([]string, error) {
 	return names, nil
 }
 
-// writeFile600 writes file payload with fixed user-only permissions.
-func writeFile600(path string, data []byte) error {
-	cleanPath := filepath.Clean(path)
-
-	// #nosec G304,G703 -- paths are explicit API inputs by package design.
-	return os.WriteFile(cleanPath, data, 0o600)
-}
-
 // writeFileAtomic writes a complete file beside its destination before
 // replacing it, preserving the destination's permission bits when it exists.
 func writeFileAtomic(path string, data []byte) error {
