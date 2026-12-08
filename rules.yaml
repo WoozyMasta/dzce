@@ -185,7 +185,7 @@ rules:
     scope_description: Semantic validation diagnostics for decoded CE models.
     code: DZCE3204
     message: economycore default is out of range
-    description: A numeric default in `cfgeconomycore.xml` is outside expected CE limits. This may lead to unstable CE behavior.
+    description: A known numeric default in `cfgeconomycore.xml` is malformed, non-finite or outside expected CE limits.
     default_severity: warning
   - id: dzce.semantic.economy-incomplete-section
     module: dzce
@@ -402,4 +402,20 @@ rules:
     code: DZCE2016
     message: unexpected JSON null
     description: Supply a typed value or omit the optional property. Array items must have the declared type.
+    default_severity: error
+  - id: dzce.validate.duplicate-xml-element
+    module: dzce
+    scope: validate
+    scope_description: Validation diagnostics for CE configuration shapes and values.
+    code: DZCE2017
+    message: repeated XML element
+    description: Strict XML validation found multiple occurrences of a single field. Combine them into one element to avoid implicit replacement or merging.
+    default_severity: error
+  - id: dzce.validate.empty-xml-number
+    module: dzce
+    scope: validate
+    scope_description: Validation diagnostics for CE configuration shapes and values.
+    code: DZCE2018
+    message: empty XML number
+    description: Strict XML validation found an empty numeric field. Supply a number or omit the optional field.
     default_severity: error

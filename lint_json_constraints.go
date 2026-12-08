@@ -76,8 +76,8 @@ func (s *validationSource) analyzeJSON(path string, value any, check *jsonCheck)
 
 	var empty map[string]bool
 
-	if _, ok := value.(*BunkerBroadcastFile); ok {
-		empty = s.emptyJSONStrings()
+	if file, ok := value.(*BunkerBroadcastFile); ok {
+		empty = s.broadcastPeriods(file.SchedulerSettings)
 	}
 
 	instance := check.projection.project(reflect.ValueOf(value), "$", empty)

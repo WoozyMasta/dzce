@@ -90,6 +90,12 @@ const (
 
 	// CodeValidateJSONNull reports null where the model expects a typed value.
 	CodeValidateJSONNull lint.Code = 2016
+
+	// CodeValidateDuplicateXMLElement reports a repeated non-list field.
+	CodeValidateDuplicateXMLElement lint.Code = 2017
+
+	// CodeValidateEmptyXMLNumber reports an empty numeric field decoded as zero.
+	CodeValidateEmptyXMLNumber lint.Code = 2018
 )
 
 const (

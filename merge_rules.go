@@ -4,7 +4,10 @@
 
 package dzce
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // globalTypeConflictError identifies the incoming variable that stopped the merge.
 type globalTypeConflictError struct {
@@ -36,11 +39,22 @@ func mergeTypesValue(current any, incoming any) (any, error) {
 		return nil, fmt.Errorf("%w for %s", ErrUnsupportedValue, KindTypes)
 	}
 
+	if len(right.Types) == 0 {
+		return left, nil
+	}
+
+	// Preserve the first occurrence when the base already contains duplicates.
+	indices := make(map[string]int, len(left.Types))
+	for i := range slices.Backward(left.Types) {
+		indices[left.Types[i].Name] = i
+	}
+
 	for i := range right.Types {
 		inType := &right.Types[i]
 
-		index := findTypeDefByName(left.Types, inType.Name)
-		if index == -1 {
+		index, found := indices[inType.Name]
+		if !found {
+			indices[inType.Name] = len(left.Types)
 			left.Types = append(left.Types, *inType)
 
 			continue
@@ -116,28 +130,32 @@ func mergeGlobalsValue(current any, incoming any) (any, error) {
 		return nil, fmt.Errorf("%w for %s", ErrUnsupportedValue, KindGlobals)
 	}
 
+	// Tree analysis continues after a conflict. Publish only complete overlays.
+	vars := slices.Clone(left.Vars)
 	for i, inVar := range right.Vars {
-		index := findGlobalVarByName(left.Vars, inVar.Name)
+		index := findGlobalVarByName(vars, inVar.Name)
 		if index == -1 {
-			left.Vars = append(left.Vars, inVar)
+			vars = append(vars, inVar)
 
 			continue
 		}
 
-		if left.Vars[index].Type != inVar.Type {
+		if vars[index].Type != inVar.Type {
 			err := fmt.Errorf(
 				"%w: globals variable %q type mismatch (%d != %d)",
 				ErrMergeConflict,
 				inVar.Name,
-				left.Vars[index].Type,
+				vars[index].Type,
 				inVar.Type,
 			)
 
 			return nil, &globalTypeConflictError{index: i, error: err}
 		}
 
-		left.Vars[index].Value = inVar.Value
+		vars[index].Value = inVar.Value
 	}
+
+	left.Vars = vars
 
 	return left, nil
 }
@@ -183,17 +201,6 @@ func mergeSpawnableTypesValue(current any, incoming any) (any, error) {
 	}
 
 	return left, nil
-}
-
-// findTypeDefByName returns index of type entry by name.
-func findTypeDefByName(items []TypeDef, name string) int {
-	for index := range items {
-		if items[index].Name == name {
-			return index
-		}
-	}
-
-	return -1
 }
 
 // mergeTypeDef overlays one type definition with include payload values.

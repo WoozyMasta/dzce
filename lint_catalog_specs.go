@@ -195,6 +195,25 @@ var diagnosticCatalog = []lint.CodeSpec{
 		"Supply a typed value or omit the optional property. Array items must have the declared type.",
 	),
 	withDescription(
+		lint.ErrorCodeSpec(
+			CodeValidateDuplicateXMLElement,
+			ScopeValidate,
+			"duplicate-xml-element",
+			"repeated XML element",
+		),
+		"Strict XML validation found multiple occurrences of a single field. "+
+			"Combine them into one element to avoid implicit replacement or merging.",
+	),
+	withDescription(
+		lint.ErrorCodeSpec(
+			CodeValidateEmptyXMLNumber,
+			ScopeValidate,
+			"empty-xml-number",
+			"empty XML number",
+		),
+		"Strict XML validation found an empty numeric field. Supply a number or omit the optional field.",
+	),
+	withDescription(
 		lint.WarningCodeSpec(
 			CodeTypesDuplicateName,
 			ScopeSemantic,
@@ -298,8 +317,7 @@ var diagnosticCatalog = []lint.CodeSpec{
 			"economy-core-default-out-of-range",
 			"economycore default is out of range",
 		),
-		"A numeric default in `cfgeconomycore.xml` is outside expected CE limits. "+
-			"This may lead to unstable CE behavior.",
+		"A known numeric default in `cfgeconomycore.xml` is malformed, non-finite or outside expected CE limits.",
 	),
 	withDescription(
 		lint.WarningCodeSpec(

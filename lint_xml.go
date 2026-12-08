@@ -25,6 +25,9 @@ var xmlRoots sync.Map
 // Unlike an unknown subtree, it still needs checks for attributes and nested tags.
 var xmlScalar = &xmlElement{}
 
+// xmlEmptyNumber marks a numeric element until the decoder sees character data.
+var xmlEmptyNumber = &xmlElement{}
+
 // xmlModel supplies the element tree for a registered XML codec.
 type xmlModel interface {
 	xmlRoot() *xmlElement
@@ -34,9 +37,31 @@ type xmlModel interface {
 type xmlElement struct {
 	typ        reflect.Type           // typ identifies the model for typed attribute conversion.
 	children   map[string]*xmlElement // children maps element names to their nested fields.
-	attributes map[string]struct{}    // attributes contains exact XML attribute names.
+	attributes map[string]bool        // attributes maps attribute names to whether they are numeric.
+	single     map[string]bool        // single maps non-list child names to whether they are numeric.
 	properties map[string]xmlProperty // properties maps JSON Pointer tokens to XML fields.
 	required   []string               // required lists the attributes checked by existing CE rules.
+}
+
+// xmlSiblings reuses a name index at each depth.
+// Parent indices distinguish neighboring records without a new allocation for each one.
+type xmlSiblings []map[string]int
+
+// repeated records a singular field and reports whether its parent already supplied it.
+func (seen *xmlSiblings) repeated(depth, parent int, name string) bool {
+	for len(*seen) <= depth {
+		*seen = append(*seen, nil)
+	}
+
+	if (*seen)[depth] == nil {
+		(*seen)[depth] = make(map[string]int)
+	}
+
+	names := (*seen)[depth]
+	last, exists := names[name]
+	names[name] = parent
+
+	return exists && last == parent
 }
 
 // checkXMLDocument checks the entire token stream, including content after the root.
@@ -47,6 +72,7 @@ func (s *validationSource) checkXMLDocument(path string, model xmlModel) ([]lint
 
 	var (
 		stack       []int
+		siblings    xmlSiblings
 		diagnostics []lint.Diagnostic
 		root        string
 	)
@@ -86,8 +112,20 @@ func (s *validationSource) checkXMLDocument(path string, model xmlModel) ([]lint
 
 				fields, known = parent.children[name]
 				if known {
-					if fields == nil && s.strictXML {
-						fields = xmlScalar
+					if s.strictXML {
+						numeric, single := parent.single[name]
+						if single && siblings.repeated(len(stack), stack[len(stack)-1], name) {
+							diagnostics = append(diagnostics, newDiagnostic(
+								CodeValidateDuplicateXMLElement, path,
+								fmt.Sprintf("repeated element <%s> for a single field", name),
+							))
+						}
+
+						if numeric {
+							fields = xmlEmptyNumber
+						} else if fields == nil {
+							fields = xmlScalar
+						}
 					}
 				} else if expected := xmlCaseMismatch(parent.children, name); expected != "" {
 					diagnostics = append(diagnostics, newDiagnostic(
@@ -130,8 +168,20 @@ func (s *validationSource) checkXMLDocument(path string, model xmlModel) ([]lint
 			}
 
 		case xml.EndElement:
-			node := &s.nodes[stack[len(stack)-1]]
-			if node.model == xmlScalar {
+			ref := xmlRef{source: s, index: stack[len(stack)-1]}
+			node := ref.node()
+
+			switch node.model {
+			case xmlEmptyNumber:
+				diagnostics = append(diagnostics, newDiagnostic(
+					CodeValidateEmptyXMLNumber, path,
+					fmt.Sprintf("empty numeric element <%s>", ref.local(ref.name())),
+				))
+				s.locate(diagnostics[len(diagnostics)-1:], node.open)
+
+				node.model = nil
+
+			case xmlScalar:
 				node.model = nil
 			}
 
@@ -146,6 +196,13 @@ func (s *validationSource) checkXMLDocument(path string, model xmlModel) ([]lint
 			}
 
 			if s.strictXML {
+				// Nonempty whitespace already produces a typed conversion error.
+				if len(stack) != 0 && len(element) != 0 {
+					if n := &s.nodes[stack[len(stack)-1]]; n.model == xmlEmptyNumber {
+						n.model = xmlScalar
+					}
+				}
+
 				element = bytes.Trim(element, " \t\r\n")
 			} else {
 				element = bytes.TrimSpace(element)
@@ -228,7 +285,8 @@ func describeXML(t reflect.Type, known map[reflect.Type]*xmlElement) *xmlElement
 	fields := &xmlElement{
 		typ:        t,
 		children:   make(map[string]*xmlElement),
-		attributes: make(map[string]struct{}),
+		attributes: make(map[string]bool),
+		single:     make(map[string]bool),
 		properties: make(map[string]xmlProperty),
 		required:   requiredXMLAttributes(t),
 	}
@@ -248,9 +306,19 @@ func describeXML(t reflect.Type, known map[reflect.Type]*xmlElement) *xmlElement
 			fields.properties[xmlPointerToken(key)] = xmlProperty{name: name, attr: attr, typ: field.Type}
 		}
 
+		typ := field.Type
+		if typ.Kind() == reflect.Pointer {
+			typ = typ.Elem()
+		}
+
+		numeric := typ.Kind() >= reflect.Int && typ.Kind() <= reflect.Float64
 		if attr {
-			fields.attributes[name] = struct{}{}
+			fields.attributes[name] = numeric
 		} else {
+			if typ.Kind() != reflect.Slice {
+				fields.single[name] = numeric
+			}
+
 			fields.children[name] = describeXML(field.Type, known)
 		}
 	}
@@ -309,7 +377,19 @@ func (fields *xmlElement) checkAttributes(path string, element xml.StartElement,
 			continue
 		}
 
-		if _, known := fields.attributes[attr.Name.Local]; known {
+		if numeric, known := fields.attributes[attr.Name.Local]; known {
+			if ref.source.strictXML && numeric && attr.Value == "" &&
+				!slices.Contains(fields.required, attr.Name.Local) {
+				diagnostics = append(diagnostics, newDiagnostic(
+					CodeValidateEmptyXMLNumber, path,
+					fmt.Sprintf(
+						"<%s> has empty numeric attribute @%s",
+						element.Name.Local, attr.Name.Local,
+					),
+				))
+				ref.source.locate(diagnostics[len(diagnostics)-1:], ref.attributeAt(i).name)
+			}
+
 			continue
 		}
 

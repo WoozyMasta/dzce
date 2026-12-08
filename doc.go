@@ -19,7 +19,8 @@ For data in memory, use [Decode] and [Encode] with an explicit [Kind].
 [ValidateContent] checks data in memory.
 Both report parsing errors and rule violations in [AnalysisResult].
 Use [ValidateFileAs] or [ValidateContentAs] to override format detection.
-Enable [ValidationOptions.StrictXML] to report content ignored by the XML model.
+Enable [ValidationOptions.StrictXML] to report unknown fields, unexpected text,
+repeated single elements and empty numbers.
 Enable [ValidationOptions.StrictJSON] to check key spelling,
 duplicates and explicit nulls in typed JSON values.
 

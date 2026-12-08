@@ -119,3 +119,69 @@ func TestStrictXMLFiles(t *testing.T) {
 		t.Fatalf("explicit: %+v, %v", got, err)
 	}
 }
+
+// TestStrictXMLCardinality checks scalar, container and attribute locations in included XML.
+func TestStrictXMLCardinality(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	core := filepath.Join(dir, "core.xml")
+	writeTestFile(t, core, `<economycore><ce><file name="a.xml" type="types"/></ce></economycore>`)
+
+	const input = `<types><type name="A">
+    <nominal>1</nominal><nominal><!-- missing --></nominal>
+    <flags crafted=""/><flags crafted="0"/>
+    <usage name="A"/><usage name="B"/>
+</type><type name="B"><nominal>0</nominal></type></types>`
+
+	writeTestFile(t, filepath.Join(dir, "a.xml"), input)
+
+	options := ValidationOptions{StrictXML: true}
+	ds := options.AnalyzeLintEconomyCoreTree(core)
+
+	if len(ds) != 4 {
+		t.Fatal(ds)
+	}
+
+	checkTreeRange(t, &ds[0], CodeValidateEmptyXMLNumber, "a.xml", "<nominal>")
+	checkTreeRange(t, &ds[1], CodeValidateDuplicateXMLElement, "a.xml", "nominal")
+	checkTreeRange(t, &ds[2], CodeValidateEmptyXMLNumber, "a.xml", "crafted")
+	checkTreeRange(t, &ds[3], CodeValidateDuplicateXMLElement, "a.xml", "flags")
+
+	if got := AnalyzeLintEconomyCoreTree(core); len(got) != 0 {
+		t.Fatal(got)
+	}
+}
+
+// TestStrictXMLNumbers leaves required and malformed values to existing diagnostics.
+func TestStrictXMLNumbers(t *testing.T) {
+	t.Parallel()
+
+	opt := ValidationOptions{StrictXML: true}
+	for _, tc := range []struct {
+		kind  Kind
+		input string
+		code  lint.Code
+	}{
+		{
+			kind:  KindTypes,
+			input: `<types><type name="A"><min/></type></types>`,
+			code:  CodeValidateEmptyXMLNumber,
+		},
+		{
+			kind:  KindTypes,
+			input: `<types><type name="A"><min> </min></type></types>`,
+			code:  CodeParseInvalidXML,
+		},
+		{
+			kind:  KindGlobals,
+			input: `<variables><var name="X" type="" value="1"/></variables>`,
+			code:  CodeValidateEmptyRequiredAttr,
+		},
+	} {
+		got := opt.ValidateContentAs(tc.kind, "input.xml", []byte(tc.input))
+		if len(got.Diagnostics) != 1 || got.Diagnostics[0].Code != codeToken(tc.code) {
+			t.Errorf("%s: %+v", tc.input, got.Diagnostics)
+		}
+	}
+}

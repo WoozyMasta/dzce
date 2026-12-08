@@ -15,20 +15,46 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
-// emptyJSONStrings distinguishes explicit empty strings from omitted fields
-// when both decode to the same Go string. Omitted broadcast times use game defaults.
-func (s *validationSource) emptyJSONStrings() map[string]bool {
-	if !bytes.Contains(s.data, []byte(`""`)) {
+// broadcastPeriods distinguishes explicit empty times from omitted fields.
+//
+// A repeated array replaces its predecessor, even if encoding/json reused
+// the previous slice entries for missing fields in the new records.
+func (s *validationSource) broadcastPeriods(settings *BunkerBroadcastSchedulerSettings) map[string]bool {
+	if settings == nil || len(settings.Periods) == 0 {
 		return nil
 	}
 
-	empty := make(map[string]bool)
+	var (
+		last           sourceSpan
+		repeated       bool
+		empty, pending map[string]bool
+	)
 
+	// walkJSON visits each array after its children.
 	s.walkJSON("", nil, func(path []byte, span sourceSpan) {
-		if string(s.data[span.start:span.end]) == `""` {
-			empty[strings.ToLower(string(path))] = true
+		const periods = "$.schedulersettings.periods"
+
+		key := strings.ToLower(string(path))
+		if key == periods {
+			repeated = last.end != 0
+			last = span
+			empty, pending = pending, nil
+		} else if strings.HasPrefix(key, periods+"[") && string(s.data[span.start:span.end]) == `""` {
+			if pending == nil {
+				pending = make(map[string]bool)
+			}
+
+			pending[key] = true
 		}
 	})
+
+	if repeated {
+		var fresh []BunkerBroadcastPeriod
+
+		if err := json.Unmarshal(s.data[last.start:last.end], &fresh); err == nil {
+			settings.Periods = fresh
+		}
+	}
 
 	return empty
 }

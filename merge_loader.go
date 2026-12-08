@@ -231,12 +231,12 @@ func (loader *economyCoreLoader) loadAndMergeInclude(path string, kind Kind) err
 		return fmt.Errorf("read include %q: %w", path, err)
 	}
 
-	value, err := Decode(kind, raw)
+	result := loader.result
+
+	value, err := decodeInclude(kind, raw, result.Values[kind])
 	if err != nil {
 		return loader.documentError(kind, raw, fmt.Errorf("decode include %q as %q: %w", path, kind, err))
 	}
-
-	result := loader.result
 
 	merged, err := mergeKindValue(kind, result.Values[kind], value)
 	if err != nil {
@@ -254,6 +254,18 @@ func (loader *economyCoreLoader) loadAndMergeInclude(path string, kind Kind) err
 	})
 
 	return nil
+}
+
+// decodeInclude seeds only weather switches. Present sections still replace whole branches.
+func decodeInclude(kind Kind, raw []byte, current any) (any, error) {
+	if previous, ok := current.(*WeatherFile); kind == KindWeather && ok && previous != nil {
+		return decodeXMLWithDefaults(raw, WeatherFile{
+			Reset:  previous.Reset,
+			Enable: previous.Enable,
+		})
+	}
+
+	return Decode(kind, raw)
 }
 
 // documentError keeps ordinary loader errors independent of the file buffer.

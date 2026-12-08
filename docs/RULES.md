@@ -5,7 +5,7 @@
 
 This document contains the current registry of lint rules.
 
-Total rules: 50.
+Total rules: 52.
 
 ## dzce
 
@@ -392,8 +392,8 @@ Economycore bool default is invalid
 
 Economycore default is out of range
 
-> A numeric default in `cfgeconomycore.xml` is outside expected CE limits.
-> This may lead to unstable CE behavior.
+> A known numeric default in `cfgeconomycore.xml` is malformed, non-finite or
+> outside expected CE limits.
 
 | Field | Value |
 | --- | --- |
@@ -580,6 +580,8 @@ Codes:
 [DZCE2014](#dzce2014),
 [DZCE2015](#dzce2015),
 [DZCE2016](#dzce2016),
+[DZCE2017](#dzce2017),
+[DZCE2018](#dzce2018),
 
 #### `DZCE2001`
 
@@ -797,6 +799,34 @@ Unexpected JSON null
 | Field | Value |
 | --- | --- |
 | Rule ID | `dzce.validate.json-null` |
+| Scope | `validate` |
+| Severity | `error` |
+| Enabled | `true` (implicit) |
+
+#### `DZCE2017`
+
+Repeated XML element
+
+> Strict XML validation found multiple occurrences of a single field. Combine
+> them into one element to avoid implicit replacement or merging.
+
+| Field | Value |
+| --- | --- |
+| Rule ID | `dzce.validate.duplicate-xml-element` |
+| Scope | `validate` |
+| Severity | `error` |
+| Enabled | `true` (implicit) |
+
+#### `DZCE2018`
+
+Empty XML number
+
+> Strict XML validation found an empty numeric field. Supply a number or omit
+> the optional field.
+
+| Field | Value |
+| --- | --- |
+| Rule ID | `dzce.validate.empty-xml-number` |
 | Scope | `validate` |
 | Severity | `error` |
 | Enabled | `true` (implicit) |

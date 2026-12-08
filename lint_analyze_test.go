@@ -1027,6 +1027,34 @@ func TestAnalyzeLintContentRandomPresetChance(t *testing.T) {
 	}
 }
 
+// TestNumericDefaults distinguishes malformed numbers
+// from unknown defaults and empty required attributes.
+func TestNumericDefaults(t *testing.T) {
+	t.Parallel()
+
+	const input = `<economycore><defaults>
+    <default name="backup_count" value="abc"/>
+    <default name="dyn_smin" value="1e999"/>
+    <default name="dyn_smax" value="2"/>
+    <default name="mod_setting" value="custom"/>
+    <default name="dyn_radius" value=""/>
+</defaults></economycore>`
+
+	ds := analyzeLintDiagnostics("cfgeconomycore.xml", []byte(input))
+
+	if len(ds) != 3 || countCode(ds, CodeValidateEmptyRequiredAttr) != 1 {
+		t.Fatal(ds)
+	}
+
+	for i, want := range []string{"abc", "1e999"} {
+		d := ds[i]
+		if d.Code != codeToken(CodeEconomyCoreDefaultOutOfRange) ||
+			input[d.Start.Offset:d.End.Offset] != want {
+			t.Fatal(d)
+		}
+	}
+}
+
 // analyzeLintDiagnostics keeps individual rule tests focused on finding contents.
 func analyzeLintDiagnostics(path string, data []byte) []lint.Diagnostic {
 	return AnalyzeLintContent(path, data).Diagnostics

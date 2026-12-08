@@ -179,8 +179,8 @@ type AnalysisResult struct {
 // ValidationOptions configures single-document and economy core tree checks.
 // The zero value uses the same rules as the package-level validation functions.
 type ValidationOptions struct {
-	// StrictXML reports unknown elements, unknown attributes and unexpected
-	// text in modeled containers as errors. It has no effect on other formats.
+	// StrictXML reports unknown elements and attributes, unexpected container text,
+	// repeated single fields and empty numeric values in XML.
 	StrictXML bool `json:"strictXML,omitempty"`
 
 	// StrictJSON reports unknown, miscapitalized and repeated keys,
@@ -1247,8 +1247,17 @@ func (s *validationSource) analyzeEconomyCoreFile(path string, file *EconomyCore
 
 		seen[nameKey] = struct{}{}
 
-		number, ok := parseEconomyCoreNumericDefault(nameKey, value)
-		if !ok {
+		if !isEconomyCoreNumericDefault(nameKey) || strings.TrimSpace(value) == "" {
+			continue
+		}
+
+		number, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+		if err != nil || !isFiniteFloat64(number) {
+			diagnostics = append(diagnostics, row.diagnostic("@value",
+				CodeEconomyCoreDefaultOutOfRange, path,
+				fmt.Sprintf("%s=%q must be a finite number", nameKey, value),
+			))
+
 			continue
 		}
 
@@ -1267,8 +1276,8 @@ func (s *validationSource) analyzeEconomyCoreFile(path string, file *EconomyCore
 	return diagnostics
 }
 
-// parseEconomyCoreNumericDefault parses known numeric defaults as float64.
-func parseEconomyCoreNumericDefault(nameKey string, value string) (float64, bool) {
+// isEconomyCoreNumericDefault leaves unknown and mod-defined defaults untyped.
+func isEconomyCoreNumericDefault(nameKey string) bool {
 	switch nameKey {
 	case economyCoreDefaultBackupPeriod,
 		economyCoreDefaultBackupCount,
@@ -1278,16 +1287,11 @@ func parseEconomyCoreNumericDefault(nameKey string, value string) (float64, bool
 		economyCoreDefaultDynSMax,
 		economyCoreDefaultDynDMin,
 		economyCoreDefaultDynDMax:
+		return true
+
 	default:
-		return 0, false
+		return false
 	}
-
-	parsed, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
-	if err != nil {
-		return 0, false
-	}
-
-	return parsed, true
 }
 
 // checkEconomyCoreDefaultRange validates one numeric default against baseline.
@@ -1296,16 +1300,6 @@ func (r xmlRef) checkEconomyCoreDefaultRange(
 	nameKey string,
 	value float64,
 ) []lint.Diagnostic {
-	if !isFiniteFloat64(value) {
-		return []lint.Diagnostic{
-			r.diagnostic("@value",
-				CodeEconomyCoreDefaultOutOfRange,
-				path,
-				fmt.Sprintf("%s=%v must be finite", nameKey, value),
-			),
-		}
-	}
-
 	switch nameKey {
 	case economyCoreDefaultBackupPeriod:
 		if value < 15 {

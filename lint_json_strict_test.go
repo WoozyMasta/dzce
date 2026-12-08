@@ -146,3 +146,34 @@ func TestStrictJSONDecodeErrors(t *testing.T) {
 		}
 	}
 }
+
+// TestBroadcastRepeatedPeriods checks presence against the effective schedule.
+func TestBroadcastRepeatedPeriods(t *testing.T) {
+	t.Parallel()
+
+	const input = `{"schedulerSettings":{"periods":[{"startTime":"","endTime":"9999"}],"Periods":[{}]}}`
+
+	result := ValidateContentAs(KindBunkerBroadcast, "x.json", []byte(input))
+
+	if len(result.Diagnostics) != 0 {
+		t.Fatal(result.Diagnostics)
+	}
+
+	opt := ValidationOptions{StrictJSON: true}
+	strict := opt.ValidateContentAs(KindBunkerBroadcast, "x.json", []byte(input))
+
+	if len(strict.Diagnostics) != 1 ||
+		strict.Diagnostics[0].Code != codeToken(CodeValidateDuplicateJSONKey) {
+		t.Fatal(strict.Diagnostics)
+	}
+
+	const latest = `{"schedulerSettings":{"periods":[{"startTime":"9999"}],"periods":[{"startTime":"9999"}]}}`
+
+	got := ValidateContentAs(KindBunkerBroadcast, "x.json", []byte(latest))
+
+	if len(got.Diagnostics) != 1 ||
+		got.Diagnostics[0].Code != codeToken(CodeValidateBroadcastTime) ||
+		got.Diagnostics[0].Start.Offset != strings.LastIndex(latest, `"9999"`) {
+		t.Fatal(got.Diagnostics)
+	}
+}

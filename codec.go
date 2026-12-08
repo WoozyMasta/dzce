@@ -810,9 +810,14 @@ func (e *xmlDecodeError) Unwrap() error { return e.err }
 
 // decodeXML decodes XML payload into type T.
 func decodeXML[T any](data []byte) (*T, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
-
 	var value T
+
+	return decodeXMLWithDefaults(data, value)
+}
+
+// decodeXMLWithDefaults retains initial values for omitted XML fields.
+func decodeXMLWithDefaults[T any](data []byte, value T) (*T, error) {
+	decoder := xml.NewDecoder(bytes.NewReader(data))
 
 	if err := decoder.Decode(&value); err != nil {
 		return nil, &xmlDecodeError{err: err, offset: int(decoder.InputOffset())}

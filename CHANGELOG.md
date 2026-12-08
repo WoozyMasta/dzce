@@ -22,7 +22,8 @@ and this project adheres to [Semantic Versioning][].
   miscapitalized and repeated keys and explicit nulls in typed values.
 * Add opt-in strict XML validation for individual documents
   and economy core trees, including unknown elements,
-  unknown attributes and unexpected text in containers.
+  unknown attributes, unexpected text in containers,
+  repeated single elements and empty numbers.
 * Add `PatchXML` to edit scalar fields and insert or remove array records
   by JSON Pointer while preserving comments, formatting and unknown elements.
 * Preserve `carDecayMultiplier` and `motorbikeDecayMultiplier`
@@ -67,6 +68,11 @@ and this project adheres to [Semantic Versioning][].
 
 ### Fixed
 
+* Discard all changes from a conflicting globals include
+  and preserve omitted weather switches in relaxed merges.
+  Index type overrides by exact name while preserving first-match behavior.
+* Report malformed numeric economy core defaults
+  and ignore empty broadcast times from superseded JSON schedules.
 * Reject CEProject templates that would lose active map flags on restore.
   Resolve mixed-case TGA extensions
   and reject ambiguous masks and conflicting output names.
