@@ -149,16 +149,18 @@ func (s *validationSource) checkXMLDocument(path string, model xmlModel) ([]lint
 			// Unknown subtrees still need XML syntax checks, but no CE field checks.
 			stack = append(stack, ref.index)
 
-			clear(seen)
+			if len(element.Attr) > 1 {
+				clear(seen)
 
-			for i, attr := range element.Attr {
-				if _, exists := seen[attr.Name]; exists {
-					s.token = ref.attributeAt(i).name
+				for i, attr := range element.Attr {
+					if _, exists := seen[attr.Name]; exists {
+						s.token = ref.attributeAt(i).name
 
-					return diagnostics, fmt.Errorf("<%s> has duplicate attribute @%s", name, attr.Name.Local)
+						return diagnostics, fmt.Errorf("<%s> has duplicate attribute @%s", name, attr.Name.Local)
+					}
+
+					seen[attr.Name] = struct{}{}
 				}
-
-				seen[attr.Name] = struct{}{}
 			}
 
 			if fields != nil {

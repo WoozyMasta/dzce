@@ -541,7 +541,7 @@ func (r xmlRef) checkTypeQuantity(
 	quantityMin *int,
 	quantityMax *int,
 ) []lint.Diagnostic {
-	diagnostics := make([]lint.Diagnostic, 0, 2)
+	var diagnostics []lint.Diagnostic
 
 	if quantityMin != nil && !isValidQuantityValue(*quantityMin) {
 		diagnostics = append(diagnostics, r.diagnostic("quantmin",

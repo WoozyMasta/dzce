@@ -24,8 +24,9 @@ and this project adheres to [Semantic Versioning][].
   and economy core trees, including unknown elements,
   unknown attributes, unexpected text in containers,
   repeated single elements and empty numbers.
-* Add `PatchXML` to edit scalar fields and insert or remove array records
-  by JSON Pointer while preserving comments, formatting and unknown elements.
+* Add `PatchXML` to edit scalar fields, including empty elements,
+  and insert or remove objects and array records by JSON Pointer
+  while preserving comments, formatting and unknown elements.
 * Preserve `carDecayMultiplier` and `motorbikeDecayMultiplier`
   in gameplay vehicle settings, including explicit zero values.
 * Test available mission files and seasonal overlays
@@ -68,6 +69,8 @@ and this project adheres to [Semantic Versioning][].
 
 ### Fixed
 
+* Report both conflicting edit paths for grouped XML insertions.
+  Reject unpaired UTF-16 surrogates in JSON records before XML encoding.
 * Discard all changes from a conflicting globals include
   and preserve omitted weather switches in relaxed merges.
   Index type overrides by exact name while preserving first-match behavior.

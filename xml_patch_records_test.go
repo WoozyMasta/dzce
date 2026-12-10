@@ -102,6 +102,10 @@ func TestXMLRecordValues(t *testing.T) {
 		`{"nominal":"3"}`,
 		`{"nominal":null}`,
 		`{"name":"\u0000"}`,
+		`{"name":"\ud800"}`,
+		`{"name":"\uDC00"}`,
+		`{"name":"\uD800\uD800"}`,
+		`{"usage":[{"name":"\udfff"}]}`,
 		`{"usage":[null]}`,
 		`{"flags":{"unknown":1}}`,
 		`{"usage":[{"name":"X","extension":"Y"}]}`,
@@ -143,7 +147,8 @@ func TestXMLRecordConflicts(t *testing.T) {
 		{Op: XMLAdd, Path: "/type/0/usage/-", Record: json.RawMessage(`{"name":"Town"}`)},
 	} {
 		got, err := PatchXML(KindTypes, []byte(input), other, remove)
-		if got != nil || !errors.Is(err, ErrXMLPatchConflict) {
+		if got != nil || !errors.Is(err, ErrXMLPatchConflict) ||
+			!strings.Contains(err.Error(), other.Path) || !strings.Contains(err.Error(), `"/type/0"`) {
 			t.Errorf("%s: got %s, %v", other.Path, got, err)
 		}
 	}
@@ -225,5 +230,100 @@ func TestXMLRecordEmptyParent(t *testing.T) {
 	got, err := PatchXML(KindTypes, []byte("<types>\r\n</types>"), add)
 	if err != nil || string(got) != want {
 		t.Fatalf("got %q, %v", got, err)
+	}
+}
+
+// TestXMLRecordUnicode preserves valid pairs, literal escapes and explicit replacement characters.
+func TestXMLRecordUnicode(t *testing.T) {
+	t.Parallel()
+
+	raw := json.RawMessage(`{"name":"\uD83C\udf0d \\ud800 \ufffd"}`)
+	got, err := PatchXML(KindTypes, []byte("<types/>"), XMLEdit{
+		Op:     XMLAdd,
+		Path:   "/type/-",
+		Record: raw,
+	})
+
+	if err != nil || !bytes.Contains(got, []byte(`🌍 \ud800 �`)) {
+		t.Fatalf("got %s, %v", got, err)
+	}
+}
+
+// TestXMLObjectField edits a singular object through its own pointer.
+func TestXMLObjectField(t *testing.T) {
+	t.Parallel()
+
+	const (
+		input = `<types><type name="A"><!-- keep --></type></types>`
+		match = `<types><type name="A"><!-- keep --><flags crafted="0" deloot="1"></flags></type></types>`
+	)
+
+	add := XMLEdit{
+		Op:     XMLAdd,
+		Path:   "/type/0/flags",
+		Record: json.RawMessage(`{"crafted":0,"deloot":1}`),
+	}
+	remove := XMLEdit{
+		Op:   XMLRemove,
+		Path: add.Path,
+	}
+	got, err := PatchXML(KindTypes, []byte(input), add)
+
+	if err != nil || string(got) != match {
+		t.Fatalf("got %s, %v", got, err)
+	}
+
+	if _, err := PatchXML(
+		KindTypes, got, add,
+	); !errors.Is(err, ErrXMLPatchConflict) {
+		t.Fatal(err)
+	}
+
+	restored, err := PatchXML(KindTypes, got, remove)
+	if err != nil || string(restored) != input {
+		t.Fatalf("got %s, %v", restored, err)
+	}
+
+	for _, body := range []string{
+		`<flags mod="1"/>`, `<flags><!-- keep --></flags>`, `<flags/><flags/>`,
+	} {
+		data := []byte("<types><type>" + body + "</type></types>")
+		if _, err := PatchXML(
+			KindTypes, data, remove,
+		); !errors.Is(err, ErrXMLPatchConflict) {
+			t.Errorf("%s: %v", body, err)
+		}
+	}
+}
+
+// TestXMLObjectTree checks nested records, expansion and protection of existing parents.
+func TestXMLObjectTree(t *testing.T) {
+	t.Parallel()
+
+	const (
+		input = `<economycore/>`
+		match = `<economycore><defaults><default name="dyn_radius" value="30"></default></defaults></economycore>`
+	)
+
+	add := XMLEdit{
+		Op:     XMLAdd,
+		Path:   "/defaults",
+		Record: json.RawMessage(`{"default":[{"name":"dyn_radius","value":"30"}]}`),
+	}
+	got, err := PatchXML(KindEconomyCore, []byte(input), add)
+
+	if err != nil || string(got) != match {
+		t.Fatalf("got %s, %v", got, err)
+	}
+
+	for _, raw := range []string{
+		`{"default":[{"bad":1}]}`, `null`, `[]`, `{"default":null}`,
+	} {
+		add.Record = json.RawMessage(raw)
+		if out, err := PatchXML(
+			KindEconomyCore, []byte(input), add,
+		); out != nil || !errors.Is(err, ErrXMLPatchValue) {
+			t.Errorf("accepted %s: %s, %v", raw, out, err)
+		}
 	}
 }

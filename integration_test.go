@@ -35,7 +35,7 @@ type missionXMLNode struct {
 	children []*missionXMLNode
 }
 
-// TestRealMissionPatchXML checks a scalar edit against the original catalog bytes.
+// TestRealMissionPatchXML checks scalar and record edits against the original catalog bytes.
 func TestRealMissionPatchXML(t *testing.T) {
 	for _, root := range missionRoots(t) {
 		t.Run(filepath.Base(root), func(t *testing.T) {
@@ -54,6 +54,8 @@ func TestRealMissionPatchXML(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+
+			checkCatalogEdits(t, data, catalog)
 
 			for i := range catalog.Types {
 				nominal := catalog.Types[i].Nominal
@@ -210,6 +212,52 @@ func TestRealMissionAreaFlagsModelCoverage(t *testing.T) {
 				t.Fatalf("round-trip changed decoded data in %s", path)
 			}
 		})
+	}
+}
+
+// checkCatalogEdits requires byte-identical restoration after adding and removing records.
+func checkCatalogEdits(t *testing.T, data []byte, catalog *TypesFile) {
+	t.Helper()
+
+	for i := range catalog.Types {
+		if len(catalog.Types[i].Usages) == 0 {
+			continue
+		}
+
+		prefix := fmt.Sprintf("/type/%d/usage/", i)
+		add := XMLEdit{Op: XMLAdd, Path: prefix + "-", Record: json.RawMessage(`{"name":"TestUsage"}`)}
+		remove := XMLEdit{Op: XMLRemove, Path: prefix + strconv.Itoa(len(catalog.Types[i].Usages))}
+		checkRecordRoundTrip(t, data, add, remove)
+
+		break
+	}
+
+	add := XMLEdit{Op: XMLAdd, Path: "/type/-", Record: json.RawMessage(`{"name":"TestType","nominal":1}`)}
+	remove := XMLEdit{Op: XMLRemove, Path: "/type/" + strconv.Itoa(len(catalog.Types))}
+	// The Halloween Enoch catalog contains a stray character between records.
+	if bytes.Contains(data, []byte("</type>¨")) {
+		if got, err := PatchXML(KindTypes, data, add); got != nil || !errors.Is(err, ErrXMLPatchConflict) {
+			t.Fatalf("expected mixed content conflict, got %v", err)
+		}
+
+		return
+	}
+
+	checkRecordRoundTrip(t, data, add, remove)
+}
+
+// checkRecordRoundTrip resolves the removal against the newly patched document.
+func checkRecordRoundTrip(t *testing.T, data []byte, add, remove XMLEdit) {
+	t.Helper()
+
+	patched, err := PatchXML(KindTypes, data, add)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := PatchXML(KindTypes, patched, remove)
+	if err != nil || !bytes.Equal(got, data) {
+		t.Fatalf("round trip at %s changed the catalog: %v", add.Path, err)
 	}
 }
 

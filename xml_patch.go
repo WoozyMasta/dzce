@@ -20,16 +20,16 @@ import (
 const (
 	// XMLReplace updates an existing scalar value. It is the default operation.
 	XMLReplace XMLPatchOp = "replace"
-	// XMLAdd inserts an absent scalar field or an array record.
+	// XMLAdd inserts a missing field or an array record.
 	XMLAdd XMLPatchOp = "add"
-	// XMLRemove deletes an existing scalar field or array record.
+	// XMLRemove deletes an existing field or array record.
 	XMLRemove XMLPatchOp = "remove"
 )
 
 // XMLPatchOp selects how an edit changes a model field.
 type XMLPatchOp string
 
-// XMLEdit addresses a scalar field or an array record through the CE model.
+// XMLEdit addresses a scalar field, object or array record through the CE model.
 type XMLEdit struct {
 	// Path is a JSON Pointer using JSON field names and zero-based array indices.
 	Path string `json:"path"`
@@ -40,7 +40,7 @@ type XMLEdit struct {
 	// Op defaults to [XMLReplace]. [XMLRemove] requires an empty Value.
 	Op XMLPatchOp `json:"op,omitempty"`
 
-	// Record is a JSON object for [XMLAdd] at an array index or "-". Leave Value empty.
+	// Record is a JSON object for [XMLAdd] at a missing object, array index or "-". Leave Value empty.
 	Record json.RawMessage `json:"record,omitempty"`
 }
 
@@ -54,7 +54,7 @@ type xmlProperty struct {
 // xmlPatchTarget identifies a field on an original parent, optionally with a terminal array index.
 type xmlPatchTarget struct {
 	parent xmlRef      // parent contains the field before any edit.
-	index  string      // index is empty for scalar fields.
+	index  string      // index is empty for scalar fields and singular objects.
 	field  xmlProperty // field supplies the XML name and Go type.
 }
 
@@ -75,8 +75,10 @@ type xmlReplacement struct {
 }
 
 // PatchXML applies all edits to the same original document and returns an independent copy.
+//
 // On failure it returns nil and leaves data unchanged.
 // Scalar fields support replacement, addition and removal.
+// Singular objects support addition with Record and removal.
 // Array records support insertion before an original index,
 // append at "-" or the original length, and removal.
 // Multiple appends at "-" retain request order. All parents must already exist.
@@ -137,7 +139,8 @@ func planXMLEdits(root xmlRef, edits []XMLEdit) ([]xmlReplacement, error) {
 			return nil, fmt.Errorf("patch %q: %w", edit.Path, err)
 		}
 
-		if target.index != "" {
+		parent, field := target.parent, target.field
+		if target.index != "" || !field.attr && parent.node().model.children[field.name] != nil {
 			change, err := lists.editRecord(target, edit, additions)
 			if err != nil {
 				return nil, fmt.Errorf("patch %q: %w", edit.Path, err)
@@ -154,9 +157,8 @@ func planXMLEdits(root xmlRef, edits []XMLEdit) ([]xmlReplacement, error) {
 			return nil, fmt.Errorf("patch %q: %w", edit.Path, ErrXMLPatchValue)
 		}
 
-		parent, field := target.parent, target.field
 		if edit.Op == XMLAdd {
-			if err := additions.group(parent).add(parent, field, edit); err != nil {
+			if err := additions.group(parent, edit.Path).add(parent, field, edit); err != nil {
 				return nil, fmt.Errorf("add %q: %w", edit.Path, err)
 			}
 
@@ -205,7 +207,7 @@ func (lists xmlLists) resolve(row xmlRef, pointer string) (xmlPatchTarget, error
 
 		tokens = tokens[1:]
 		if len(tokens) == 0 {
-			if field.typ.Kind() == reflect.Slice || model.children[field.name] != nil && !field.attr {
+			if field.typ.Kind() == reflect.Slice {
 				return xmlPatchTarget{}, ErrXMLPatchPath
 			}
 
@@ -368,8 +370,12 @@ func (r xmlRef) patchAttribute(name string, edit XMLEdit) (xmlReplacement, error
 // Diagnostic fallback ranges may cover entire tags and must never be used for writes.
 func (r xmlRef) patchText(edit XMLEdit) (xmlReplacement, error) {
 	node := r.node()
-	if node.model != nil || node.text.end == 0 {
+	if node.model != nil {
 		return xmlReplacement{}, ErrXMLPatchPath
+	}
+
+	if node.text.end == 0 {
+		return r.patchEmptyText(edit)
 	}
 
 	span, ok := r.scalar()
@@ -384,6 +390,43 @@ func (r xmlRef) patchText(edit XMLEdit) (xmlReplacement, error) {
 	span.end = span.start + len(content)
 
 	return edit.replacement(span, cdata)
+}
+
+// patchEmptyText fills a blank leaf. Only a single CDATA wrapper may contain markup.
+func (r xmlRef) patchEmptyText(edit XMLEdit) (xmlReplacement, error) {
+	node := r.node()
+	data := r.source.data
+
+	if node.open.end == node.end {
+		change, err := edit.replacement(sourceSpan{}, false)
+		if err != nil {
+			return xmlReplacement{}, err
+		}
+
+		name := r.name()
+		change.span = sourceSpan{start: skipXMLSpaceBack(data, node.end-2), end: node.end}
+		change.value = ">" + change.value + "</" + string(data[name.start:name.end]) + ">"
+
+		return change, nil
+	}
+
+	body := data[node.open.end:node.end]
+	body = body[:bytes.LastIndexByte(body, '<')]
+	span := sourceSpan{start: node.open.end, end: node.open.end + len(body)}
+
+	if len(bytes.TrimSpace(body)) == 0 {
+		return edit.replacement(span, false)
+	}
+
+	trimmed := bytes.Trim(body, " \t\r\n")
+	if !bytes.HasPrefix(trimmed, []byte("<![CDATA[")) || bytes.Index(trimmed, []byte("]]>")) != len(trimmed)-3 {
+		return xmlReplacement{}, ErrXMLPatchConflict
+	}
+
+	span.start += bytes.Index(body, trimmed)
+	span.end = span.start + len(trimmed)
+
+	return edit.replacement(r.source.xmlTextSpan(span), true)
 }
 
 // validXMLValue rejects characters that encoding/xml would silently replace with U+FFFD.
@@ -432,7 +475,7 @@ func applyXMLReplacements(data []byte, changes []xmlReplacement) ([]byte, error)
 		return cmp.Compare(a.span.start, b.span.start)
 	})
 
-	out := make([]byte, 0, len(data))
+	size := len(data)
 	pos := 0
 
 	for i, change := range changes {
@@ -440,6 +483,14 @@ func applyXMLReplacements(data []byte, changes []xmlReplacement) ([]byte, error)
 			return nil, fmt.Errorf("%w: %q and %q", ErrXMLPatchConflict, changes[i-1].path, change.path)
 		}
 
+		size += len(change.value) - (change.span.end - change.span.start)
+		pos = change.span.end
+	}
+
+	out := make([]byte, 0, size)
+	pos = 0
+
+	for _, change := range changes {
 		out = append(out, data[pos:change.span.start]...)
 		out = append(out, change.value...)
 		pos = change.span.end

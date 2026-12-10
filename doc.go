@@ -11,7 +11,7 @@ mission files.
 [LoadFile] and [SaveFile] detect the format from the file path.
 Use [LoadFileAs] to specify the format for a custom filename.
 For data in memory, use [Decode] and [Encode] with an explicit [Kind].
-[PatchXML] edits fields and array records while preserving comments and formatting.
+[PatchXML] edits fields, objects and array records while preserving comments and formatting.
 
 # Validation
 

@@ -14,15 +14,16 @@ type xmlInsertions map[xmlRef]*xmlAdditions
 
 // xmlAdditions preserves request order within the attributes and children of one parent.
 type xmlAdditions struct {
+	path     string   // path identifies the first request in a conflicting group.
 	attrs    []string // attrs includes the separator before each new attribute.
 	children []string // children contains complete scalar elements and records.
 }
 
 // group keeps one expansion per self-closing parent.
-func (insertions xmlInsertions) group(parent xmlRef) *xmlAdditions {
+func (insertions xmlInsertions) group(parent xmlRef, path string) *xmlAdditions {
 	group := insertions[parent]
 	if group == nil {
-		group = &xmlAdditions{}
+		group = &xmlAdditions{path: path}
 		insertions[parent] = group
 	}
 
@@ -102,6 +103,7 @@ func (group *xmlAdditions) appendChanges(changes []xmlReplacement, parent xmlRef
 		value := attrs + ">" + body + "</" + string(data[name.start:name.end]) + ">"
 
 		return append(changes, xmlReplacement{
+			path:  group.path,
 			span:  sourceSpan{start: attrPos, end: node.end},
 			value: value,
 		})
@@ -109,6 +111,7 @@ func (group *xmlAdditions) appendChanges(changes []xmlReplacement, parent xmlRef
 
 	if attrs != "" {
 		changes = append(changes, xmlReplacement{
+			path:  group.path,
 			span:  sourceSpan{start: attrPos, end: attrPos},
 			value: attrs,
 		})
@@ -117,6 +120,7 @@ func (group *xmlAdditions) appendChanges(changes []xmlReplacement, parent xmlRef
 	if len(group.children) != 0 {
 		pos, separator := parent.childInsertion()
 		changes = append(changes, xmlReplacement{
+			path:  group.path,
 			span:  sourceSpan{start: pos, end: pos},
 			value: separator + strings.Join(group.children, separator),
 		})

@@ -159,7 +159,7 @@ func TestPatchXMLAtomic(t *testing.T) {
 		{`<flags crafted="0" x:crafted="1"/>`, "flags/crafted", "1", ErrXMLPatchConflict},
 		{`<nominal>1<!--split-->2</nominal>`, "nominal", "4", ErrXMLPatchConflict},
 		{`<nominal>1<unknown/></nominal>`, "nominal", "3", ErrXMLPatchConflict},
-		{`<nominal/>`, "nominal", "3", ErrXMLPatchPath},
+		{`<nominal><!--keep--></nominal>`, "nominal", "3", ErrXMLPatchConflict},
 		{`<flags/>`, "flags/crafted", "1", ErrXMLPatchPath},
 		{`<nominal>1</nominal>`, "nominal", "abc", ErrXMLPatchValue},
 		{`<nominal>1</nominal>`, "nominal", "", ErrXMLPatchValue},
@@ -208,5 +208,33 @@ func TestPatchXMLDocument(t *testing.T) {
 	_, err = PatchXML(KindWeather, []byte(`<weather enable="1"/>`), XMLEdit{Path: "/enable", Value: "bad"})
 	if !errors.Is(err, ErrXMLPatchValue) || !strings.Contains(err.Error(), "bad") {
 		t.Fatalf("expected invalid toggle, got %v", err)
+	}
+}
+
+// TestPatchEmptyScalar fills empty leaves without replacing attributes or namespace prefixes.
+func TestPatchEmptyScalar(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct{ input, want string }{
+		{`<nominal/>`, `<nominal>3</nominal>`},
+		{`<x:nominal note='x' />`, `<x:nominal note='x'>3</x:nominal>`},
+		{`<nominal></nominal>`, `<nominal>3</nominal>`},
+		{`<nominal>  </nominal>`, `<nominal>3</nominal>`},
+		{`<nominal><![CDATA[]]></nominal>`, `<nominal><![CDATA[3]]></nominal>`},
+	} {
+		const (
+			before = `<types xmlns:x="urn:x"><type name="A">`
+			after  = `</type></types>`
+		)
+
+		got, err := PatchXML(
+			KindTypes,
+			[]byte(before+tc.input+after),
+			XMLEdit{Path: "/type/0/nominal", Value: "3"},
+		)
+
+		if err != nil || string(got) != before+tc.want+after {
+			t.Errorf("%s: got %s, %v", tc.input, got, err)
+		}
 	}
 }
