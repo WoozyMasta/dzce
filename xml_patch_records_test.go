@@ -41,12 +41,12 @@ func TestXMLRecordBatch(t *testing.T) {
 	record := json.RawMessage(
 		`{"name":"X & Y","nominal":0,"flags":{"crafted":0},"usage":[{"name":"Town"}]}`,
 	)
-	got, err := PatchXML(KindTypes, data,
-		XMLEdit{Op: XMLRemove, Path: "/type/2"},
-		XMLEdit{Op: XMLAdd, Path: "/type/0", Record: record},
-		XMLEdit{Path: "/type/0/nominal", Value: "9"},
-		XMLEdit{Op: XMLAdd, Path: "/type/-", Record: json.RawMessage(`{"name":"D"}`)},
-		XMLEdit{Op: XMLAdd, Path: "/type/-", Record: json.RawMessage(`{"name":"E"}`)},
+	got, err := patchDocument(KindTypes, data,
+		Edit{Op: Remove, Path: "/type/2"},
+		Edit{Op: Add, Path: "/type/0", Value: record},
+		Edit{Path: "/type/0/nominal", Value: quoted("9")},
+		Edit{Op: Add, Path: "/type/-", Value: json.RawMessage(`{"name":"D"}`)},
+		Edit{Op: Add, Path: "/type/-", Value: json.RawMessage(`{"name":"E"}`)},
 	)
 
 	if err != nil || string(got) != want || !bytes.Equal(data, original) {
@@ -64,10 +64,10 @@ func TestXMLNestedRecord(t *testing.T) {
   <type name="B"><usage name="X"/></type>
 </types>`
 		edits = `[
-			{"op":"add","path":"/type/0/usage/-","record":{"name":"Town"}},
-			{"op":"add","path":"/type/0/tag/0","record":{"name":"Food"}},
+			{"op":"add","path":"/type/0/usage/-","value":{"name":"Town"}},
+			{"op":"add","path":"/type/0/tag/0","value":{"name":"Food"}},
 			{"op":"add","path":"/type/0/min","value":"1"},
-			{"op":"add","path":"/type/1/usage/1","record":{"name":"A\u003cB"}},
+			{"op":"add","path":"/type/1/usage/1","value":{"name":"A\u003cB"}},
 			{"op":"remove","path":"/type/1/usage/0"}
 		]`
 		want = `<types>
@@ -76,13 +76,13 @@ func TestXMLNestedRecord(t *testing.T) {
 </types>`
 	)
 
-	var batch []XMLEdit
+	var batch []Edit
 
 	if err := json.Unmarshal([]byte(edits), &batch); err != nil {
 		t.Fatal(err)
 	}
 
-	got, err := PatchXML(KindTypes, []byte(input), batch...)
+	got, err := patchDocument(KindTypes, []byte(input), batch...)
 	if err != nil || string(got) != want {
 		t.Fatalf("got %s, %v", got, err)
 	}
@@ -110,9 +110,9 @@ func TestXMLRecordValues(t *testing.T) {
 		`{"flags":{"unknown":1}}`,
 		`{"usage":[{"name":"X","extension":"Y"}]}`,
 	} {
-		got, err := PatchXML(KindTypes, []byte("<types/>"),
-			XMLEdit{Op: XMLAdd, Path: "/type/-", Record: json.RawMessage(raw)})
-		if got != nil || !errors.Is(err, ErrXMLPatchValue) {
+		got, err := patchDocument(KindTypes, []byte("<types/>"),
+			Edit{Op: Add, Path: "/type/-", Value: json.RawMessage(raw)})
+		if got != nil || !errors.Is(err, ErrPatchValue) {
 			t.Errorf("%s: got %s, %v", raw, got, err)
 		}
 	}
@@ -128,48 +128,48 @@ func TestXMLRecordConflicts(t *testing.T) {
 		`<type><usage name="A"><ext/></usage></type>`, `<type><x:min>2</x:min></type>`,
 	} {
 		input := "<types>" + row + "</types>"
-		got, err := PatchXML(
-			KindTypes, []byte(input), XMLEdit{Op: XMLRemove, Path: "/type/0"},
+		got, err := patchDocument(
+			KindTypes, []byte(input), Edit{Op: Remove, Path: "/type/0"},
 		)
 
-		if got != nil || !errors.Is(err, ErrXMLPatchConflict) {
+		if got != nil || !errors.Is(err, ErrPatchConflict) {
 			t.Errorf("%s: got %s, %v", row, got, err)
 		}
 	}
 
 	const input = `<types><type name="A"/></types>`
 
-	remove := XMLEdit{Op: XMLRemove, Path: "/type/0"}
+	remove := Edit{Op: Remove, Path: "/type/0"}
 
-	for _, other := range []XMLEdit{
-		{Path: "/type/0/name", Value: "B"},
-		{Op: XMLAdd, Path: "/type/0/cost", Value: "1"},
-		{Op: XMLAdd, Path: "/type/0/usage/-", Record: json.RawMessage(`{"name":"Town"}`)},
+	for _, other := range []Edit{
+		{Path: "/type/0/name", Value: quoted("B")},
+		{Op: Add, Path: "/type/0/cost", Value: quoted("1")},
+		{Op: Add, Path: "/type/0/usage/-", Value: json.RawMessage(`{"name":"Town"}`)},
 	} {
-		got, err := PatchXML(KindTypes, []byte(input), other, remove)
-		if got != nil || !errors.Is(err, ErrXMLPatchConflict) ||
+		got, err := patchDocument(KindTypes, []byte(input), other, remove)
+		if got != nil || !errors.Is(err, ErrPatchConflict) ||
 			!strings.Contains(err.Error(), other.Path) || !strings.Contains(err.Error(), `"/type/0"`) {
 			t.Errorf("%s: got %s, %v", other.Path, got, err)
 		}
 	}
 }
 
-// TestXMLRecordPaths rejects invalid indices, whole-record replacements and mixed payloads.
+// TestXMLRecordPaths rejects invalid indices, whole-record replacements and incompatible values.
 func TestXMLRecordPaths(t *testing.T) {
 	t.Parallel()
 
 	record := json.RawMessage(`{"name":"X"}`)
-	for _, edit := range []XMLEdit{
-		{Op: XMLAdd, Path: "/type/2", Record: record},
-		{Op: XMLAdd, Path: "/type/01", Record: record},
-		{Op: XMLRemove, Path: "/type/-"},
-		{Op: XMLRemove, Path: "/type/1"},
-		{Op: XMLRemove, Path: "/type/0", Record: record},
-		{Op: XMLReplace, Path: "/type/0", Record: record},
-		{Op: XMLAdd, Path: "/type/-", Value: "X", Record: record},
-		{Op: XMLAdd, Path: "/type/0/min", Record: record},
+	for _, edit := range []Edit{
+		{Op: Add, Path: "/type/2", Value: record},
+		{Op: Add, Path: "/type/01", Value: record},
+		{Op: Remove, Path: "/type/-"},
+		{Op: Remove, Path: "/type/1"},
+		{Op: Remove, Path: "/type/0", Value: record},
+		{Op: Replace, Path: "/type/0", Value: record},
+		{Op: Add, Path: "/type/-", Value: quoted("X")},
+		{Op: Add, Path: "/type/0/min", Value: record},
 	} {
-		got, err := PatchXML(
+		got, err := patchDocument(
 			KindTypes, []byte(`<types><type name="A"/></types>`), edit,
 		)
 		if got != nil || err == nil {
@@ -188,23 +188,23 @@ func TestXMLRecordMixedParent(t *testing.T) {
 </types>`
 
 	data := []byte(input)
-	add := XMLEdit{Op: XMLAdd, Path: "/type/-", Record: json.RawMessage(`{"name":"C"}`)}
+	add := Edit{Op: Add, Path: "/type/-", Value: json.RawMessage(`{"name":"C"}`)}
 
-	if got, err := PatchXML(
+	if got, err := patchDocument(
 		KindTypes, data, add,
-	); !errors.Is(err, ErrXMLPatchConflict) || got != nil {
+	); !errors.Is(err, ErrPatchConflict) || got != nil {
 		t.Fatalf("mixed content: got %s, %v", got, err)
 	}
 
 	add.Path = "/type/0/usage/-"
 
-	got, err := PatchXML(KindTypes, data, add)
+	got, err := patchDocument(KindTypes, data, add)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	restored, err := PatchXML(
-		KindTypes, got, XMLEdit{Op: XMLRemove, Path: "/type/0/usage/0"},
+	restored, err := patchDocument(
+		KindTypes, got, Edit{Op: Remove, Path: "/type/0/usage/0"},
 	)
 	if err != nil || string(restored) != input {
 		t.Fatalf("nested round trip: got %s, %v", restored, err)
@@ -221,13 +221,13 @@ func TestXMLRecordEmptyParent(t *testing.T) {
 	</type>
 </types>`, "\n", "\r\n")
 
-	add := XMLEdit{
-		Op:     XMLAdd,
-		Path:   "/type/-",
-		Record: json.RawMessage(`{"name":"A","min":1}`),
+	add := Edit{
+		Op:    Add,
+		Path:  "/type/-",
+		Value: json.RawMessage(`{"name":"A","min":1}`),
 	}
 
-	got, err := PatchXML(KindTypes, []byte("<types>\r\n</types>"), add)
+	got, err := patchDocument(KindTypes, []byte("<types>\r\n</types>"), add)
 	if err != nil || string(got) != want {
 		t.Fatalf("got %q, %v", got, err)
 	}
@@ -238,10 +238,10 @@ func TestXMLRecordUnicode(t *testing.T) {
 	t.Parallel()
 
 	raw := json.RawMessage(`{"name":"\uD83C\udf0d \\ud800 \ufffd"}`)
-	got, err := PatchXML(KindTypes, []byte("<types/>"), XMLEdit{
-		Op:     XMLAdd,
-		Path:   "/type/-",
-		Record: raw,
+	got, err := patchDocument(KindTypes, []byte("<types/>"), Edit{
+		Op:    Add,
+		Path:  "/type/-",
+		Value: raw,
 	})
 
 	if err != nil || !bytes.Contains(got, []byte(`🌍 \ud800 �`)) {
@@ -258,28 +258,28 @@ func TestXMLObjectField(t *testing.T) {
 		match = `<types><type name="A"><!-- keep --><flags crafted="0" deloot="1"></flags></type></types>`
 	)
 
-	add := XMLEdit{
-		Op:     XMLAdd,
-		Path:   "/type/0/flags",
-		Record: json.RawMessage(`{"crafted":0,"deloot":1}`),
+	add := Edit{
+		Op:    Add,
+		Path:  "/type/0/flags",
+		Value: json.RawMessage(`{"crafted":0,"deloot":1}`),
 	}
-	remove := XMLEdit{
-		Op:   XMLRemove,
+	remove := Edit{
+		Op:   Remove,
 		Path: add.Path,
 	}
-	got, err := PatchXML(KindTypes, []byte(input), add)
+	got, err := patchDocument(KindTypes, []byte(input), add)
 
 	if err != nil || string(got) != match {
 		t.Fatalf("got %s, %v", got, err)
 	}
 
-	if _, err := PatchXML(
+	if _, err := patchDocument(
 		KindTypes, got, add,
-	); !errors.Is(err, ErrXMLPatchConflict) {
+	); !errors.Is(err, ErrPatchConflict) {
 		t.Fatal(err)
 	}
 
-	restored, err := PatchXML(KindTypes, got, remove)
+	restored, err := patchDocument(KindTypes, got, remove)
 	if err != nil || string(restored) != input {
 		t.Fatalf("got %s, %v", restored, err)
 	}
@@ -288,9 +288,9 @@ func TestXMLObjectField(t *testing.T) {
 		`<flags mod="1"/>`, `<flags><!-- keep --></flags>`, `<flags/><flags/>`,
 	} {
 		data := []byte("<types><type>" + body + "</type></types>")
-		if _, err := PatchXML(
+		if _, err := patchDocument(
 			KindTypes, data, remove,
-		); !errors.Is(err, ErrXMLPatchConflict) {
+		); !errors.Is(err, ErrPatchConflict) {
 			t.Errorf("%s: %v", body, err)
 		}
 	}
@@ -305,12 +305,12 @@ func TestXMLObjectTree(t *testing.T) {
 		match = `<economycore><defaults><default name="dyn_radius" value="30"></default></defaults></economycore>`
 	)
 
-	add := XMLEdit{
-		Op:     XMLAdd,
-		Path:   "/defaults",
-		Record: json.RawMessage(`{"default":[{"name":"dyn_radius","value":"30"}]}`),
+	add := Edit{
+		Op:    Add,
+		Path:  "/defaults",
+		Value: json.RawMessage(`{"default":[{"name":"dyn_radius","value":"30"}]}`),
 	}
-	got, err := PatchXML(KindEconomyCore, []byte(input), add)
+	got, err := patchDocument(KindEconomyCore, []byte(input), add)
 
 	if err != nil || string(got) != match {
 		t.Fatalf("got %s, %v", got, err)
@@ -319,10 +319,10 @@ func TestXMLObjectTree(t *testing.T) {
 	for _, raw := range []string{
 		`{"default":[{"bad":1}]}`, `null`, `[]`, `{"default":null}`,
 	} {
-		add.Record = json.RawMessage(raw)
-		if out, err := PatchXML(
+		add.Value = json.RawMessage(raw)
+		if out, err := patchDocument(
 			KindEconomyCore, []byte(input), add,
-		); out != nil || !errors.Is(err, ErrXMLPatchValue) {
+		); out != nil || !errors.Is(err, ErrPatchValue) {
 			t.Errorf("accepted %s: %s, %v", raw, out, err)
 		}
 	}

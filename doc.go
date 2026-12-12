@@ -10,8 +10,17 @@ mission files.
 
 [LoadFile] and [SaveFile] detect the format from the file path.
 Use [LoadFileAs] to specify the format for a custom filename.
-For data in memory, use [Decode] and [Encode] with an explicit [Kind].
-[PatchXML] edits fields, objects and array records while preserving comments and formatting.
+Use [Decode] and [Encode] for known Go models.
+For dynamic input, use [DetectContent], [Kind.Decode] and [Kind.Encode].
+[Formats] lists built-in kinds and their embedded schema names.
+
+# Editing and generation
+
+  - [ParseDocument] indexes one immutable XML or JSON revision.
+  - [Document.Patch] applies edits by JSON Pointer.
+  - [Document.Plan] returns the corresponding byte edits for an editor buffer.
+  - [Document.JSON] exposes the typed model.
+  - [Kind.Generate] creates a complete native file from schema-validated JSON.
 
 # Validation
 

@@ -21,41 +21,37 @@ import (
 // Appends join other additions on the parent, including when its opening tag is self-closing.
 func (lists xmlLists) editRecord(
 	target xmlPatchTarget,
-	edit XMLEdit,
+	edit Edit,
 	additions xmlInsertions,
-) (*xmlReplacement, error) {
+) (*replacement, error) {
 	parent, field := target.parent, target.field
 	items := lists.list(parent, field.name)
 	index := len(items)
 
 	if target.index == "" {
 		// A singular object has exactly one slot and cannot be overwritten by add.
-		if len(items) > 1 || edit.Op == XMLAdd && len(items) != 0 {
-			return nil, ErrXMLPatchConflict
+		if len(items) > 1 || edit.Op == Add && len(items) != 0 {
+			return nil, ErrPatchConflict
 		}
 
 		index = 0
 	} else if target.index != "-" {
-		n, err := xmlArrayIndex(target.index)
+		n, err := arrayIndex(target.index)
 		if err != nil || n > len(items) {
-			return nil, ErrXMLPatchPath
+			return nil, ErrPatchPath
 		}
 
 		index = n
 	}
 
-	if edit.Op == XMLRemove {
+	if edit.Op == Remove {
 		if index == len(items) {
-			return nil, ErrXMLPatchPath
-		}
-
-		if edit.Value != "" || edit.Record != nil {
-			return nil, ErrXMLPatchValue
+			return nil, ErrPatchPath
 		}
 
 		row := xmlRef{source: parent.source, index: items[index]}
 		if !row.removableRecord() {
-			return nil, ErrXMLPatchConflict
+			return nil, ErrPatchConflict
 		}
 
 		change := row.removal(edit.Path)
@@ -63,16 +59,12 @@ func (lists xmlLists) editRecord(
 		return &change, nil
 	}
 
-	if edit.Op != XMLAdd || edit.Record == nil {
-		return nil, ErrXMLPatchPath
-	}
-
-	if edit.Value != "" {
-		return nil, ErrXMLPatchValue
+	if edit.Op != Add {
+		return nil, ErrPatchPath
 	}
 
 	if parent.node().text.end != 0 {
-		return nil, ErrXMLPatchConflict
+		return nil, ErrPatchConflict
 	}
 
 	_, separator := parent.childInsertion()
@@ -82,9 +74,9 @@ func (lists xmlLists) editRecord(
 		separator = lastXMLIndent(data[skipXMLSpaceBack(data, start):start])
 	}
 
-	record, err := target.encodeRecord(edit.Record, separator)
+	record, err := target.encodeRecord(edit.Value, separator)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrXMLPatchValue, err)
+		return nil, fmt.Errorf("%w: %w", ErrPatchValue, err)
 	}
 
 	if index == len(items) {
@@ -96,7 +88,7 @@ func (lists xmlLists) editRecord(
 
 	pos := parent.source.nodes[items[index]].open.start
 
-	return &xmlReplacement{
+	return &replacement{
 		path:  edit.Path,
 		span:  sourceSpan{start: pos, end: pos},
 		value: record + separator,
@@ -115,16 +107,8 @@ func (target xmlPatchTarget) encodeRecord(raw json.RawMessage, separator string)
 
 	item := reflect.New(typ).Interface()
 
-	if !utf8.Valid(raw) {
-		return "", errors.New("invalid UTF-8 in record")
-	}
-
 	if err := json.Unmarshal(raw, item); err != nil {
 		return "", fmt.Errorf("decode %s: %w", field.name, err)
-	}
-
-	if !validRecordSurrogates(raw) {
-		return "", errors.New("unpaired UTF-16 surrogate in record")
 	}
 
 	decoder := json.NewDecoder(bytes.NewReader(raw))
@@ -233,7 +217,7 @@ func checkRecordJSON(decoder *json.Decoder, model *xmlElement) error {
 			}
 
 			name, _ := key.(string)
-			field, ok := model.properties[xmlPointerToken(name)]
+			field, ok := model.properties[pointerToken(name)]
 
 			if !ok || seen[name] {
 				return fmt.Errorf("unknown or repeated property %q", name)

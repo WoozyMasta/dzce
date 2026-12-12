@@ -123,105 +123,74 @@ func (s *validationSource) locateJSONError(
 	return nil
 }
 
-// walkJSON revisits syntactically valid input to get exact value boundaries.
-// UseNumber avoids rejecting large numbers in unknown fields.
+// walkJSON visits values after their children.
+// Single-shot checks only index JSON
+// when they need source locations or strict key diagnostics.
 func (s *validationSource) walkJSON(
 	file string, model *jsonProjection, visit func([]byte, sourceSpan),
 ) []lint.Diagnostic {
+	if s.json == nil {
+		// Syntax errors are reported separately by the typed decoder.
+		root, err := indexJSON(s.data)
+		if err != nil {
+			return nil
+		}
+
+		s.json = root
+	}
+
 	var findings []lint.Diagnostic
 
-	decoder := json.NewDecoder(bytes.NewReader(s.data))
-	decoder.UseNumber()
+	var walk func(*jsonNode, []byte, *jsonProjection)
 
-	// InputOffset before a key can still point at the preceding comma.
-	// Keep the raw quoted span even when the decoded key contains escapes.
-	readKey := func(path []byte, node *jsonProjection, seen map[string]bool) ([]byte, *jsonProjection, error) {
-		before := int(decoder.InputOffset())
+	walk = func(n *jsonNode, path []byte, node *jsonProjection) {
+		var seen map[string]bool
 
-		key, err := decoder.Token()
-		if err != nil {
-			return nil, nil, err
-		}
+		if node != nil {
+			if n.kind == 'n' {
+				findings = append(findings, newDiagnostic(
+					CodeValidateJSONNull, file, string(path)+": unexpected null",
+				))
+				s.locate(findings[len(findings)-1:], n.span)
+			}
 
-		name := key.(string)
-		child := appendJSONKey(path, name)
-
-		if seen == nil {
-			return child, nil, nil
-		}
-
-		next, code, message := node.checkKey(name, seen)
-		if message != "" {
-			end := int(decoder.InputOffset())
-			start := before + bytes.IndexByte(s.data[before:end], '"')
-
-			findings = append(findings, newDiagnostic(code, file, string(child)+": "+message))
-			s.locate(findings[len(findings)-1:], sourceSpan{start: start, end: end})
-		}
-
-		return child, next, nil
-	}
-
-	var walk func([]byte, *jsonProjection) error
-
-	walk = func(path []byte, node *jsonProjection) error {
-		rest := bytes.TrimLeft(s.data[decoder.InputOffset():], " \t\r\n,:")
-		start := len(s.data) - len(rest)
-
-		token, err := decoder.Token()
-		if err != nil {
-			return err
-		}
-
-		if token == nil && node != nil {
-			findings = append(findings, newDiagnostic(CodeValidateJSONNull, file, string(path)+": unexpected null"))
-			s.locate(findings[len(findings)-1:], sourceSpan{start: start, end: int(decoder.InputOffset())})
-		}
-
-		if delim, ok := token.(json.Delim); ok {
-			var seen map[string]bool
-
-			if node != nil && delim == '{' && len(node.fields) > 0 {
+			if n.kind == '{' && len(node.fields) > 0 {
 				seen = make(map[string]bool)
 			}
-
-			for i := 0; decoder.More(); i++ {
-				var (
-					child []byte
-					next  *jsonProjection
-				)
-
-				if delim == '{' {
-					child, next, err = readKey(path, node, seen)
-					if err != nil {
-						return err
-					}
-				} else {
-					if node != nil {
-						next = node.item
-					}
-
-					child = strconv.AppendInt(append(path, '['), int64(i), 10)
-					child = append(child, ']')
-				}
-
-				if err := walk(child, next); err != nil {
-					return err
-				}
-			}
-
-			if _, err := decoder.Token(); err != nil {
-				return err
-			}
 		}
 
-		visit(path, sourceSpan{start: start, end: int(decoder.InputOffset())})
+		for i, child := range n.children {
+			var (
+				p    []byte
+				next *jsonProjection
+			)
 
-		return nil
+			if n.kind == '{' {
+				p = appendJSONKey(path, child.name)
+				if seen != nil {
+					field, code, message := node.checkKey(child.name, seen)
+					next = field
+
+					if message != "" {
+						findings = append(findings, newDiagnostic(code, file, string(p)+": "+message))
+						s.locate(findings[len(findings)-1:], child.key)
+					}
+				}
+			} else {
+				if node != nil {
+					next = node.item
+				}
+
+				p = strconv.AppendInt(append(path, '['), int64(i), 10)
+				p = append(p, ']')
+			}
+
+			walk(child, p, next)
+		}
+
+		visit(path, n.span)
 	}
-
-	// The typed decoder already checked syntax. Location lookup is best effort.
-	_ = walk([]byte("$"), model)
+	walk(s.json, []byte("$"), model)
 
 	return findings
 }

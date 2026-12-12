@@ -26,11 +26,6 @@ var structuralKeywords = constraints.Only(
 	constraints.MinItems, constraints.MaxItems,
 )
 
-// jsonModel supplies validation metadata for the registered decoder type.
-type jsonModel interface {
-	jsonConstraints() *jsonCheck
-}
-
 // jsonCheck shares immutable validation and message metadata across files.
 type jsonCheck struct {
 	validator  *constraints.Validator       // validator checks the decoded CE representation.
@@ -38,9 +33,6 @@ type jsonCheck struct {
 	projection *jsonProjection              // projection binds the schema to this kind's Go model.
 	strict     func() *jsonProjection       // strict lazily binds every field, including unconstrained properties.
 }
-
-// jsonConstraints shares the lazy schema binding across calls to the same codec.
-func (f *jsonFormat[T]) jsonConstraints() *jsonCheck { return f.load() }
 
 // jsonSchema treats an invalid embedded schema as a build defect.
 func jsonSchema[T any](name string) func() *jsonCheck {

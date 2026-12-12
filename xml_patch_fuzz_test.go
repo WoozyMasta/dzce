@@ -22,14 +22,19 @@ func FuzzPatchXML(f *testing.F) {
 			return
 		}
 
-		ops := [...]XMLPatchOp{XMLReplace, XMLAdd, XMLRemove}
-		edit := XMLEdit{
+		ops := [...]PatchOp{Replace, Add, Remove}
+		edit := Edit{
 			Op:    ops[int(choice)%len(ops)],
 			Path:  path,
-			Value: value,
+			Value: quoted(value),
 		}
+
+		if edit.Op == Remove && value == "" {
+			edit.Value = nil
+		}
+
 		original := bytes.Clone(data)
-		got, err := PatchXML(KindTypes, data, edit)
+		got, err := patchDocument(KindTypes, data, edit)
 
 		if !bytes.Equal(data, original) {
 			t.Fatal("mutated input")
@@ -43,7 +48,7 @@ func FuzzPatchXML(f *testing.F) {
 			return
 		}
 
-		copyData, err := PatchXML(KindTypes, got)
+		copyData, err := patchDocument(KindTypes, got)
 		if err != nil || !bytes.Equal(copyData, got) {
 			t.Fatalf("invalid result: %v", err)
 		}
@@ -70,10 +75,10 @@ func FuzzXMLRecord(f *testing.F) {
 		const input = `<types><!-- keep --><type name='A'/></types>`
 
 		data := []byte(input)
-		got, err := PatchXML(KindTypes, data, XMLEdit{
-			Op:     XMLAdd,
-			Path:   "/type/-",
-			Record: json.RawMessage(raw),
+		got, err := patchDocument(KindTypes, data, Edit{
+			Op:    Add,
+			Path:  "/type/-",
+			Value: json.RawMessage(raw),
 		})
 
 		if string(data) != input {
@@ -88,8 +93,8 @@ func FuzzXMLRecord(f *testing.F) {
 			return
 		}
 
-		restored, err := PatchXML(KindTypes, got, XMLEdit{
-			Op:   XMLRemove,
+		restored, err := patchDocument(KindTypes, got, Edit{
+			Op:   Remove,
 			Path: "/type/1",
 		})
 		if err != nil || string(restored) != input {

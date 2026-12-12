@@ -42,17 +42,17 @@ Documentation and generated schema references are listed in
 
 ## Quick Start
 
-### Decoding and encoding by kind
+### Formats and models
+
+Use the root model when the format is known.
 
 ```go
-kind := dzce.DetectKind("db/types.xml")
-
-value, err := dzce.Decode(kind, input)
+types, err := dzce.Decode[dzce.TypesFile](input)
 if err != nil {
     return err
 }
 
-out, err := dzce.Encode(kind, value)
+out, err := dzce.Encode(types)
 if err != nil {
     return err
 }
@@ -60,76 +60,82 @@ if err != nil {
 _ = out
 ```
 
-### Editing XML values
+For dynamic input, use `kind := dzce.DetectContent(path, input)`,
+then `kind.Decode(input)` and `kind.Encode(value)`.
+`dzce.Formats()` lists the built-in formats.
+`kind.Format()` returns the metadata for one kind,
+including its schema name for `schemas.Read`.
+Supply the kind explicitly for custom files
+with a shared XML root such as `map` or `prototype`.
 
-`PatchXML` accepts JSON Pointers into the typed model.
-Omit the XML root name and use zero-based indices for arrays.
-The model's XML tags determine whether a property
-is an attribute or element text.
+### Editing XML and JSON
+
+`ParseDocument` copies a single source revision and indexes its fields.
+Use `KindUnknown` for detection. An explicit kind overrides the filename.
+Syntax must be valid. A patch can repair an invalid typed value.
 
 ```go
-updated, err := dzce.PatchXML(dzce.KindTypes, input,
-    dzce.XMLEdit{Path: "/type/0/nominal", Value: "25"},
-    dzce.XMLEdit{Path: "/type/0/flags/count_in_map", Value: "1"},
-)
+doc, err := dzce.ParseDocument(dzce.KindTypes, "types.xml", input)
 if err != nil {
     return err
 }
 
-result := dzce.ValidateContentAs(dzce.KindTypes, "types.xml", updated)
-_ = result
-```
-
-Pass unescaped strings. The patch preserves attribute delimiters, CDATA
-wrappers, surrounding text whitespace and every byte outside the edits.
-CDATA replacements cannot contain `]]>` or a carriage return.
-
-All paths refer to the same input. Choose an operation with `XMLEdit.Op`.
-
-* `XMLReplace` (default) changes an existing value.
-* `XMLAdd` appends a missing attribute or scalar element to an existing parent.
-  New fields follow request order within each group.
-  Adding a child expands a self-closing parent.
-* `XMLRemove` deletes an existing scalar field. Leave `Value` empty.
-  Removal fails if the element contains comments, attributes or children.
-
-The original bytes stay untouched.
-Duplicate scalar paths, ambiguous targets and overlapping edits fail the batch.
-The result must decode as the selected kind. Semantic validation is separate.
-
-### Editing XML arrays
-
-Pass a JSON object in `Record` for an insertion.
-Use the same property names and types as the corresponding model.
-Leave `Value` empty.
-
-```go
-updated, err := dzce.PatchXML(dzce.KindTypes, input,
-    dzce.XMLEdit{Op: dzce.XMLRemove, Path: "/type/0"},
-    dzce.XMLEdit{
-        Op:     dzce.XMLAdd,
-        Path:   "/type/-",
-        Record: json.RawMessage(`{"name":"Apple","nominal":25}`),
+updated, err := doc.Patch(
+    dzce.Edit{Path: "/type/0/nominal", Value: json.RawMessage("25")},
+    dzce.Edit{Op: dzce.Remove, Path: "/type/0/cost"},
+    dzce.Edit{
+        Op:    dzce.Add,
+        Path:  "/type/-",
+        Value: json.RawMessage(`{"name":"Apple","nominal":25}`),
     },
 )
 if err != nil {
     return err
 }
 
-_ = updated
+result := dzce.ValidateContentAs(doc.Kind(), "types.xml", updated)
+_ = result
 ```
 
-An insertion at `/type/1` goes before the original second record.
-The original array length and `-` both append.
-Multiple additions at `/type/-` follow request order.
-All indices refer to the original document,
-including edits inside nested arrays such as `/type/0/usage/-`.
+All paths are JSON Pointers into the original model. Omit the XML root.
+Supply one JSON value for each addition or replacement.
+XML scalar fields also accept unescaped strings for lexical forms like `"yes"`.
+For example, the same API accepts this batch for `cfggameplay.json`.
 
-Only the new record is serialized.
-Unknown or repeated JSON keys and `null` values fail the batch.
-Insertion into mixed content is ambiguous.
-Removing a record containing comments or unmodeled XML also fails.
-To update an existing record, patch its individual fields.
+```json
+[
+  {"path": "/version", "value": 123},
+  {"op": "add", "path": "/WorldsData/objectSpawnersArr/-", "value": "town.json"}
+]
+```
+
+* `Replace` updates an existing value. Edit XML records field by field.
+* `Add` creates a missing field or inserts before an original array index.
+  The original length and `-` append. Repeated appends at `-` keep order.
+  The parent must exist.
+* `Remove` takes no value. XML removal protects comments and unmodeled data.
+
+Ambiguous paths, overlapping edits and undecodable results fail the batch.
+Untouched bytes retain formatting, comments and extensions.
+XML scalar edits preserve attribute quotes and CDATA wrappers.
+CDATA replacements cannot contain `]]>` or a carriage return.
+
+For an editor, `doc.Plan(edits...)` returns checked source replacements
+in ascending byte order. Apply them from last to first.
+`doc.Span(pointer)` reports source presence and a half-open byte range.
+`doc.Validate(options)` checks the indexed revision.
+Parse the updated bytes to get a new revision.
+For incomplete syntax use `ValidateContentAs`.
+
+### Generating a complete file
+
+`doc.JSON()` projects the decoded model for a schema-driven form.
+Omitted fields follow the Go model's JSON tags.
+Use `Span` to distinguish a missing field from an explicit zero in the source.
+`kind.Generate(modelJSON)` validates against the embedded schema
+and creates a fresh native file.
+Full generation discards original layout and XML comments.
+Binary maps use the typed codec directly.
 
 ### Loading and saving files
 

@@ -293,9 +293,11 @@ func TestEncodeMaskImageUnknownFormat(t *testing.T) {
 
 // TestBuildAreaFlagsFromCEProjectMasks checks flag placement after the Y-axis flip.
 func TestBuildAreaFlagsFromCEProjectMasks(t *testing.T) {
-	config, err := DecodeCEProjectConfig(readFixture(t, filepath.Join("positive", "ceproject-config.xml")))
+	config, err := Decode[CEProjectConfigFile](
+		readFixture(t, filepath.Join("positive", "ceproject-config.xml")),
+	)
 	if err != nil {
-		t.Fatalf("DecodeCEProjectConfig() error: %v", err)
+		t.Fatalf("Decode[CEProjectConfigFile]() error: %v", err)
 	}
 
 	militaryMask, err := NewMaskImage(8, 8)
@@ -541,11 +543,11 @@ func TestAreaFlagsExportEmptyZeroFlagLayer(t *testing.T) {
 
 // TestBuildAreaFlagsMissingMaskIsEmpty checks the default for an absent in-memory mask.
 func TestBuildAreaFlagsMissingMaskIsEmpty(t *testing.T) {
-	config, err := DecodeCEProjectConfig(
+	config, err := Decode[CEProjectConfigFile](
 		readFixture(t, filepath.Join("positive", "ceproject-config.xml")),
 	)
 	if err != nil {
-		t.Fatalf("DecodeCEProjectConfig() error: %v", err)
+		t.Fatalf("Decode[CEProjectConfigFile]() error: %v", err)
 	}
 
 	militaryMask, err := NewMaskImage(8, 8)
@@ -576,11 +578,11 @@ func TestBuildAreaFlagsMissingMaskIsEmpty(t *testing.T) {
 
 // TestBuildAreaFlagsMissingLayerFileIsEmpty checks the default for a missing TGA file.
 func TestBuildAreaFlagsMissingLayerFileIsEmpty(t *testing.T) {
-	config, err := DecodeCEProjectConfig(
+	config, err := Decode[CEProjectConfigFile](
 		readFixture(t, filepath.Join("positive", "ceproject-config.xml")),
 	)
 	if err != nil {
-		t.Fatalf("DecodeCEProjectConfig() error: %v", err)
+		t.Fatalf("Decode[CEProjectConfigFile]() error: %v", err)
 	}
 
 	militaryMask, err := NewMaskImage(8, 8)
@@ -628,11 +630,11 @@ func TestBuildAreaFlagsFromLayerDirWithCustomCodec(t *testing.T) {
 		UnregisterMaskImageCodec(codecFormat)
 	})
 
-	config, err := DecodeCEProjectConfig(
+	config, err := Decode[CEProjectConfigFile](
 		readFixture(t, filepath.Join("positive", "ceproject-config.xml")),
 	)
 	if err != nil {
-		t.Fatalf("DecodeCEProjectConfig() error: %v", err)
+		t.Fatalf("Decode[CEProjectConfigFile]() error: %v", err)
 	}
 
 	militaryMask, err := NewMaskImage(8, 8)
@@ -765,9 +767,11 @@ func TestAreaFlagsRestoreZeroFlagLayerFromDir(t *testing.T) {
 
 // TestCEProjectTerritoryRoundtrip checks territory names and counts after reimport.
 func TestCEProjectTerritoryRoundtrip(t *testing.T) {
-	config, err := DecodeCEProjectConfig(readFixture(t, filepath.Join("positive", "ceproject-config.xml")))
+	config, err := Decode[CEProjectConfigFile](
+		readFixture(t, filepath.Join("positive", "ceproject-config.xml")),
+	)
 	if err != nil {
-		t.Fatalf("DecodeCEProjectConfig() error: %v", err)
+		t.Fatalf("Decode[CEProjectConfigFile]() error: %v", err)
 	}
 
 	files := ExtractTerritoryFilesFromCEProjectConfig(config)

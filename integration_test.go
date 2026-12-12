@@ -50,7 +50,7 @@ func TestRealMissionPatchXML(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			catalog, err := DecodeTypes(data)
+			catalog, err := Decode[TypesFile](data)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -69,14 +69,14 @@ func TestRealMissionPatchXML(t *testing.T) {
 					marker++
 				}
 
-				edit := XMLEdit{Path: fmt.Sprintf("/type/%d/nominal", i), Value: strconv.Itoa(marker)}
+				edit := Edit{Path: fmt.Sprintf("/type/%d/nominal", i), Value: json.RawMessage(strconv.Itoa(marker))}
 
-				got, err := PatchXML(KindTypes, data, edit)
+				got, err := patchDocument(KindTypes, data, edit)
 				if err != nil {
 					t.Fatal(err)
 				}
 
-				patched, err := DecodeTypes(got)
+				patched, err := Decode[TypesFile](got)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -146,7 +146,7 @@ func TestDecodeRealWorldFixtures(t *testing.T) {
 					t.Fatalf("ReadFile(%s) error: %v", path, err)
 				}
 
-				value, err := Decode(target.kind, data)
+				value, err := target.kind.Decode(data)
 				if negativeMissionFixture(t, path, target.kind, data, err) {
 					return
 				}
@@ -155,7 +155,7 @@ func TestDecodeRealWorldFixtures(t *testing.T) {
 					t.Fatalf("Decode(%s) error: %v", path, err)
 				}
 
-				if _, err = Encode(target.kind, value); err != nil {
+				if _, err = target.kind.Encode(value); err != nil {
 					t.Fatalf("Encode(%s) error: %v", path, err)
 				}
 			})
@@ -193,17 +193,17 @@ func TestRealMissionAreaFlagsModelCoverage(t *testing.T) {
 				t.Fatalf("read %s: %v", path, err)
 			}
 
-			decoded, err := Decode(KindAreaFlagsMap, data)
+			decoded, err := KindAreaFlagsMap.Decode(data)
 			if err != nil {
 				t.Fatalf("decode %s: %v", path, err)
 			}
 
-			encoded, err := Encode(KindAreaFlagsMap, decoded)
+			encoded, err := KindAreaFlagsMap.Encode(decoded)
 			if err != nil {
 				t.Fatalf("encode %s: %v", path, err)
 			}
 
-			roundTripped, err := Decode(KindAreaFlagsMap, encoded)
+			roundTripped, err := KindAreaFlagsMap.Decode(encoded)
 			if err != nil {
 				t.Fatalf("decode encoded %s: %v", path, err)
 			}
@@ -225,18 +225,19 @@ func checkCatalogEdits(t *testing.T, data []byte, catalog *TypesFile) {
 		}
 
 		prefix := fmt.Sprintf("/type/%d/usage/", i)
-		add := XMLEdit{Op: XMLAdd, Path: prefix + "-", Record: json.RawMessage(`{"name":"TestUsage"}`)}
-		remove := XMLEdit{Op: XMLRemove, Path: prefix + strconv.Itoa(len(catalog.Types[i].Usages))}
+		add := Edit{Op: Add, Path: prefix + "-", Value: json.RawMessage(`{"name":"TestUsage"}`)}
+		remove := Edit{Op: Remove, Path: prefix + strconv.Itoa(len(catalog.Types[i].Usages))}
 		checkRecordRoundTrip(t, data, add, remove)
 
 		break
 	}
 
-	add := XMLEdit{Op: XMLAdd, Path: "/type/-", Record: json.RawMessage(`{"name":"TestType","nominal":1}`)}
-	remove := XMLEdit{Op: XMLRemove, Path: "/type/" + strconv.Itoa(len(catalog.Types))}
+	add := Edit{Op: Add, Path: "/type/-", Value: json.RawMessage(`{"name":"TestType","nominal":1}`)}
+	remove := Edit{Op: Remove, Path: "/type/" + strconv.Itoa(len(catalog.Types))}
+
 	// The Halloween Enoch catalog contains a stray character between records.
 	if bytes.Contains(data, []byte("</type>¨")) {
-		if got, err := PatchXML(KindTypes, data, add); got != nil || !errors.Is(err, ErrXMLPatchConflict) {
+		if got, err := patchDocument(KindTypes, data, add); got != nil || !errors.Is(err, ErrPatchConflict) {
 			t.Fatalf("expected mixed content conflict, got %v", err)
 		}
 
@@ -247,15 +248,15 @@ func checkCatalogEdits(t *testing.T, data []byte, catalog *TypesFile) {
 }
 
 // checkRecordRoundTrip resolves the removal against the newly patched document.
-func checkRecordRoundTrip(t *testing.T, data []byte, add, remove XMLEdit) {
+func checkRecordRoundTrip(t *testing.T, data []byte, add, remove Edit) {
 	t.Helper()
 
-	patched, err := PatchXML(KindTypes, data, add)
+	patched, err := patchDocument(KindTypes, data, add)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	got, err := PatchXML(KindTypes, patched, remove)
+	got, err := patchDocument(KindTypes, patched, remove)
 	if err != nil || !bytes.Equal(got, data) {
 		t.Fatalf("round trip at %s changed the catalog: %v", add.Path, err)
 	}
@@ -309,7 +310,7 @@ func checkMissionFiles(t *testing.T, ext string) {
 					if ext == ".json" {
 						kind = references[missionPathKey(root, path)]
 					} else {
-						kind = detectKindByContent(path, data)
+						kind = DetectContent(path, data)
 					}
 				}
 
@@ -319,7 +320,7 @@ func checkMissionFiles(t *testing.T, ext string) {
 					return nil
 				}
 
-				value, decodeErr := Decode(kind, data)
+				value, decodeErr := kind.Decode(data)
 				if negativeMissionFixture(t, path, kind, data, decodeErr) {
 					return nil
 				}
@@ -330,9 +331,11 @@ func checkMissionFiles(t *testing.T, ext string) {
 					return nil
 				}
 
-				if _, encodeErr := Encode(kind, value); encodeErr != nil {
+				if _, encodeErr := kind.Encode(value); encodeErr != nil {
 					t.Errorf("encode %s as %s: %v", path, kind, encodeErr)
 				}
+
+				checkDocumentRoundTrip(t, kind, path, data)
 
 				unknown, inspectErr := inspect(data, reflect.TypeOf(value))
 				if inspectErr != nil {
@@ -448,7 +451,7 @@ func missionJSONReferences(t *testing.T, root string) map[string]Kind {
 		t.Fatalf("read gameplay config %s: %v", path, err)
 	}
 
-	gameplay, err := DecodeGameplay(data)
+	gameplay, err := Decode[GameplayFile](data)
 	if err != nil {
 		t.Fatalf("decode gameplay config %s: %v", path, err)
 	}

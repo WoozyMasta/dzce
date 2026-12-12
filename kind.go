@@ -5,6 +5,9 @@
 package dzce
 
 import (
+	"bytes"
+	"encoding/json"
+	"encoding/xml"
 	"path/filepath"
 	"strings"
 
@@ -115,61 +118,6 @@ const (
 	KindMapGroupCluster Kind = "bi.ce.mapgroupcluster"
 )
 
-var (
-	// economyCoreIncludeKinds stores strict include type mapping from economycore.
-	economyCoreIncludeKinds = map[string]Kind{
-		"types":             KindTypes,
-		"events":            KindEvents,
-		"economy":           KindEconomy,
-		"globals":           KindGlobals,
-		"messages":          KindMessages,
-		"spawnabletypes":    KindSpawnableTypes,
-		"cfgspawnabletypes": KindSpawnableTypes,
-		"economycore":       KindEconomyCore,
-		"cfgeconomycore":    KindEconomyCore,
-	}
-
-	// kindAliases stores relaxed user-facing kind aliases to canonical kind ids.
-	kindAliases = map[string]Kind{
-		"types":                KindTypes,
-		"events":               KindEvents,
-		"economy":              KindEconomy,
-		"globals":              KindGlobals,
-		"messages":             KindMessages,
-		"spawnabletypes":       KindSpawnableTypes,
-		"cfgspawnabletypes":    KindSpawnableTypes,
-		"randompresets":        KindRandomPresets,
-		"economycore":          KindEconomyCore,
-		"cfgeconomycore":       KindEconomyCore,
-		"environment":          KindEnvironment,
-		"eventspawns":          KindEventSpawns,
-		"eventgroups":          KindEventGroups,
-		"playerspawnpoints":    KindPlayerSpawnPoints,
-		"weather":              KindWeather,
-		"limitsdefinition":     KindLimitsDefinition,
-		"limitsdefinitionuser": KindLimitsDefinitionUser,
-		"ignorelist":           KindIgnoreList,
-		"territories":          KindTerritories,
-		"undergroundtriggers":  KindUndergroundTriggers,
-		"effectarea":           KindEffectArea,
-		"gameplay":             KindGameplay,
-		"bunkerbroadcast":      KindBunkerBroadcast,
-		"cfgbunkerbroadcast":   KindBunkerBroadcast,
-		"externallocks":        KindExternalLocks,
-		"cfgexternallocks":     KindExternalLocks,
-		"gameplaygearpresets":  KindGameplayGearPresets,
-		"objectspawner":        KindObjectSpawner,
-		"playerrestrictedarea": KindPlayerRestrictedArea,
-		"ceprojectconfig":      KindCEProjectConfig,
-		"areaflagsmap":         KindAreaFlagsMap,
-		"mapgroupproto":        KindMapGroupProto,
-		"mapclusterproto":      KindMapClusterProto,
-		"mapgrouppos":          KindMapGroupPos,
-		"mapgroupdirt":         KindMapGroupDirt,
-		"mapgroupcluster":      KindMapGroupCluster,
-	}
-)
-
 // Kind describes supported CE configuration file kind.
 type Kind string
 
@@ -179,59 +127,71 @@ type Kind string
 // types, spawnabletypes, globals, economy, events, messages.
 // `economycore` is additionally accepted for recursive include expansion.
 func KindFromEconomyCoreType(value string) Kind {
-	key := lowerTrim(value)
-	kind, ok := economyCoreIncludeKinds[key]
-
-	if !ok {
-		return KindUnknown
-	}
-
-	return kind
+	return includes[lowerTrim(value)]
 }
 
-// DetectKind returns CE file kind by file base name.
-func DetectKind(path string) Kind {
-	filename := strings.ToLower(filepath.Base(path))
-	switch filename {
-	case "cfgbunkerbroadcast.json":
-		return KindBunkerBroadcast
+// ParseKind resolves a canonical identifier or a short alias.
+// Use [KindFromEconomyCoreType] for strict include tokens.
+func ParseKind(value string) Kind {
+	key := lowerTrim(value)
+	if _, ok := formats[Kind(key)]; ok {
+		return Kind(key)
+	}
 
-	case "cfgexternallocks.json":
-		return KindExternalLocks
+	if kind := aliases[key]; kind != KindUnknown {
+		return kind
+	}
+
+	return includes[key]
+}
+
+// DetectKind uses the filename alone.
+func DetectKind(path string) Kind {
+	if kind := filenames[strings.ToLower(filepath.Base(path))]; kind != KindUnknown {
+		return kind
 	}
 
 	result := bimime.Analyze(path, nil, bimime.ProfileFast)
 
-	return kindFromTypeID(string(result.Type))
+	return ParseKind(string(result.Type))
 }
 
-// kindFromTypeID resolves dzce Kind from bimime type id.
-func kindFromTypeID(typeID string) Kind {
-	kind := normalizeKindAlias(typeID)
-	if kind == KindUnknown {
-		return KindUnknown
-	}
-
-	if _, ok := DefaultRegistry().Get(kind); !ok {
-		return KindUnknown
-	}
-
-	return kind
-}
-
-// normalizeKindAlias resolves one raw token to canonical kind id or unknown.
-func normalizeKindAlias(value string) Kind {
-	key := lowerTrim(value)
-	if key == "" {
-		return KindUnknown
-	}
-
-	kind, ok := kindAliases[key]
-	if ok {
+// DetectContent prefers recognized file names and inspects custom names by content.
+func DetectContent(path string, data []byte) Kind {
+	if kind := DetectKind(path); kind != KindUnknown {
 		return kind
 	}
 
-	return Kind(key)
+	result := bimime.Analyze(path, data, bimime.ProfileNormal)
+	kind := ParseKind(string(result.Type))
+
+	if kind != KindUnknown {
+		return kind
+	}
+
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".json":
+		// Gameplay references can give restricted areas arbitrary filenames.
+		// Only top-level shape keys distinguish them from other mission data.
+		if bytes.Contains(data, []byte(`"PRABoxes"`)) ||
+			bytes.Contains(data, []byte(`"PRAPolygons"`)) {
+			var fields map[string]json.RawMessage
+
+			if json.Unmarshal(data, &fields) == nil &&
+				(fields["PRABoxes"] != nil || fields["PRAPolygons"] != nil) {
+				return KindPlayerRestrictedArea
+			}
+		}
+
+	case ".xml":
+		var root xml.Name
+
+		if err := xml.Unmarshal(data, &root); err == nil {
+			return roots[lowerTrim(root.Local)]
+		}
+	}
+
+	return KindUnknown
 }
 
 // lowerTrim normalizes string token for maps and comparisons.

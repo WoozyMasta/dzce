@@ -5,6 +5,7 @@
 package dzce_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,14 +13,19 @@ import (
 	"github.com/woozymasta/dzce"
 )
 
-// ExamplePatchXML changes scalar fields while preserving a comment and single quotes.
-func ExamplePatchXML() {
+// ExampleDocument_Patch changes scalar fields while preserving a comment and single quotes.
+func ExampleDocument_Patch() {
 	input := []byte(`<types><!-- fruit --><type name='Apple'><nominal>10</nominal><cost>1</cost></type></types>`)
 
-	out, err := dzce.PatchXML(dzce.KindTypes, input,
-		dzce.XMLEdit{Path: "/type/0/nominal", Value: "25"},
-		dzce.XMLEdit{Op: dzce.XMLAdd, Path: "/type/0/min", Value: "5"},
-		dzce.XMLEdit{Op: dzce.XMLRemove, Path: "/type/0/cost"},
+	doc, err := dzce.ParseDocument(dzce.KindTypes, "types.xml", input)
+	if err != nil {
+		panic(err)
+	}
+
+	out, err := doc.Patch(
+		dzce.Edit{Path: "/type/0/nominal", Value: json.RawMessage("25")},
+		dzce.Edit{Op: dzce.Add, Path: "/type/0/min", Value: json.RawMessage("5")},
+		dzce.Edit{Op: dzce.Remove, Path: "/type/0/cost"},
 	)
 	if err != nil {
 		panic(err)
@@ -34,14 +40,12 @@ func ExamplePatchXML() {
 func ExampleDecode() {
 	kind := dzce.DetectKind("db/types.xml")
 
-	value, err := dzce.Decode(kind, []byte(`<types/>`))
+	typesFile, err := dzce.Decode[dzce.TypesFile]([]byte(`<types/>`))
 	if err != nil {
 		panic(err)
 	}
 
-	typesFile := value.(*dzce.TypesFile)
-
-	encoded, err := dzce.Encode(kind, typesFile)
+	encoded, err := dzce.Encode(typesFile)
 	if err != nil {
 		panic(err)
 	}

@@ -131,7 +131,7 @@ func (loader *economyCoreLoader) walk(path string) error {
 		return fmt.Errorf("read economycore %q: %w", path, err)
 	}
 
-	core, err := DecodeEconomyCore(raw)
+	core, err := Decode[EconomyCoreFile](raw)
 	if err != nil {
 		return loader.documentError(KindEconomyCore, raw, fmt.Errorf("decode economycore %q: %w", path, err))
 	}
@@ -203,25 +203,11 @@ func resolveIncludeKind(
 		return KindUnknown
 	}
 
-	if kind = parseRegisteredKind(includeType); kind != KindUnknown {
+	if kind = ParseKind(includeType); kind != KindUnknown {
 		return kind
 	}
 
 	return DetectKind(includePath)
-}
-
-// parseRegisteredKind resolves raw kind string if registry has such kind.
-func parseRegisteredKind(value string) Kind {
-	kind := normalizeKindAlias(value)
-	if kind == KindUnknown {
-		return KindUnknown
-	}
-
-	if _, ok := DefaultRegistry().Get(kind); !ok {
-		return KindUnknown
-	}
-
-	return kind
 }
 
 // loadAndMergeInclude reads one include file and merges it into result.
@@ -265,7 +251,7 @@ func decodeInclude(kind Kind, raw []byte, current any) (any, error) {
 		})
 	}
 
-	return Decode(kind, raw)
+	return kind.Decode(raw)
 }
 
 // documentError keeps ordinary loader errors independent of the file buffer.

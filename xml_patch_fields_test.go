@@ -39,16 +39,16 @@ func TestXMLFieldBatch(t *testing.T) {
 	)
 
 	data := []byte(strings.ReplaceAll(input, "\n", "\r\n"))
-	got, err := PatchXML(KindTypes, data,
-		XMLEdit{Op: XMLAdd, Path: "/type/1/nominal", Value: "4"},
-		XMLEdit{Op: XMLRemove, Path: "/type/0/flags/crafted"},
-		XMLEdit{Op: XMLAdd, Path: "/type/0/restock", Value: "40"},
-		XMLEdit{Op: XMLAdd, Path: "/type/0/flags/count_in_map", Value: "1"},
-		XMLEdit{Op: XMLReplace, Path: "/type/0/nominal", Value: "20"},
-		XMLEdit{Op: XMLAdd, Path: "/type/0/cost", Value: "50"},
-		XMLEdit{Op: XMLAdd, Path: "/type/0/flags/count_in_cargo", Value: "0"},
-		XMLEdit{Op: XMLRemove, Path: "/type/0/min"},
-		XMLEdit{Op: XMLAdd, Path: "/type/1/min", Value: "1"},
+	got, err := patchDocument(KindTypes, data,
+		Edit{Op: Add, Path: "/type/1/nominal", Value: quoted("4")},
+		Edit{Op: Remove, Path: "/type/0/flags/crafted"},
+		Edit{Op: Add, Path: "/type/0/restock", Value: quoted("40")},
+		Edit{Op: Add, Path: "/type/0/flags/count_in_map", Value: quoted("1")},
+		Edit{Op: Replace, Path: "/type/0/nominal", Value: quoted("20")},
+		Edit{Op: Add, Path: "/type/0/cost", Value: quoted("50")},
+		Edit{Op: Add, Path: "/type/0/flags/count_in_cargo", Value: quoted("0")},
+		Edit{Op: Remove, Path: "/type/0/min"},
+		Edit{Op: Add, Path: "/type/1/min", Value: quoted("1")},
 	)
 
 	if err != nil || string(got) != strings.ReplaceAll(want, "\n", "\r\n") {
@@ -63,47 +63,47 @@ func TestXMLFieldLayout(t *testing.T) {
 	for _, tc := range []struct {
 		input string
 		want  string
-		edits []XMLEdit
+		edits []Edit
 	}{
 		{
 			input: `<type />`,
 			want:  `<type name="A &amp; B"><nominal>1</nominal></type>`,
-			edits: []XMLEdit{
-				{Op: XMLAdd, Path: "/type/0/name", Value: "A & B"},
-				{Op: XMLAdd, Path: "/type/0/nominal", Value: "1"},
+			edits: []Edit{
+				{Op: Add, Path: "/type/0/name", Value: quoted("A & B")},
+				{Op: Add, Path: "/type/0/nominal", Value: quoted("1")},
 			},
 		},
 		{
 			input: `<type name="X"><min/><nominal><![CDATA[3]]></nominal><!--keep--></type>`,
 			want:  `<type><!--keep--></type>`,
-			edits: []XMLEdit{
-				{Op: XMLRemove, Path: "/type/0/min"},
-				{Op: XMLRemove, Path: "/type/0/nominal"},
-				{Op: XMLRemove, Path: "/type/0/name"},
+			edits: []Edit{
+				{Op: Remove, Path: "/type/0/min"},
+				{Op: Remove, Path: "/type/0/nominal"},
+				{Op: Remove, Path: "/type/0/name"},
 			},
 		},
 		{
 			input: "<type><flags\n\tcrafted = '1'\n/></type>",
 			want:  "<type><flags\n\tdeloot = '0'\n/></type>",
-			edits: []XMLEdit{
-				{Op: XMLRemove, Path: "/type/0/flags/crafted"},
-				{Op: XMLAdd, Path: "/type/0/flags/deloot", Value: "0"},
+			edits: []Edit{
+				{Op: Remove, Path: "/type/0/flags/crafted"},
+				{Op: Add, Path: "/type/0/flags/deloot", Value: quoted("0")},
 			},
 		},
 		{
 			input: "<type>\n</type>",
 			want:  "<type>\n\t<min>2</min>\n</type>",
-			edits: []XMLEdit{{Op: XMLAdd, Path: "/type/0/min", Value: "2"}},
+			edits: []Edit{{Op: Add, Path: "/type/0/min", Value: quoted("2")}},
 		},
 	} {
-		got, err := PatchXML(KindTypes, []byte("<types>"+tc.input+"</types>"), tc.edits...)
+		got, err := patchDocument(KindTypes, []byte("<types>"+tc.input+"</types>"), tc.edits...)
 		if err != nil || string(got) != "<types>"+tc.want+"</types>" {
 			t.Errorf("patch %q: got %q, %v", tc.input, got, err)
 		}
 	}
 
-	got, err := PatchXML(KindMessages, []byte("<messages><message/></messages>"),
-		XMLEdit{Op: XMLAdd, Path: "/message/0/text", Value: "A < B & C"})
+	got, err := patchDocument(KindMessages, []byte("<messages><message/></messages>"),
+		Edit{Op: Add, Path: "/message/0/text", Value: quoted("A < B & C")})
 	if err != nil || string(got) != "<messages><message><text>A &lt; B &amp; C</text></message></messages>" {
 		t.Errorf("message: %s, %v", got, err)
 	}
@@ -115,35 +115,40 @@ func TestXMLFieldConflicts(t *testing.T) {
 
 	for _, tc := range []struct {
 		body  string
-		op    XMLPatchOp
+		op    PatchOp
 		field string
 		value string
 		want  error
 	}{
-		{body: "<min>2</min>", op: XMLAdd, field: "min", value: "5", want: ErrXMLPatchConflict},
-		{body: "", op: XMLAdd, field: "name", value: "X", want: ErrXMLPatchConflict},
-		{body: "", op: XMLRemove, field: "min", value: "", want: ErrXMLPatchPath},
-		{body: "<flags/>", op: XMLRemove, field: "flags/crafted", value: "", want: ErrXMLPatchPath},
-		{body: "", op: XMLAdd, field: "flags/crafted", value: "1", want: ErrXMLPatchPath},
-		{body: "", op: XMLAdd, field: "flags", value: "1", want: ErrXMLPatchPath},
-		{body: "", op: XMLAdd, field: "usage/0", value: "X", want: ErrXMLPatchPath},
-		{body: "<min>1<!--save--></min>", op: XMLRemove, field: "min", value: "", want: ErrXMLPatchConflict},
-		{body: "<min><?keep x?></min>", op: XMLRemove, field: "min", value: "", want: ErrXMLPatchConflict},
-		{body: `<min ext="X">1</min>`, op: XMLRemove, field: "min", value: "", want: ErrXMLPatchConflict},
-		{body: "<min><x/></min>", op: XMLRemove, field: "min", value: "", want: ErrXMLPatchConflict},
-		{body: "<min>1</min><min>2</min>", op: XMLRemove, field: "min", value: "", want: ErrXMLPatchConflict},
-		{body: "mixed", op: XMLAdd, field: "min", value: "1", want: ErrXMLPatchConflict},
-		{body: "", op: XMLAdd, field: "min", value: "bad", want: ErrXMLPatchValue},
-		{body: "", op: XMLAdd, field: "min", value: "", want: ErrXMLPatchValue},
-		{body: "", op: XMLRemove, field: "name", value: "extra", want: ErrXMLPatchValue},
-		{body: "", op: "unknown", field: "name", value: "", want: ErrXMLPatchValue},
-		{body: "", op: XMLRemove, field: "cost", value: "", want: ErrXMLPatchConflict},
+		{body: "<min>2</min>", op: Add, field: "min", value: "5", want: ErrPatchConflict},
+		{body: "", op: Add, field: "name", value: "X", want: ErrPatchConflict},
+		{body: "", op: Remove, field: "min", value: "", want: ErrPatchPath},
+		{body: "<flags/>", op: Remove, field: "flags/crafted", value: "", want: ErrPatchPath},
+		{body: "", op: Add, field: "flags/crafted", value: "1", want: ErrPatchPath},
+		{body: "", op: Add, field: "flags", value: "1", want: ErrPatchValue},
+		{body: "", op: Add, field: "usage/0", value: "X", want: ErrPatchValue},
+		{body: "<min>1<!--save--></min>", op: Remove, field: "min", value: "", want: ErrPatchConflict},
+		{body: "<min><?keep x?></min>", op: Remove, field: "min", value: "", want: ErrPatchConflict},
+		{body: `<min ext="X">1</min>`, op: Remove, field: "min", value: "", want: ErrPatchConflict},
+		{body: "<min><x/></min>", op: Remove, field: "min", value: "", want: ErrPatchConflict},
+		{body: "<min>1</min><min>2</min>", op: Remove, field: "min", value: "", want: ErrPatchConflict},
+		{body: "mixed", op: Add, field: "min", value: "1", want: ErrPatchConflict},
+		{body: "", op: Add, field: "min", value: "bad", want: ErrPatchValue},
+		{body: "", op: Add, field: "min", value: "", want: ErrPatchValue},
+		{body: "", op: Remove, field: "name", value: "extra", want: ErrPatchValue},
+		{body: "", op: "unknown", field: "name", value: "", want: ErrPatchValue},
+		{body: "", op: Remove, field: "cost", value: "", want: ErrPatchConflict},
 	} {
 		input := `<types><type name="A">` + tc.body + "</type></types>"
 		data := []byte(input)
-		got, err := PatchXML(KindTypes, data,
-			XMLEdit{Op: XMLAdd, Path: "/type/0/cost", Value: "10"},
-			XMLEdit{Op: tc.op, Path: "/type/0/" + tc.field, Value: tc.value},
+		edit := Edit{Op: tc.op, Path: "/type/0/" + tc.field}
+
+		if tc.op != Remove || tc.value != "" {
+			edit.Value = quoted(tc.value)
+		}
+
+		got, err := patchDocument(KindTypes, data,
+			Edit{Op: Add, Path: "/type/0/cost", Value: quoted("10")}, edit,
 		)
 
 		if got != nil || !errors.Is(err, tc.want) || string(data) != input {

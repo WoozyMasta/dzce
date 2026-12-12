@@ -84,7 +84,7 @@ func legacyLimitsMismatch(t *testing.T, source, limits string) bool {
 		t.Fatal(err)
 	}
 
-	definition, err := DecodeLimitsDefinition(raw)
+	definition, err := Decode[LimitsDefinitionFile](raw)
 	if err != nil {
 		t.Fatal(err)
 	}

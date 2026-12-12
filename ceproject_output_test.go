@@ -173,7 +173,7 @@ func TestProjectForwardCollision(t *testing.T) {
 
 	input := readFixture(t, filepath.Join("positive", "ceproject-config.xml"))
 
-	config, err := DecodeCEProjectConfig(input)
+	config, err := Decode[CEProjectConfigFile](input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +181,7 @@ func TestProjectForwardCollision(t *testing.T) {
 	list := config.TerritoryTypeList
 	list.Types = append(list.Types, list.Types[0])
 
-	data, err := EncodeCEProjectConfig(config)
+	data, err := Encode(config)
 	if err != nil {
 		t.Fatal(err)
 	}

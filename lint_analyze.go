@@ -234,20 +234,15 @@ func AnalyzeLintContent(path string, data []byte) AnalysisResult {
 // ValidateContent applies these options to [ValidateContent].
 func (o ValidationOptions) ValidateContent(path string, data []byte) AnalysisResult {
 	normalizedPath := strings.TrimSpace(path)
-	kind := DetectKind(normalizedPath)
-
-	if kind == KindUnknown {
-		kind = detectKindByContent(normalizedPath, data)
-	}
-
-	format, _ := DefaultRegistry().Get(kind)
+	kind := DetectContent(normalizedPath, data)
+	format := formats[kind]
 
 	return o.validateContent(format, normalizedPath, data)
 }
 
 // ValidateContentAs applies these options to [ValidateContentAs].
 func (o ValidationOptions) ValidateContentAs(kind Kind, path string, data []byte) AnalysisResult {
-	format, ok := DefaultRegistry().Get(kind)
+	format, ok := formats[kind]
 	if !ok {
 		return AnalysisResult{Status: AnalysisStatusUnsupported}
 	}
@@ -277,15 +272,20 @@ func (o ValidationOptions) ValidateFileAs(kind Kind, path string) (AnalysisResul
 
 // validateContent checks the selected format. A nil format keeps structural
 // XML diagnostics when automatic detection cannot identify the root.
-func (o ValidationOptions) validateContent(format Format, normalizedPath string, data []byte) AnalysisResult {
+func (o ValidationOptions) validateContent(format *codec, normalizedPath string, data []byte) AnalysisResult {
 	s := validationSource{data: data, strictXML: o.StrictXML}
-	model, isXML := format.(xmlModel)
-	jsonCodec, isJSON := format.(jsonModel)
+	isXML := format != nil && format.xml != nil
 
 	var diagnostics []lint.Diagnostic
 
 	if isXML || (format == nil && strings.EqualFold(fileExt(normalizedPath), ".xml")) {
 		var err error
+
+		var model *xmlElement
+
+		if isXML {
+			model = format.xml
+		}
 
 		diagnostics, err = s.checkXMLDocument(normalizedPath, model)
 		if err != nil {
@@ -308,15 +308,27 @@ func (o ValidationOptions) validateContent(format Format, normalizedPath string,
 		return result
 	}
 
+	return s.validateModel(format, normalizedPath, o.StrictJSON, diagnostics)
+}
+
+// validateModel shares typed checks between single-shot validation and indexed revisions.
+func (s *validationSource) validateModel(
+	format *codec,
+	normalizedPath string,
+	strictJSON bool,
+	diagnostics []lint.Diagnostic,
+) AnalysisResult {
+	isJSON := format.Encoding == "json"
+
 	var strict *jsonProjection
 
-	if isJSON && o.StrictJSON {
-		strict = jsonCodec.jsonConstraints().strict()
+	if isJSON && strictJSON {
+		strict = format.schema().strict()
 	}
 
-	value, err := format.Decode(data)
+	value, err := format.decode(s.data)
 	if err != nil {
-		kind := format.Kind()
+		kind := format.Kind
 
 		switch {
 		case isJSON:
@@ -326,7 +338,7 @@ func (o ValidationOptions) validateContent(format Format, normalizedPath string,
 				fmt.Sprintf("failed to decode JSON kind %s: %v", kind, err),
 			))
 
-		case isXML:
+		case format.xml != nil:
 			diagnostics = append(diagnostics, newDiagnostic(
 				CodeParseInvalidXML,
 				normalizedPath,
@@ -345,7 +357,7 @@ func (o ValidationOptions) validateContent(format Format, normalizedPath string,
 		if isJSON {
 			extra := s.locateJSONError(normalizedPath, failure, err, strict)
 			diagnostics = append(diagnostics, extra...)
-		} else if isXML {
+		} else if format.xml != nil {
 			s.locateXMLError(failure, err)
 		}
 
@@ -355,7 +367,7 @@ func (o ValidationOptions) validateContent(format Format, normalizedPath string,
 	var findings []lint.Diagnostic
 
 	if isJSON {
-		findings = s.analyzeJSON(normalizedPath, value, jsonCodec.jsonConstraints())
+		findings = s.analyzeJSON(normalizedPath, value, format.schema())
 		if len(findings) > 0 || strict != nil {
 			diagnostics = s.locateJSONFields(normalizedPath, findings, strict)
 		}

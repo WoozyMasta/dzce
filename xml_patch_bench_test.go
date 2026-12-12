@@ -41,9 +41,9 @@ func BenchmarkXMLCatalog(b *testing.B) {
 		b.SetBytes(int64(len(data)))
 		b.ReportAllocs()
 
-		edit := XMLEdit{Path: "/type/1000/name", Value: "ExampleWithLongerName"}
+		edit := Edit{Path: "/type/1000/name", Value: quoted("ExampleWithLongerName")}
 		for b.Loop() {
-			if _, err := PatchXML(KindTypes, data, edit); err != nil {
+			if _, err := patchDocument(KindTypes, data, edit); err != nil {
 				b.Fatal(err)
 			}
 		}

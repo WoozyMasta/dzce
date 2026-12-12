@@ -96,12 +96,12 @@ func TestDetectKind(t *testing.T) {
 func TestDecodeEncodeRoundtripByKind(t *testing.T) {
 	for kind := range sampleFixtureByKind {
 		t.Run(string(kind), func(t *testing.T) {
-			first, err := Decode(kind, readSampleByKind(t, kind))
+			first, err := kind.Decode(readSampleByKind(t, kind))
 			if err != nil {
 				t.Fatalf("Decode(%s) error: %v", kind, err)
 			}
 
-			encodedFirst, err := Encode(kind, first)
+			encodedFirst, err := kind.Encode(first)
 			if err != nil {
 				t.Fatalf("Encode(%s) error: %v", kind, err)
 			}
@@ -113,12 +113,12 @@ func TestDecodeEncodeRoundtripByKind(t *testing.T) {
 				t.Fatalf("Encode(%s) does not contain xml header", kind)
 			}
 
-			second, err := Decode(kind, encodedFirst)
+			second, err := kind.Decode(encodedFirst)
 			if err != nil {
 				t.Fatalf("Decode(%s) on encoded payload error: %v", kind, err)
 			}
 
-			encodedSecond, err := Encode(kind, second)
+			encodedSecond, err := kind.Encode(second)
 			if err != nil {
 				t.Fatalf("Encode(%s) second pass error: %v", kind, err)
 			}
@@ -156,7 +156,7 @@ func TestDecodeNegativeByKind(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := Decode(tc.kind, readFixture(t, tc.fixture)); err == nil {
+			if _, err := tc.kind.Decode(readFixture(t, tc.fixture)); err == nil {
 				t.Fatalf("Decode(%q) expected error", tc.kind)
 			}
 		})
@@ -165,144 +165,144 @@ func TestDecodeNegativeByKind(t *testing.T) {
 
 // TestTypedDecodeFunctions checks representative fields returned by format-specific decoders.
 func TestTypedDecodeFunctions(t *testing.T) {
-	typesFile, err := DecodeTypes(readSampleByKind(t, KindTypes))
+	typesFile, err := Decode[TypesFile](readSampleByKind(t, KindTypes))
 	if err != nil {
-		t.Fatalf("DecodeTypes() error: %v", err)
+		t.Fatalf("Decode[TypesFile]() error: %v", err)
 	}
 
 	if len(typesFile.Types) != 1 {
-		t.Fatalf("DecodeTypes() type count = %d, want 1", len(typesFile.Types))
+		t.Fatalf("Decode[TypesFile]() type count = %d, want 1", len(typesFile.Types))
 	}
 
-	eventsFile, err := DecodeEvents(readSampleByKind(t, KindEvents))
+	eventsFile, err := Decode[EventsFile](readSampleByKind(t, KindEvents))
 	if err != nil {
-		t.Fatalf("DecodeEvents() error: %v", err)
+		t.Fatalf("Decode[EventsFile]() error: %v", err)
 	}
 
 	if len(eventsFile.Events) != 1 {
-		t.Fatalf("DecodeEvents() event count = %d, want 1", len(eventsFile.Events))
+		t.Fatalf("Decode[EventsFile]() event count = %d, want 1", len(eventsFile.Events))
 	}
 
-	globalsFile, err := DecodeGlobals(readSampleByKind(t, KindGlobals))
+	globalsFile, err := Decode[GlobalsFile](readSampleByKind(t, KindGlobals))
 	if err != nil {
-		t.Fatalf("DecodeGlobals() error: %v", err)
+		t.Fatalf("Decode[GlobalsFile]() error: %v", err)
 	}
 
 	if len(globalsFile.Vars) != 3 {
-		t.Fatalf("DecodeGlobals() variable count = %d, want 3", len(globalsFile.Vars))
+		t.Fatalf("Decode[GlobalsFile]() variable count = %d, want 3", len(globalsFile.Vars))
 	}
 
-	messagesFile, err := DecodeMessages(readSampleByKind(t, KindMessages))
+	messagesFile, err := Decode[MessagesFile](readSampleByKind(t, KindMessages))
 	if err != nil {
-		t.Fatalf("DecodeMessages() error: %v", err)
+		t.Fatalf("Decode[MessagesFile]() error: %v", err)
 	}
 
 	if len(messagesFile.Messages) != 1 {
-		t.Fatalf("DecodeMessages() messages count = %d, want 1", len(messagesFile.Messages))
+		t.Fatalf("Decode[MessagesFile]() messages count = %d, want 1", len(messagesFile.Messages))
 	}
 
-	environment, err := DecodeEnvironment(readSampleByKind(t, KindEnvironment))
+	environment, err := Decode[EnvironmentFile](readSampleByKind(t, KindEnvironment))
 	if err != nil {
-		t.Fatalf("DecodeEnvironment() error: %v", err)
+		t.Fatalf("Decode[EnvironmentFile]() error: %v", err)
 	}
 
 	if environment.Territories == nil || len(environment.Territories.Territories) != 1 {
-		t.Fatalf("DecodeEnvironment() territory count mismatch")
+		t.Fatalf("Decode[EnvironmentFile]() territory count mismatch")
 	}
 
-	spawns, err := DecodeEventSpawns(readSampleByKind(t, KindEventSpawns))
+	spawns, err := Decode[EventSpawnsFile](readSampleByKind(t, KindEventSpawns))
 	if err != nil {
-		t.Fatalf("DecodeEventSpawns() error: %v", err)
+		t.Fatalf("Decode[EventSpawnsFile]() error: %v", err)
 	}
 
 	if len(spawns.Events) != 1 {
-		t.Fatalf("DecodeEventSpawns() event count = %d, want 1", len(spawns.Events))
+		t.Fatalf("Decode[EventSpawnsFile]() event count = %d, want 1", len(spawns.Events))
 	}
 
-	territory, err := DecodeTerritory(readSampleByKind(t, KindTerritories))
+	territory, err := Decode[TerritoryFile](readSampleByKind(t, KindTerritories))
 	if err != nil {
-		t.Fatalf("DecodeTerritory() error: %v", err)
+		t.Fatalf("Decode[TerritoryFile]() error: %v", err)
 	}
 
 	if len(territory.Territories) != 1 {
-		t.Fatalf("DecodeTerritory() territories count = %d, want 1", len(territory.Territories))
+		t.Fatalf("Decode[TerritoryFile]() territories count = %d, want 1", len(territory.Territories))
 	}
 
-	mapGroupProto, err := DecodeMapGroupProto(readSampleByKind(t, KindMapGroupProto))
+	mapGroupProto, err := Decode[MapGroupProtoFile](readSampleByKind(t, KindMapGroupProto))
 	if err != nil {
-		t.Fatalf("DecodeMapGroupProto() error: %v", err)
+		t.Fatalf("Decode[MapGroupProtoFile]() error: %v", err)
 	}
 
 	if len(mapGroupProto.Groups) != 1 {
-		t.Fatalf("DecodeMapGroupProto() groups count = %d, want 1", len(mapGroupProto.Groups))
+		t.Fatalf("Decode[MapGroupProtoFile]() groups count = %d, want 1", len(mapGroupProto.Groups))
 	}
 
-	mapClusterProto, err := DecodeMapClusterProto(readSampleByKind(t, KindMapClusterProto))
+	mapClusterProto, err := Decode[MapClusterProtoFile](readSampleByKind(t, KindMapClusterProto))
 	if err != nil {
-		t.Fatalf("DecodeMapClusterProto() error: %v", err)
+		t.Fatalf("Decode[MapClusterProtoFile]() error: %v", err)
 	}
 
 	if len(mapClusterProto.ClusterGroups) != 1 {
-		t.Fatalf("DecodeMapClusterProto() clusters count = %d, want 1", len(mapClusterProto.ClusterGroups))
+		t.Fatalf("Decode[MapClusterProtoFile]() clusters count = %d, want 1", len(mapClusterProto.ClusterGroups))
 	}
 
-	mapGroupPos, err := DecodeMapGroupPos(readSampleByKind(t, KindMapGroupPos))
+	mapGroupPos, err := Decode[MapGroupPosFile](readSampleByKind(t, KindMapGroupPos))
 	if err != nil {
-		t.Fatalf("DecodeMapGroupPos() error: %v", err)
+		t.Fatalf("Decode[MapGroupPosFile]() error: %v", err)
 	}
 
 	if len(mapGroupPos.Groups) != 1 {
-		t.Fatalf("DecodeMapGroupPos() groups count = %d, want 1", len(mapGroupPos.Groups))
+		t.Fatalf("Decode[MapGroupPosFile]() groups count = %d, want 1", len(mapGroupPos.Groups))
 	}
 
-	mapGroupDirt, err := DecodeMapGroupDirt(readSampleByKind(t, KindMapGroupDirt))
+	mapGroupDirt, err := Decode[MapGroupDirtFile](readSampleByKind(t, KindMapGroupDirt))
 	if err != nil {
-		t.Fatalf("DecodeMapGroupDirt() error: %v", err)
+		t.Fatalf("Decode[MapGroupDirtFile]() error: %v", err)
 	}
 
 	if len(mapGroupDirt.Groups) != 1 {
-		t.Fatalf("DecodeMapGroupDirt() groups count = %d, want 1", len(mapGroupDirt.Groups))
+		t.Fatalf("Decode[MapGroupDirtFile]() groups count = %d, want 1", len(mapGroupDirt.Groups))
 	}
 
-	mapGroupCluster, err := DecodeMapGroupCluster(readSampleByKind(t, KindMapGroupCluster))
+	mapGroupCluster, err := Decode[MapGroupClusterFile](readSampleByKind(t, KindMapGroupCluster))
 	if err != nil {
-		t.Fatalf("DecodeMapGroupCluster() error: %v", err)
+		t.Fatalf("Decode[MapGroupClusterFile]() error: %v", err)
 	}
 
 	if len(mapGroupCluster.Groups) != 1 {
-		t.Fatalf("DecodeMapGroupCluster() groups count = %d, want 1", len(mapGroupCluster.Groups))
+		t.Fatalf("Decode[MapGroupClusterFile]() groups count = %d, want 1", len(mapGroupCluster.Groups))
 	}
 
-	underground, err := DecodeUndergroundTriggers(
+	underground, err := Decode[UndergroundTriggersFile](
 		readSampleByKind(t, KindUndergroundTriggers),
 	)
 	if err != nil {
-		t.Fatalf("DecodeUndergroundTriggers() error: %v", err)
+		t.Fatalf("Decode[UndergroundTriggersFile]() error: %v", err)
 	}
 
 	if len(underground.Triggers) != 1 {
 		t.Fatalf(
-			"DecodeUndergroundTriggers() triggers count = %d, want 1",
+			"Decode[UndergroundTriggersFile]() triggers count = %d, want 1",
 			len(underground.Triggers),
 		)
 	}
 
-	effectAreas, err := DecodeEffectArea(readSampleByKind(t, KindEffectArea))
+	effectAreas, err := Decode[EffectAreaFile](readSampleByKind(t, KindEffectArea))
 	if err != nil {
-		t.Fatalf("DecodeEffectArea() error: %v", err)
+		t.Fatalf("Decode[EffectAreaFile]() error: %v", err)
 	}
 
 	if len(effectAreas.Areas) != 2 {
-		t.Fatalf("DecodeEffectArea() areas count = %d, want 2", len(effectAreas.Areas))
+		t.Fatalf("Decode[EffectAreaFile]() areas count = %d, want 2", len(effectAreas.Areas))
 	}
 
-	gameplay, err := DecodeGameplay(readSampleByKind(t, KindGameplay))
+	gameplay, err := Decode[GameplayFile](readSampleByKind(t, KindGameplay))
 	if err != nil {
-		t.Fatalf("DecodeGameplay() error: %v", err)
+		t.Fatalf("Decode[GameplayFile]() error: %v", err)
 	}
 
 	if gameplay.Version == nil || *gameplay.Version != 123 {
-		t.Fatalf("DecodeGameplay() version mismatch")
+		t.Fatalf("Decode[GameplayFile]() version mismatch")
 	}
 
 	vehicle := gameplay.VehicleData
@@ -314,51 +314,51 @@ func TestTypedDecodeFunctions(t *testing.T) {
 		t.Fatalf("unexpected vehicle decay multipliers: %+v", vehicle)
 	}
 
-	gearPresets, err := DecodeGameplayGearPresets(
+	gearPresets, err := Decode[GameplayGearPresetsFile](
 		readSampleByKind(t, KindGameplayGearPresets),
 	)
 	if err != nil {
-		t.Fatalf("DecodeGameplayGearPresets() error: %v", err)
+		t.Fatalf("Decode[GameplayGearPresetsFile]() error: %v", err)
 	}
 
 	if len(*gearPresets) != 1 {
 		t.Fatalf(
-			"DecodeGameplayGearPresets() presets count = %d, want 1",
+			"Decode[GameplayGearPresetsFile]() presets count = %d, want 1",
 			len(*gearPresets),
 		)
 	}
 
-	objectSpawner, err := DecodeObjectSpawner(
+	objectSpawner, err := Decode[ObjectSpawnerFile](
 		readSampleByKind(t, KindObjectSpawner),
 	)
 	if err != nil {
-		t.Fatalf("DecodeObjectSpawner() error: %v", err)
+		t.Fatalf("Decode[ObjectSpawnerFile]() error: %v", err)
 	}
 
 	if len(objectSpawner.Objects) != 1 {
 		t.Fatalf(
-			"DecodeObjectSpawner() objects count = %d, want 1",
+			"Decode[ObjectSpawnerFile]() objects count = %d, want 1",
 			len(objectSpawner.Objects),
 		)
 	}
 
-	ceProjectConfig, err := DecodeCEProjectConfig(
+	ceProjectConfig, err := Decode[CEProjectConfigFile](
 		readSampleByKind(t, KindCEProjectConfig),
 	)
 	if err != nil {
-		t.Fatalf("DecodeCEProjectConfig() error: %v", err)
+		t.Fatalf("Decode[CEProjectConfigFile]() error: %v", err)
 	}
 
 	if ceProjectConfig.Global == nil || ceProjectConfig.Layers == nil {
-		t.Fatalf("DecodeCEProjectConfig() expected global and layers sections")
+		t.Fatalf("Decode[CEProjectConfigFile]() expected global and layers sections")
 	}
 }
 
 // TestEncodeWrongValueType checks that a model of the wrong kind yields ErrUnsupportedValue.
 func TestEncodeWrongValueType(t *testing.T) {
-	_, err := Encode(KindTypes, &EventsFile{})
+	_, err := KindTypes.Encode(&EventsFile{})
 	if err == nil {
-		t.Fatal("Encode(KindTypes, EventsFile) expected error")
+		t.Fatal("KindTypes.Encode(EventsFile) expected error")
 	}
 
 	if !errors.Is(err, ErrUnsupportedValue) {
@@ -574,11 +574,11 @@ func TestLoadFileDetectCEProjectByContent(t *testing.T) {
 
 // TestSaveFileDetectByValueType checks encoder selection for a custom project filename.
 func TestSaveFileDetectByValueType(t *testing.T) {
-	cfg, err := DecodeCEProjectConfig(
+	cfg, err := Decode[CEProjectConfigFile](
 		readFixture(t, filepath.Join("positive", "ceproject-config.xml")),
 	)
 	if err != nil {
-		t.Fatalf("DecodeCEProjectConfig() error: %v", err)
+		t.Fatalf("Decode[CEProjectConfigFile]() error: %v", err)
 	}
 
 	path := filepath.Join(t.TempDir(), "custom-output.xml")

@@ -30,14 +30,14 @@ var (
 	// ErrXMLRootCount reports an XML document without exactly one root element.
 	ErrXMLRootCount = errors.New("XML document must have exactly one root element")
 
-	// ErrXMLPatchPath reports an invalid field or record path or a missing target.
-	ErrXMLPatchPath = errors.New("invalid XML patch path")
+	// ErrPatchPath reports an invalid field or record path or a missing target.
+	ErrPatchPath = errors.New("invalid patch path")
 
-	// ErrXMLPatchConflict reports ambiguous targets, existing add targets or overlapping edits.
-	ErrXMLPatchConflict = errors.New("ambiguous XML patch target")
+	// ErrPatchConflict reports ambiguous targets, existing add targets or overlapping edits.
+	ErrPatchConflict = errors.New("ambiguous patch target")
 
-	// ErrXMLPatchValue reports an invalid operation or a value that cannot be represented or decoded.
-	ErrXMLPatchValue = errors.New("invalid XML patch value")
+	// ErrPatchValue reports an invalid operation or a value that cannot be represented or decoded.
+	ErrPatchValue = errors.New("invalid patch value")
 
 	// ErrEconomyCoreCycle reports recursive economycore include cycle.
 	ErrEconomyCoreCycle = errors.New("economycore include cycle")

@@ -20,10 +20,8 @@ type eventLink struct {
 // scanXML uses the loader's snapshot and declared kind, even for custom names.
 // Repeated includes still need fresh positions for their merge priority.
 func (analysis *economyCoreAnalysis) scanXML(path string, kind Kind, raw []byte) (*validationSource, error) {
-	format, _ := DefaultRegistry().Get(kind)
-	model, ok := format.(xmlModel)
-
-	if !ok {
+	format := formats[kind]
+	if format == nil || format.xml == nil {
 		return nil, nil
 	}
 
@@ -35,7 +33,7 @@ func (analysis *economyCoreAnalysis) scanXML(path string, kind Kind, raw []byte)
 		src.strictXML = !seen
 	}
 
-	findings, err := src.checkXMLDocument(path, model)
+	findings, err := src.checkXMLDocument(path, format.xml)
 	if src.strictXML {
 		analysis.checked[key] = struct{}{}
 

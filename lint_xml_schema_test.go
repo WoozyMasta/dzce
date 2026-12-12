@@ -21,39 +21,12 @@ import (
 func TestXMLSchemaParity(t *testing.T) {
 	t.Parallel()
 
-	names := map[Kind]string{
-		KindTypes:                "types",
-		KindEvents:               "events",
-		KindEconomy:              "economy",
-		KindGlobals:              "globals",
-		KindMessages:             "messages",
-		KindSpawnableTypes:       "spawnable-types",
-		KindRandomPresets:        "random-presets",
-		KindEconomyCore:          "economy-core",
-		KindEnvironment:          "environment",
-		KindEventSpawns:          "event-spawns",
-		KindEventGroups:          "event-groups",
-		KindPlayerSpawnPoints:    "player-spawn-points",
-		KindWeather:              "weather",
-		KindLimitsDefinition:     "limits-definition",
-		KindLimitsDefinitionUser: "limits-definition-user",
-		KindIgnoreList:           "ignore-list",
-		KindTerritories:          "territory",
-		KindMapGroupProto:        "map-group-proto",
-		KindMapClusterProto:      "map-cluster-proto",
-		KindMapGroupPos:          "map-group-pos",
-		KindMapGroupDirt:         "map-group-dirt",
-		KindMapGroupCluster:      "map-group-cluster",
-		KindCEProjectConfig:      "ce-project-config",
-	}
-
-	for kind, format := range defaultRegistry.formats {
-		model, ok := format.(xmlModel)
-		if !ok {
+	for kind, format := range formats {
+		if format.xml == nil {
 			continue
 		}
 
-		name := names[kind]
+		name := format.Schema
 		if name == "" {
 			t.Fatalf("missing schema for %s", kind)
 		}
@@ -71,7 +44,7 @@ func TestXMLSchemaParity(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			checkXMLRequired(t, model.xmlRoot(), "$", validator.Index(nil))
+			checkXMLRequired(t, format.xml, "$", validator.Index(nil))
 
 			for path, field := range validator.Index(structuralKeywords) {
 				if field.Literal(constraints.Enum) == "" && field.Literal(constraints.Minimum) == "" {
@@ -191,7 +164,7 @@ func checkXMLBoundary(t *testing.T, kind Kind, validator *constraints.Validator,
 	for i, value := range []string{good, bad} {
 		data := fmt.Appendf(nil, pattern, value)
 
-		decoded, err := Decode(kind, data)
+		decoded, err := kind.Decode(data)
 		if err != nil {
 			t.Fatal(err)
 		}

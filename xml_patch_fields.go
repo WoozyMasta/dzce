@@ -31,9 +31,9 @@ func (insertions xmlInsertions) group(parent xmlRef, path string) *xmlAdditions 
 }
 
 // add accepts only missing fields. All checks use the original parent.
-func (group *xmlAdditions) add(parent xmlRef, field xmlProperty, edit XMLEdit) error {
-	if edit.Value == "" && field.requiresValue() {
-		return ErrXMLPatchValue
+func (group *xmlAdditions) add(parent xmlRef, field xmlProperty, edit xmlEdit) error {
+	if edit.text == "" && field.requiresValue() {
+		return ErrPatchValue
 	}
 
 	change, err := edit.replacement(sourceSpan{}, false)
@@ -43,7 +43,7 @@ func (group *xmlAdditions) add(parent xmlRef, field xmlProperty, edit XMLEdit) e
 
 	if field.attr {
 		if _, exists := parent.attribute(field.name); exists {
-			return ErrXMLPatchConflict
+			return ErrPatchConflict
 		}
 
 		group.attrs = append(group.attrs, parent.newAttribute(field.name, change.value))
@@ -52,11 +52,11 @@ func (group *xmlAdditions) add(parent xmlRef, field xmlProperty, edit XMLEdit) e
 	}
 
 	if parent.node().text.end != 0 {
-		return ErrXMLPatchConflict
+		return ErrPatchConflict
 	}
 
 	for range parent.children(field.name) {
-		return ErrXMLPatchConflict
+		return ErrPatchConflict
 	}
 
 	group.children = append(group.children, "<"+field.name+">"+change.value+"</"+field.name+">")
@@ -84,7 +84,7 @@ func (r xmlRef) newAttribute(name, value string) string {
 }
 
 // appendChanges emits at most two splices, one in the start tag and one before the end tag.
-func (group *xmlAdditions) appendChanges(changes []xmlReplacement, parent xmlRef) []xmlReplacement {
+func (group *xmlAdditions) appendChanges(changes []replacement, parent xmlRef) []replacement {
 	node := parent.node()
 	data := parent.source.data
 	empty := node.open.end == node.end
@@ -102,7 +102,7 @@ func (group *xmlAdditions) appendChanges(changes []xmlReplacement, parent xmlRef
 		body := strings.Join(group.children, "")
 		value := attrs + ">" + body + "</" + string(data[name.start:name.end]) + ">"
 
-		return append(changes, xmlReplacement{
+		return append(changes, replacement{
 			path:  group.path,
 			span:  sourceSpan{start: attrPos, end: node.end},
 			value: value,
@@ -110,7 +110,7 @@ func (group *xmlAdditions) appendChanges(changes []xmlReplacement, parent xmlRef
 	}
 
 	if attrs != "" {
-		changes = append(changes, xmlReplacement{
+		changes = append(changes, replacement{
 			path:  group.path,
 			span:  sourceSpan{start: attrPos, end: attrPos},
 			value: attrs,
@@ -119,7 +119,7 @@ func (group *xmlAdditions) appendChanges(changes []xmlReplacement, parent xmlRef
 
 	if len(group.children) != 0 {
 		pos, separator := parent.childInsertion()
-		changes = append(changes, xmlReplacement{
+		changes = append(changes, replacement{
 			path:  group.path,
 			span:  sourceSpan{start: pos, end: pos},
 			value: separator + strings.Join(group.children, separator),
@@ -176,16 +176,16 @@ func skipXMLSpaceBack(data []byte, pos int) int {
 }
 
 // removeElement refuses to discard nested content, comments or extension attributes.
-func (r xmlRef) removeElement(path string) (xmlReplacement, error) {
+func (r xmlRef) removeElement(path string) (replacement, error) {
 	data := r.source.data
 	node := r.node()
 
 	if node.next != r.index+1 || node.text.end < 0 {
-		return xmlReplacement{}, ErrXMLPatchConflict
+		return replacement{}, ErrPatchConflict
 	}
 
 	for range r.attributes() {
-		return xmlReplacement{}, ErrXMLPatchConflict
+		return replacement{}, ErrPatchConflict
 	}
 
 	if node.open.end != node.end {
@@ -197,7 +197,7 @@ func (r xmlRef) removeElement(path string) (xmlReplacement, error) {
 		// Any other markup here belongs to a comment, directive or processing instruction.
 		if bytes.ContainsRune(body, '<') &&
 			!bytes.Equal(body, data[node.text.start:node.text.end]) {
-			return xmlReplacement{}, ErrXMLPatchConflict
+			return replacement{}, ErrPatchConflict
 		}
 	}
 
@@ -205,7 +205,7 @@ func (r xmlRef) removeElement(path string) (xmlReplacement, error) {
 }
 
 // removal also removes a preceding indentation line when present.
-func (r xmlRef) removal(path string) xmlReplacement {
+func (r xmlRef) removal(path string) replacement {
 	node := r.node()
 	data := r.source.data
 	start := node.open.start
@@ -215,5 +215,5 @@ func (r xmlRef) removal(path string) xmlReplacement {
 		start -= len(lastXMLIndent(space))
 	}
 
-	return xmlReplacement{path: path, span: sourceSpan{start: start, end: node.end}}
+	return replacement{path: path, span: sourceSpan{start: start, end: node.end}}
 }

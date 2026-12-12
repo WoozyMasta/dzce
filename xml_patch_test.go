@@ -7,6 +7,7 @@ package dzce
 import (
 	"bytes"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -27,10 +28,10 @@ func TestPatchXML(t *testing.T) {
 	)
 
 	data := []byte(input)
-	got, err := PatchXML(KindTypes, data,
-		XMLEdit{Path: "/type/1/flags/count_in_map", Value: "0"},
-		XMLEdit{Path: "/type/1/name", Value: "B & C"},
-		XMLEdit{Path: "/type/1/nominal", Value: "7"},
+	got, err := patchDocument(KindTypes, data,
+		Edit{Path: "/type/1/flags/count_in_map", Value: quoted("0")},
+		Edit{Path: "/type/1/name", Value: quoted("B & C")},
+		Edit{Path: "/type/1/nominal", Value: quoted("7")},
 	)
 
 	if err != nil || string(got) != want {
@@ -98,7 +99,7 @@ func TestPatchXMLContexts(t *testing.T) {
 			want:  `<types><type name="X"><nominal>-1</nominal></type></types>`,
 		},
 	} {
-		got, err := PatchXML(tc.kind, []byte(tc.input), XMLEdit{Path: tc.path, Value: tc.value})
+		got, err := patchDocument(tc.kind, []byte(tc.input), Edit{Path: tc.path, Value: quoted(tc.value)})
 		if err != nil || string(got) != tc.want {
 			t.Errorf("%s: got %s, %v, want %s", tc.path, got, err, tc.want)
 		}
@@ -114,11 +115,14 @@ func TestXMLPointerTags(t *testing.T) {
 	}
 
 	src := validationSource{data: []byte(`<record label="old"/>`)}
-	if _, err := src.checkXMLDocument("", xmlFormat[record]{}); err != nil {
+	if _, err := src.checkXMLDocument(
+		"",
+		describeXML(reflect.TypeFor[record](), make(map[reflect.Type]*xmlElement)),
+	); err != nil {
 		t.Fatal(err)
 	}
 
-	changes, err := planXMLEdits(src.xmlRoot(), []XMLEdit{{Path: "/a~1b~0c", Value: "new"}})
+	changes, err := planXMLEdits(src.xmlRoot(), []Edit{{Path: "/a~1b~0c", Value: quoted("new")}})
 	if err != nil ||
 		len(changes) != 1 ||
 		string(src.data[changes[0].span.start:changes[0].span.end]) != "old" {
@@ -137,8 +141,8 @@ func TestPatchXMLPaths(t *testing.T) {
 		"/type/-/name", "/type/-1/name", "/type/+0/name", "/type/00/name", "/type//name",
 		"/type/1/name", "/type/99999999999999999999999/name", "/type/0/~2", "/type/0/~1name",
 	} {
-		got, err := PatchXML(KindTypes, data, XMLEdit{Path: path, Value: "2"})
-		if got != nil || !errors.Is(err, ErrXMLPatchPath) {
+		got, err := patchDocument(KindTypes, data, Edit{Path: path, Value: quoted("2")})
+		if got != nil || !errors.Is(err, ErrPatchPath) {
 			t.Errorf("%q: got %s, %v", path, got, err)
 		}
 	}
@@ -154,26 +158,26 @@ func TestPatchXMLAtomic(t *testing.T) {
 		value string
 		want  error
 	}{
-		{`<nominal>1</nominal><nominal>2</nominal>`, "nominal", "3", ErrXMLPatchConflict},
-		{`<flags crafted="0"/><flags crafted="1"/>`, "flags/crafted", "1", ErrXMLPatchConflict},
-		{`<flags crafted="0" x:crafted="1"/>`, "flags/crafted", "1", ErrXMLPatchConflict},
-		{`<nominal>1<!--split-->2</nominal>`, "nominal", "4", ErrXMLPatchConflict},
-		{`<nominal>1<unknown/></nominal>`, "nominal", "3", ErrXMLPatchConflict},
-		{`<nominal><!--keep--></nominal>`, "nominal", "3", ErrXMLPatchConflict},
-		{`<flags/>`, "flags/crafted", "1", ErrXMLPatchPath},
-		{`<nominal>1</nominal>`, "nominal", "abc", ErrXMLPatchValue},
-		{`<nominal>1</nominal>`, "nominal", "", ErrXMLPatchValue},
-		{`<nominal>1</nominal>`, "nominal", "2\x00", ErrXMLPatchValue},
-		{`<nominal>1</nominal>`, "nominal", "\xff", ErrXMLPatchValue},
-		{`<nominal><![CDATA[1]]></nominal>`, "nominal", "2]]>", ErrXMLPatchValue},
-		{`<nominal><![CDATA[1]]></nominal>`, "nominal", "2\r", ErrXMLPatchValue},
-		{"", "name", "duplicate", ErrXMLPatchConflict},
+		{body: `<nominal>1</nominal><nominal>2</nominal>`, path: "nominal", value: "3", want: ErrPatchConflict},
+		{body: `<flags crafted="0"/><flags crafted="1"/>`, path: "flags/crafted", value: "1", want: ErrPatchConflict},
+		{body: `<flags crafted="0" x:crafted="1"/>`, path: "flags/crafted", value: "1", want: ErrPatchConflict},
+		{body: `<nominal>1<!--split-->2</nominal>`, path: "nominal", value: "4", want: ErrPatchConflict},
+		{body: `<nominal>1<unknown/></nominal>`, path: "nominal", value: "3", want: ErrPatchConflict},
+		{body: `<nominal><!--keep--></nominal>`, path: "nominal", value: "3", want: ErrPatchConflict},
+		{body: `<flags/>`, path: "flags/crafted", value: "1", want: ErrPatchPath},
+		{body: `<nominal>1</nominal>`, path: "nominal", value: "abc", want: ErrPatchValue},
+		{body: `<nominal>1</nominal>`, path: "nominal", value: "", want: ErrPatchValue},
+		{body: `<nominal>1</nominal>`, path: "nominal", value: "2\x00", want: ErrPatchValue},
+		{body: `<nominal>1</nominal>`, path: "nominal", value: "\xff", want: ErrPatchValue},
+		{body: `<nominal><![CDATA[1]]></nominal>`, path: "nominal", value: "2]]>", want: ErrPatchValue},
+		{body: `<nominal><![CDATA[1]]></nominal>`, path: "nominal", value: "2\r", want: ErrPatchValue},
+		{body: "", path: "name", value: "duplicate", want: ErrPatchConflict},
 	} {
 		input := `<types><type name="">` + tc.body + `</type></types>`
 		data := []byte(input)
-		got, err := PatchXML(KindTypes, data,
-			XMLEdit{Path: "/type/0/name", Value: "changed"},
-			XMLEdit{Path: "/type/0/" + tc.path, Value: tc.value},
+		got, err := patchDocument(KindTypes, data,
+			Edit{Path: "/type/0/name", Value: quoted("changed")},
+			Edit{Path: "/type/0/" + tc.path, Value: quoted(tc.value)},
 		)
 
 		if got != nil || !errors.Is(err, tc.want) || string(data) != input {
@@ -186,27 +190,27 @@ func TestPatchXMLAtomic(t *testing.T) {
 func TestPatchXMLDocument(t *testing.T) {
 	t.Parallel()
 
-	for _, kind := range []Kind{KindUnknown, KindGameplay, KindAreaFlagsMap} {
-		if _, err := PatchXML(kind, []byte("<types/>")); !errors.Is(err, ErrUnsupportedKind) {
+	for _, kind := range []Kind{KindUnknown, KindAreaFlagsMap} {
+		if _, err := patchDocument(kind, []byte("<types/>")); !errors.Is(err, ErrUnsupportedKind) {
 			t.Errorf("%s: %v", kind, err)
 		}
 	}
 
 	for _, input := range []string{"", "<types>", "<events/>", "<types/><types/>", `<types x="1" x="2"/>`} {
-		if got, err := PatchXML(KindTypes, []byte(input)); err == nil || got != nil {
+		if got, err := patchDocument(KindTypes, []byte(input)); err == nil || got != nil {
 			t.Errorf("%q: got %q, %v", input, got, err)
 		}
 	}
 
 	data := []byte("<types/>")
-	got, err := PatchXML(KindTypes, data)
+	got, err := patchDocument(KindTypes, data)
 
 	if err != nil || !bytes.Equal(data, got) || &data[0] == &got[0] {
 		t.Fatalf("empty patch: %s, %v", got, err)
 	}
 
-	_, err = PatchXML(KindWeather, []byte(`<weather enable="1"/>`), XMLEdit{Path: "/enable", Value: "bad"})
-	if !errors.Is(err, ErrXMLPatchValue) || !strings.Contains(err.Error(), "bad") {
+	_, err = patchDocument(KindWeather, []byte(`<weather enable="1"/>`), Edit{Path: "/enable", Value: quoted("bad")})
+	if !errors.Is(err, ErrPatchValue) || !strings.Contains(err.Error(), "bad") {
 		t.Fatalf("expected invalid toggle, got %v", err)
 	}
 }
@@ -216,21 +220,21 @@ func TestPatchEmptyScalar(t *testing.T) {
 	t.Parallel()
 
 	for _, tc := range []struct{ input, want string }{
-		{`<nominal/>`, `<nominal>3</nominal>`},
-		{`<x:nominal note='x' />`, `<x:nominal note='x'>3</x:nominal>`},
-		{`<nominal></nominal>`, `<nominal>3</nominal>`},
-		{`<nominal>  </nominal>`, `<nominal>3</nominal>`},
-		{`<nominal><![CDATA[]]></nominal>`, `<nominal><![CDATA[3]]></nominal>`},
+		{input: `<nominal/>`, want: `<nominal>3</nominal>`},
+		{input: `<x:nominal note='x' />`, want: `<x:nominal note='x'>3</x:nominal>`},
+		{input: `<nominal></nominal>`, want: `<nominal>3</nominal>`},
+		{input: `<nominal>  </nominal>`, want: `<nominal>3</nominal>`},
+		{input: `<nominal><![CDATA[]]></nominal>`, want: `<nominal><![CDATA[3]]></nominal>`},
 	} {
 		const (
 			before = `<types xmlns:x="urn:x"><type name="A">`
 			after  = `</type></types>`
 		)
 
-		got, err := PatchXML(
+		got, err := patchDocument(
 			KindTypes,
 			[]byte(before+tc.input+after),
-			XMLEdit{Path: "/type/0/nominal", Value: "3"},
+			Edit{Path: "/type/0/nominal", Value: quoted("3")},
 		)
 
 		if err != nil || string(got) != before+tc.want+after {

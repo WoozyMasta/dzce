@@ -13,13 +13,9 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/woozymasta/lintkit/lint"
 )
-
-// xmlRoots caches immutable field trees by the registered root model type.
-var xmlRoots sync.Map
 
 // xmlScalar marks a known text field during strict scanning.
 // Unlike an unknown subtree, it still needs checks for attributes and nested tags.
@@ -27,11 +23,6 @@ var xmlScalar = &xmlElement{}
 
 // xmlEmptyNumber marks a numeric element until the decoder sees character data.
 var xmlEmptyNumber = &xmlElement{}
-
-// xmlModel supplies the element tree for a registered XML codec.
-type xmlModel interface {
-	xmlRoot() *xmlElement
-}
 
 // xmlElement describes the local names decoded at one level of a CE document.
 type xmlElement struct {
@@ -65,7 +56,7 @@ func (seen *xmlSiblings) repeated(depth, parent int, name string) bool {
 }
 
 // checkXMLDocument checks the entire token stream, including content after the root.
-func (s *validationSource) checkXMLDocument(path string, model xmlModel) ([]lint.Diagnostic, error) {
+func (s *validationSource) checkXMLDocument(path string, model *xmlElement) ([]lint.Diagnostic, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(s.data))
 	s.nodes = make([]xmlNode, 0, min(bytes.Count(s.data, []byte("<")), len(s.data)/32))
 	seen := make(map[xml.Name]struct{})
@@ -104,9 +95,7 @@ func (s *validationSource) checkXMLDocument(path string, model xmlModel) ([]lint
 
 				root = name
 
-				if model != nil {
-					fields = model.xmlRoot()
-				}
+				fields = model
 			} else if parent := s.nodes[stack[len(stack)-1]].model; parent != nil {
 				var known bool
 
@@ -257,19 +246,6 @@ func (s *validationSource) checkXMLDocument(path string, model xmlModel) ([]lint
 	return diagnostics, nil
 }
 
-// xmlRoot derives names from the same model the codec decodes.
-func (xmlFormat[T]) xmlRoot() *xmlElement {
-	t := reflect.TypeFor[T]()
-	if cached, ok := xmlRoots.Load(t); ok {
-		return cached.(*xmlElement)
-	}
-
-	root := describeXML(t, make(map[reflect.Type]*xmlElement))
-	xmlRoots.Store(t, root)
-
-	return root
-}
-
 // describeXML follows the direct element and attribute tags used by CE models.
 func describeXML(t reflect.Type, known map[reflect.Type]*xmlElement) *xmlElement {
 	for t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice {
@@ -305,7 +281,7 @@ func describeXML(t reflect.Type, known map[reflect.Type]*xmlElement) *xmlElement
 
 		if key, _, _ := strings.Cut(field.Tag.Get("json"), ","); key != "" && key != "-" {
 			// Encode once so pointer resolution can compare tokens without unescaping.
-			fields.properties[xmlPointerToken(key)] = xmlProperty{name: name, attr: attr, typ: field.Type}
+			fields.properties[pointerToken(key)] = xmlProperty{name: name, attr: attr, typ: field.Type}
 		}
 
 		typ := field.Type

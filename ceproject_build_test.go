@@ -139,7 +139,7 @@ func TestRestoreLimitsPath(t *testing.T) {
 		}
 	}
 
-	data, err := EncodeLimitsDefinition(limits)
+	data, err := Encode(limits)
 	if err != nil {
 		t.Fatal(err)
 	}

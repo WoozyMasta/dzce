@@ -83,9 +83,9 @@ func TestCEPipelineForward(t *testing.T) {
 		t.Fatalf("DecodeAreaFlagsMap() error: %v", err)
 	}
 
-	config, err := DecodeCEProjectConfig(configData)
+	config, err := Decode[CEProjectConfigFile](configData)
 	if err != nil {
-		t.Fatalf("DecodeCEProjectConfig() error: %v", err)
+		t.Fatalf("Decode[CEProjectConfigFile]() error: %v", err)
 	}
 
 	exported, err := ExportCEProjectLayerMasksFromAreaFlags(config, mapFile)
@@ -118,9 +118,9 @@ func TestCEPipelineForward(t *testing.T) {
 		t.Fatalf("ReadFile(%s) error: %v", territoryPath, err)
 	}
 
-	territory, err := DecodeTerritory(territoryData)
+	territory, err := Decode[TerritoryFile](territoryData)
 	if err != nil {
-		t.Fatalf("DecodeTerritory() error: %v", err)
+		t.Fatalf("Decode[TerritoryFile]() error: %v", err)
 	}
 
 	if len(territory.Territories) != 1 {
@@ -137,9 +137,9 @@ func TestCEPipelineRestoreWithTemplate(t *testing.T) {
 		t.Fatalf("WriteFile(%s) error: %v", templatePath, err)
 	}
 
-	templateConfig, err := DecodeCEProjectConfig(templateData)
+	templateConfig, err := Decode[CEProjectConfigFile](templateData)
 	if err != nil {
-		t.Fatalf("DecodeCEProjectConfig() error: %v", err)
+		t.Fatalf("Decode[CEProjectConfigFile]() error: %v", err)
 	}
 
 	militaryMask, err := NewMaskImage(8, 8)
@@ -160,10 +160,13 @@ func TestCEPipelineRestoreWithTemplate(t *testing.T) {
 		t.Fatalf("policeMask.Set() error: %v", err)
 	}
 
-	mapFile, err := BuildAreaFlagsFromCEProjectMasks(templateConfig, map[string]*MaskImage{
-		"Military": militaryMask,
-		"Police":   policeMask,
-	})
+	mapFile, err := BuildAreaFlagsFromCEProjectMasks(
+		templateConfig,
+		map[string]*MaskImage{
+			"Military": militaryMask,
+			"Police":   policeMask,
+		},
+	)
 	if err != nil {
 		t.Fatalf("BuildAreaFlagsFromCEProjectMasks() error: %v", err)
 	}
@@ -233,9 +236,9 @@ func TestCEPipelineRestoreWithTemplate(t *testing.T) {
 		t.Fatalf("ReadFile(%s) error: %v", outConfigPath, err)
 	}
 
-	restoredConfig, err := DecodeCEProjectConfig(restoredConfigData)
+	restoredConfig, err := Decode[CEProjectConfigFile](restoredConfigData)
 	if err != nil {
-		t.Fatalf("DecodeCEProjectConfig(restored) error: %v", err)
+		t.Fatalf("Decode[CEProjectConfigFile](restored) error: %v", err)
 	}
 
 	if restoredConfig.TerritoryTypeList == nil {
@@ -300,7 +303,7 @@ func TestCEPipelineRestoreWithTemplate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	maskOnly, err := DecodeCEProjectConfig(data)
+	maskOnly, err := Decode[CEProjectConfigFile](data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -394,9 +397,9 @@ func TestCEPipelineRestoreSyntheticConfig(t *testing.T) {
 		t.Fatalf("ReadFile(%s) error: %v", configPath, err)
 	}
 
-	config, err := DecodeCEProjectConfig(configData)
+	config, err := Decode[CEProjectConfigFile](configData)
 	if err != nil {
-		t.Fatalf("DecodeCEProjectConfig() error: %v", err)
+		t.Fatalf("Decode[CEProjectConfigFile]() error: %v", err)
 	}
 
 	if config.Areas == nil || config.Areas.Usages == nil || config.Areas.Values == nil {

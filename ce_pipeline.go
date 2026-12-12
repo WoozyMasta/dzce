@@ -82,7 +82,7 @@ func (pipeline CEPipeline) Forward() (*CEForwardResult, error) {
 		return nil, fmt.Errorf("read CEProject config %q: %w", pipeline.ConfigPath, err)
 	}
 
-	config, err := DecodeCEProjectConfig(configData)
+	config, err := Decode[CEProjectConfigFile](configData)
 	if err != nil {
 		return nil, fmt.Errorf("decode CEProject config %q: %w", pipeline.ConfigPath, err)
 	}
@@ -188,7 +188,7 @@ func (pipeline CEPipeline) Restore(
 		return nil, err
 	}
 
-	encodedConfig, err := EncodeCEProjectConfig(config)
+	encodedConfig, err := Encode(config)
 	if err != nil {
 		return nil, err
 	}
@@ -261,7 +261,7 @@ func LoadTerritoryFilesFromDir(dir string) (map[string]*TerritoryFile, error) {
 			return nil, fmt.Errorf("read territory file %q: %w", path, readErr)
 		}
 
-		file, decodeErr := DecodeTerritory(data)
+		file, decodeErr := Decode[TerritoryFile](data)
 		if decodeErr != nil {
 			return nil, fmt.Errorf("decode territory file %q: %w", path, decodeErr)
 		}
@@ -310,7 +310,7 @@ func SaveTerritoryFilesToDir(
 
 		fileName := normalizeTerritoryFileName(key)
 
-		encoded, err := EncodeTerritory(file)
+		encoded, err := Encode(file)
 		if err != nil {
 			return err
 		}
@@ -405,7 +405,7 @@ func loadRestoreConfig(
 			return nil, fmt.Errorf("read limits definition %q: %w", path, err)
 		}
 
-		limits, err := DecodeLimitsDefinition(data)
+		limits, err := Decode[LimitsDefinitionFile](data)
 		if err != nil {
 			return nil, fmt.Errorf("decode limits definition %q: %w", path, err)
 		}
@@ -427,7 +427,7 @@ func loadRestoreConfig(
 		return nil, fmt.Errorf("read restore template %q: %w", path, err)
 	}
 
-	config, err := DecodeCEProjectConfig(data)
+	config, err := Decode[CEProjectConfigFile](data)
 	if err != nil {
 		return nil, fmt.Errorf("decode restore template %q: %w", path, err)
 	}

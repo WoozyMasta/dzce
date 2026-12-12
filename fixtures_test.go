@@ -54,12 +54,12 @@ func TestFixturesPositive(t *testing.T) {
 				t.Fatalf("DetectKind(%s) = %q, want %q", path, kind, tc.kind)
 			}
 
-			value, err := Decode(kind, data)
+			value, err := kind.Decode(data)
 			if err != nil {
 				t.Fatalf("Decode(%s) error: %v", path, err)
 			}
 
-			if _, err = Encode(kind, value); err != nil {
+			if _, err = kind.Encode(value); err != nil {
 				t.Fatalf("Encode(%s) error: %v", path, err)
 			}
 
@@ -111,7 +111,7 @@ func TestFixturesNegative(t *testing.T) {
 				t.Fatalf("DetectKind(%s) = %q, want %q", path, kind, tc.kind)
 			}
 
-			if _, err := Decode(kind, data); err == nil {
+			if _, err := kind.Decode(data); err == nil {
 				t.Fatalf("Decode(%s) expected error", path)
 			}
 

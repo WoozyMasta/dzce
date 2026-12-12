@@ -20,6 +20,7 @@ type sourceSpan struct {
 
 // validationSource tracks locations for one validation call.
 type validationSource struct {
+	json      *jsonNode  // json holds the indexed root when validating a document revision.
 	nodes     []xmlNode  // nodes indexes XML elements in preorder.
 	data      []byte     // data is the unmodified input, including line endings.
 	lines     []int      // lines holds line starts, built only for files with findings.

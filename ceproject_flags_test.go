@@ -84,7 +84,7 @@ func TestProjectSignedMasks(t *testing.T) {
 	layer := CEProjectLayer{Name: "Top", UsageFlags: "2147483648", ValueFlags: "-1"}
 	project.Layers.Layers = []CEProjectLayer{layer}
 
-	data, err := Encode(KindCEProjectConfig, project)
+	data, err := KindCEProjectConfig.Encode(project)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestProjectSignedMasks(t *testing.T) {
 		t.Fatalf("unexpected XML or input mutation: %s", data)
 	}
 
-	decoded, err := DecodeCEProjectConfig(data)
+	decoded, err := Decode[CEProjectConfigFile](data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestProjectSignedMasks(t *testing.T) {
 
 	for _, invalid := range []string{"-2147483649", "4294967296", "word"} {
 		project.Layers.Layers[0].UsageFlags = invalid
-		if _, err := EncodeCEProjectConfig(project); err == nil {
+		if _, err := Encode(project); err == nil {
 			t.Errorf("encoded invalid usage mask %q", invalid)
 		}
 	}
@@ -193,7 +193,7 @@ func TestRestoreOverlay(t *testing.T) {
 		{Name: "Town", UsageFlags: "1"},
 	}
 
-	data, err := EncodeCEProjectConfig(project)
+	data, err := Encode(project)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,7 +250,7 @@ func TestRestoreOverlay(t *testing.T) {
 
 // TestRestoreCompleteBlocks preserves repeated zones and empty editor territories.
 func TestRestoreCompleteBlocks(t *testing.T) {
-	project, err := DecodeCEProjectConfig([]byte(`<zg-config><territory-type-list>
+	project, err := Decode[CEProjectConfigFile]([]byte(`<zg-config><territory-type-list>
 		<territory-type name="wolf">
 			<territory name="West" color="1" visible="1">
 				<zone x="1" d="25"/><zone x="1" d="48"/>

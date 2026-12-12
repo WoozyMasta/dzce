@@ -12,7 +12,7 @@ import (
 
 // TestXMLRootMetadata keeps XML root enforcement out of the public JSON payload.
 func TestXMLRootMetadata(t *testing.T) {
-	file, err := DecodeTypes([]byte(`<types/>`))
+	file, err := Decode[TypesFile]([]byte(`<types/>`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,7 +22,7 @@ func TestXMLRootMetadata(t *testing.T) {
 		t.Fatalf("marshal empty catalog = %s, %v", data, err)
 	}
 
-	if _, err := DecodeTypes([]byte(`<events/>`)); err == nil {
+	if _, err := Decode[TypesFile]([]byte(`<events/>`)); err == nil {
 		t.Fatal("accepted a different XML root")
 	}
 }
@@ -31,7 +31,7 @@ func TestXMLRootMetadata(t *testing.T) {
 func TestWeatherToggleRoundTrip(t *testing.T) {
 	t.Parallel()
 
-	file, err := DecodeWeather([]byte(`<weather reset="YES" enable="off"/>`))
+	file, err := Decode[WeatherFile]([]byte(`<weather reset="YES" enable="off"/>`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,12 +57,12 @@ func TestWeatherToggleRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	xmlData, err := EncodeWeather(&decoded)
+	xmlData, err := Encode(&decoded)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	restored, err := DecodeWeather(xmlData)
+	restored, err := Decode[WeatherFile](xmlData)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,12 +113,12 @@ func TestEffectAreaSettings(t *testing.T) {
 	}]
 }`)
 
-	file, err := DecodeEffectArea(data)
+	file, err := Decode[EffectAreaFile](data)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	encoded, err := EncodeEffectArea(file)
+	encoded, err := Encode(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +236,7 @@ func TestMissionConstraints(t *testing.T) {
 
 // TestRestoreTerritoryAttributes matches repeated names by geometry and rejects ambiguous tuples.
 func TestRestoreTerritoryAttributes(t *testing.T) {
-	config, err := DecodeCEProjectConfig([]byte(`<zg-config><territory-type-list>
+	config, err := Decode[CEProjectConfigFile]([]byte(`<zg-config><territory-type-list>
 		<territory-type name="herd">
 			<territory name="North" visible="1" color="1">
 				<zone name="Graze" x="1" d="25"/><zone name="Graze" x="2" d="94"/>

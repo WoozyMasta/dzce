@@ -24,9 +24,10 @@ and this project adheres to [Semantic Versioning][].
   and economy core trees, including unknown elements,
   unknown attributes, unexpected text in containers,
   repeated single elements and empty numbers.
-* Add `PatchXML` to edit scalar fields, including empty elements,
-  and insert or remove objects and array records by JSON Pointer
-  while preserving comments, formatting and unknown elements.
+* Add an immutable XML and JSON document with source spans,
+  validation, model projection and atomic edits by JSON Pointer.
+  Return byte edits for editors or a complete patched buffer.
+* Expose the format catalog and generate native files from model JSON.
 * Preserve `carDecayMultiplier` and `motorbikeDecayMultiplier`
   in gameplay vehicle settings, including explicit zero values.
 * Test available mission files and seasonal overlays
@@ -48,6 +49,10 @@ and this project adheres to [Semantic Versioning][].
 
 ### Changed
 
+* **Breaking** Replace per-format text codecs with `Decode[T]` and `Encode`.
+  Move runtime dispatch to `Kind.Decode` and `Kind.Encode`.
+  Replace the public registry and reader/writer wrappers
+  with catalog lookup and byte-oriented codecs.
 * Require Go 1.26 and use `schemadoc/constraints`
   for structural JSON diagnostics.
   Bind model fields once per JSON codec.

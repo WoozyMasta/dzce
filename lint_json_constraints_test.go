@@ -13,7 +13,7 @@ import (
 func TestJSONBinding(t *testing.T) {
 	t.Parallel()
 
-	codec := newJSONFormat[ObjectSpawnerFile](KindObjectSpawner, "object-spawner")
+	load := jsonSchema[ObjectSpawnerFile]("object-spawner")
 
 	var (
 		checks [8]*jsonCheck
@@ -23,7 +23,7 @@ func TestJSONBinding(t *testing.T) {
 
 	for i := range checks {
 		group.Go(func() {
-			checks[i] = codec.jsonConstraints()
+			checks[i] = load()
 			strict[i] = checks[i].strict()
 		})
 	}
@@ -36,13 +36,12 @@ func TestJSONBinding(t *testing.T) {
 		}
 	}
 
-	for kind, format := range defaultRegistry.formats {
-		model, ok := format.(jsonModel)
-		if !ok {
+	for kind, format := range formats {
+		if format.Encoding != "json" {
 			continue
 		}
 
-		check := model.jsonConstraints()
+		check := format.schema()
 		seen := make(map[string]bool)
 
 		var visit func(*jsonProjection, string)
