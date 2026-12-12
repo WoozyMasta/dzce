@@ -7,17 +7,15 @@ package dzce
 import (
 	"fmt"
 	"slices"
-
-	"github.com/woozymasta/lintkit/lint"
 )
 
 // analyzeMessagesFile validates numeric and enum constraints for message entries.
-func (s *validationSource) analyzeMessagesFile(path string, file *MessagesFile) []lint.Diagnostic {
+func (s *validationSource) analyzeMessagesFile(path string, file *MessagesFile) []Finding {
 	if file == nil {
 		return nil
 	}
 
-	diagnostics := make([]lint.Diagnostic, 0, len(file.Messages))
+	diagnostics := make([]Finding, 0, len(file.Messages))
 	for index, row := range s.xmlRoot().records("message", len(file.Messages)) {
 		message := &file.Messages[index]
 		fieldPrefix := fmt.Sprintf("message[%d]", index)
@@ -42,12 +40,12 @@ func (s *validationSource) analyzeMessagesFile(path string, file *MessagesFile) 
 }
 
 // analyzeEconomyCoreEnums validates string enums declared by economycore models.
-func (s *validationSource) analyzeEconomyCoreEnums(path string, file *EconomyCoreFile) []lint.Diagnostic {
+func (s *validationSource) analyzeEconomyCoreEnums(path string, file *EconomyCoreFile) []Finding {
 	if file == nil || file.Classes == nil {
 		return nil
 	}
 
-	diagnostics := make([]lint.Diagnostic, 0, len(file.Classes.RootClasses)*2)
+	diagnostics := make([]Finding, 0, len(file.Classes.RootClasses)*2)
 	for index, row := range s.xmlRoot().records("classes/rootclass", len(file.Classes.RootClasses)) {
 		class := &file.Classes.RootClasses[index]
 		prefix := fmt.Sprintf("classes.rootclass[%d]", index)
@@ -71,8 +69,8 @@ func (r xmlRef) checkRandomPresetItems(
 	group string,
 	presetName string,
 	items []SpawnableItem,
-) []lint.Diagnostic {
-	diagnostics := make([]lint.Diagnostic, 0, len(items))
+) []Finding {
+	diagnostics := make([]Finding, 0, len(items))
 	for index, row := range r.records("item", len(items)) {
 		item := &items[index]
 		if item.Damage != nil {
@@ -132,8 +130,8 @@ func (r xmlRef) checkNestedSpawnableItems(
 	path string,
 	typeName string,
 	items []SpawnableItem,
-) []lint.Diagnostic {
-	diagnostics := make([]lint.Diagnostic, 0, len(items))
+) []Finding {
+	diagnostics := make([]Finding, 0, len(items))
 	for index, row := range r.records("item", len(items)) {
 		item := &items[index]
 		if item.Damage != nil {
@@ -187,7 +185,7 @@ func (r xmlRef) checkIntRange(
 	minimum int,
 	maximum int,
 	hasMaximum bool,
-) []lint.Diagnostic {
+) []Finding {
 	if value == nil || *value >= minimum && (!hasMaximum || *value <= maximum) {
 		return nil
 	}
@@ -199,7 +197,7 @@ func (r xmlRef) checkIntRange(
 		constraint = fmt.Sprintf("at least %d", minimum)
 	}
 
-	return []lint.Diagnostic{r.diagnostic(
+	return []Finding{r.diagnostic(
 		field,
 		CodeValidateInvalidIntRange,
 		path,
@@ -208,7 +206,7 @@ func (r xmlRef) checkIntRange(
 }
 
 // checkIntEnum reports an integer outside the declared enum values.
-func (r xmlRef) checkIntEnum(path, prefix, field string, value *int, allowed ...int) []lint.Diagnostic {
+func (r xmlRef) checkIntEnum(path, prefix, field string, value *int, allowed ...int) []Finding {
 	if value == nil {
 		return nil
 	}
@@ -217,7 +215,7 @@ func (r xmlRef) checkIntEnum(path, prefix, field string, value *int, allowed ...
 		return nil
 	}
 
-	return []lint.Diagnostic{r.diagnostic(
+	return []Finding{r.diagnostic(
 		field,
 		CodeValidateUnknownEnum,
 		path,
@@ -226,12 +224,12 @@ func (r xmlRef) checkIntEnum(path, prefix, field string, value *int, allowed ...
 }
 
 // checkStringEnum reports a string outside the declared enum values.
-func (r xmlRef) checkStringEnum(path, prefix, field string, value string, allowed ...string) []lint.Diagnostic {
+func (r xmlRef) checkStringEnum(path, prefix, field string, value string, allowed ...string) []Finding {
 	if value == "" || slices.Contains(allowed, value) {
 		return nil
 	}
 
-	return []lint.Diagnostic{r.diagnostic(
+	return []Finding{r.diagnostic(
 		"@"+field,
 		CodeValidateUnknownEnum,
 		path,

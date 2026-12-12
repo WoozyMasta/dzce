@@ -17,7 +17,7 @@ func TestJSONSourceOrder(t *testing.T) {
 
 	const data = "{\r\n" + `"Objects":[{},{"name":"ёлка","YPR":[5],"pos":[0,0,0],"p\u006fs":[1,2]}]}`
 
-	result := ValidateContentAs(KindObjectSpawner, "custom.json", []byte(data))
+	result := Default.Validate(KindObjectSpawner, "custom.json", []byte(data))
 
 	if len(result.Diagnostics) != 2 {
 		t.Fatalf("unexpected diagnostics: %+v", result.Diagnostics)
@@ -51,7 +51,7 @@ func TestXMLSourceOrder(t *testing.T) {
 
 	codes := []lint.Code{CodeTypesNominalNegative, CodeTypesDuplicateName, CodeValidateMissingRequiredAttr}
 
-	result := ValidateContent("types.xml", []byte(data))
+	result := Default.Validate(KindUnknown, "types.xml", []byte(data))
 
 	if len(result.Diagnostics) != len(codes) {
 		t.Fatalf("unexpected diagnostics: %+v", result.Diagnostics)
@@ -62,7 +62,7 @@ func TestXMLSourceOrder(t *testing.T) {
 		start := strings.LastIndex(data, tag)
 		column := start - strings.LastIndexByte(data[:start], '\n')
 
-		if d.Code != codeToken(codes[i]) || d.Start.Line != i+2 || d.Start.Column != column ||
+		if d.Code != codes[i] || d.Start.Line != i+2 || d.Start.Column != column ||
 			d.Start.Offset != start || d.End.Offset != start+len(tag) {
 			t.Errorf("unexpected diagnostic for %s: %+v", tag, d)
 		}
@@ -75,7 +75,7 @@ func TestXMLSourceTies(t *testing.T) {
 
 	const data = "<variables><var/></variables>"
 
-	result := ValidateContentAs(KindGlobals, "globals.xml", []byte(data))
+	result := Default.Validate(KindGlobals, "globals.xml", []byte(data))
 	if len(result.Diagnostics) < 3 {
 		t.Fatal(result.Diagnostics)
 	}
@@ -95,7 +95,7 @@ func TestXMLSourceChildren(t *testing.T) {
 	const data = "<types><type><nominal>-1</nominal><min>-2</min></type></types>"
 
 	want := []lint.Code{CodeValidateMissingRequiredAttr, CodeTypesNominalNegative, CodeValidateInvalidIntRange}
-	result := ValidateContent("types.xml", []byte(data))
+	result := Default.Validate(KindUnknown, "types.xml", []byte(data))
 
 	if len(result.Diagnostics) != len(want) {
 		t.Fatalf("unexpected diagnostics: %+v", result.Diagnostics)
@@ -105,7 +105,7 @@ func TestXMLSourceChildren(t *testing.T) {
 		d := &result.Diagnostics[i]
 		fragment := []string{"<type>", "-1", "-2"}[i]
 
-		if d.Code != codeToken(code) || data[d.Start.Offset:d.End.Offset] != fragment {
+		if d.Code != code || data[d.Start.Offset:d.End.Offset] != fragment {
 			t.Errorf("diagnostic %d: want %s on %q, got %+v", i, codeToken(code), fragment, d)
 		}
 	}
@@ -117,7 +117,7 @@ func TestXMLDecodeValue(t *testing.T) {
 
 	const prefix = `<types><type name="A"><nominal>bad</nominal>`
 
-	result := ValidateContent("types.xml", []byte(prefix+"</type></types>"))
+	result := Default.Validate(KindUnknown, "types.xml", []byte(prefix+"</type></types>"))
 
 	if len(result.Diagnostics) != 1 || result.Diagnostics[0].Start.Offset != strings.Index(prefix, "bad") ||
 		result.Diagnostics[0].End.Offset != strings.Index(prefix, "</nominal>") {
@@ -145,7 +145,7 @@ func TestParseSourceRanges(t *testing.T) {
 	}
 
 	for _, test := range tests {
-		result := ValidateContent(test.path, []byte(test.data))
+		result := Default.Validate(KindUnknown, test.path, []byte(test.data))
 		if len(result.Diagnostics) != 1 {
 			t.Fatalf("%s: unexpected diagnostics: %+v", test.data, result.Diagnostics)
 		}

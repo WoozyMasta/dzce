@@ -140,8 +140,8 @@ func (analysis *economyCoreAnalysis) recordEvents(path string, root xmlRef, file
 // documentDiagnostic locates a loader failure without reporting the same parse error twice.
 func (analysis *economyCoreAnalysis) documentDiagnostic(
 	e *economyCoreDocumentError, path string, code lint.Code, message string,
-) lint.Diagnostic {
-	d := []lint.Diagnostic{newDiagnostic(code, path, message)}
+) Finding {
+	d := []Finding{newDiagnostic(code, path, message)}
 	src, err := analysis.scanXML(path, e.kind, e.data)
 
 	if src == nil {

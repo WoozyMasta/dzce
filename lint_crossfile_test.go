@@ -6,6 +6,7 @@ package dzce
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,7 +33,7 @@ func TestAnalyzeLintEconomyCoreTreeMissingInclude(t *testing.T) {
 </economycore>`,
 	)
 
-	diagnostics := AnalyzeLintEconomyCoreTree(corePath)
+	diagnostics := Default.ValidateEconomyCore(corePath)
 	if len(diagnostics) != 1 || !hasCode(diagnostics, CodeMergeMissingIncludeFile) {
 		t.Fatalf("expected one missing include diagnostic, got %+v", diagnostics)
 	}
@@ -67,7 +68,7 @@ func TestAnalyzeLintEconomyCoreTreeCycle(t *testing.T) {
 </economycore>`,
 	)
 
-	diagnostics := AnalyzeLintEconomyCoreTree(a)
+	diagnostics := Default.ValidateEconomyCore(a)
 	if len(diagnostics) != 1 || !hasCode(diagnostics, CodeMergeIncludeCycle) {
 		t.Fatalf("expected one cycle diagnostic, got %+v", diagnostics)
 	}
@@ -104,7 +105,7 @@ func TestEconomyCoreIncludeFailures(t *testing.T) {
 	}
 
 	// A partial tree cannot establish whether the secondary event exists.
-	diagnostics := AnalyzeLintEconomyCoreTree(core)
+	diagnostics := Default.ValidateEconomyCore(core)
 	if len(diagnostics) != 4 {
 		t.Fatalf("unexpected diagnostics: %+v", diagnostics)
 	}
@@ -129,12 +130,12 @@ func TestEconomyCoreRootFailures(t *testing.T) {
 	path := filepath.Join(dir, "core.xml")
 	writeTestFile(t, path, "<economycore>")
 
-	diagnostics := AnalyzeLintEconomyCoreTree(path)
+	diagnostics := Default.ValidateEconomyCore(path)
 	if len(diagnostics) != 1 || !hasCode(diagnostics, CodeParseInvalidXML) {
 		t.Fatalf("expected one XML decode failure, got %+v", diagnostics)
 	}
 
-	diagnostics = AnalyzeLintEconomyCoreTree(dir)
+	diagnostics = Default.ValidateEconomyCore(dir)
 	if len(diagnostics) != 1 || !hasCode(diagnostics, CodeMergeLoadFailed) {
 		t.Fatalf("expected one read failure, got %+v", diagnostics)
 	}
@@ -152,7 +153,7 @@ func TestEconomyCoreEventsWithoutTypes(t *testing.T) {
 		<children><child type="UnknownType"/></children>
 	</event></events>`)
 
-	diagnostics := AnalyzeLintEconomyCoreTree(core)
+	diagnostics := Default.ValidateEconomyCore(core)
 	if len(diagnostics) != 1 || !hasCode(diagnostics, CodeCrossRefMissingEvent) {
 		t.Fatalf("expected only the secondary event diagnostic, got %+v", diagnostics)
 	}
@@ -171,7 +172,7 @@ func TestEconomyCoreMergeConflict(t *testing.T) {
 	writeTestFile(t, filepath.Join(dir, "a.xml"), `<variables><var name="X" type="0" value="1"/></variables>`)
 	writeTestFile(t, filepath.Join(dir, "b.xml"), `<variables><var name="X" type="1" value="1"/></variables>`)
 
-	diagnostics := AnalyzeLintEconomyCoreTree(core)
+	diagnostics := Default.ValidateEconomyCore(core)
 	if len(diagnostics) != 1 || !hasCode(diagnostics, CodeMergeLoadFailed) {
 		t.Fatalf("expected one merge failure, got %+v", diagnostics)
 	}
@@ -231,7 +232,7 @@ func TestAnalyzeLintEconomyCoreTreeCrossRefsAndOverrides(t *testing.T) {
 </events>`,
 	)
 
-	diagnostics := AnalyzeLintEconomyCoreTree(corePath)
+	diagnostics := Default.ValidateEconomyCore(corePath)
 	if !hasCode(diagnostics, CodeMergeDuplicateTypeOverride) {
 		t.Fatalf(
 			"expected %s code in diagnostics",
@@ -278,7 +279,7 @@ func TestEconomyCoreExactNames(t *testing.T) {
 		t.Fatalf("expected three distinct types, got %+v", types)
 	}
 
-	diagnostics := AnalyzeLintEconomyCoreTree(core)
+	diagnostics := Default.ValidateEconomyCore(core)
 	if len(diagnostics) != 3 ||
 		countCode(diagnostics, CodeCrossRefMissingEvent) != 1 ||
 		countCode(diagnostics, CodeCrossRefMissingType) != 2 {
@@ -307,14 +308,15 @@ func TestEconomyCoreOverrideSources(t *testing.T) {
 		writeTestFile(t, filepath.Join(dir, file), `<types><type name="Rag"/><type name="Apple"/></types>`)
 	}
 
-	diagnostics := AnalyzeLintEconomyCoreTree(core)
+	diagnostics := Default.ValidateEconomyCore(core)
 	if len(diagnostics) != 2 {
 		t.Fatalf("expected one override per type, got %+v", diagnostics)
 	}
 
 	for i, name := range []string{"Apple", "Rag"} {
 		d := &diagnostics[i]
-		if d.Code != codeToken(CodeMergeDuplicateTypeOverride) ||
+		if d.Code != CodeMergeDuplicateTypeOverride ||
+			d.Pointer != fmt.Sprintf("/type/%d/name", 1-i) ||
 			!strings.Contains(d.Message, name) ||
 			d.Path != filepath.Join(dir, "base.xml") ||
 			len(d.RelatedLocations) != 2 ||
@@ -326,6 +328,10 @@ func TestEconomyCoreOverrideSources(t *testing.T) {
 		checkTreeRange(t, d, CodeMergeDuplicateTypeOverride, "base.xml", name)
 
 		for _, related := range d.RelatedLocations {
+			if related.Pointer != d.Pointer {
+				t.Fatalf("related pointer %s, expected %s", related.Pointer, d.Pointer)
+			}
+
 			checkTreeSpan(t, related.Path, related.Start, related.End, name)
 		}
 	}
@@ -355,7 +361,7 @@ func TestTreeEventSources(t *testing.T) {
 		<event name="B"><children><child type="added"/></children></event>
 	</events>`)
 
-	ds := AnalyzeLintEconomyCoreTree(core)
+	ds := Default.ValidateEconomyCore(core)
 	if len(ds) != 7 {
 		t.Fatal(ds)
 	}
@@ -381,7 +387,7 @@ func TestTreeIncludeLocations(t *testing.T) {
 	</economycore>`)
 	writeTestFile(t, filepath.Join(dir, "vars.xml"), `<variables><var name="X" value="0" type="bad"/></variables>`)
 
-	ds := AnalyzeLintEconomyCoreTree(core)
+	ds := Default.ValidateEconomyCore(core)
 	if len(ds) != 3 {
 		t.Fatal(ds)
 	}
@@ -416,8 +422,8 @@ func TestStrictXMLTree(t *testing.T) {
 		<event name="E" custom="1"><children><child type="Missing"/></children></event>
 	</events>`)
 
-	options := ValidationOptions{StrictXML: true}
-	ds := options.AnalyzeLintEconomyCoreTree(core)
+	options := Strict
+	ds := options.ValidateEconomyCore(core)
 
 	if len(ds) != 7 {
 		t.Fatal(ds)
@@ -431,7 +437,7 @@ func TestStrictXMLTree(t *testing.T) {
 	checkTreeRange(t, &ds[5], CodeMergeDuplicateTypeOverride, "base.xml", "A")
 	checkTreeRange(t, &ds[6], CodeCrossRefMissingType, "links.xml", "Missing")
 
-	if got := AnalyzeLintEconomyCoreTree(core); len(got) != 2 {
+	if got := Default.ValidateEconomyCore(core); len(got) != 2 {
 		t.Fatalf("default analysis changed: %+v", got)
 	}
 }
@@ -455,8 +461,8 @@ func TestStrictXMLTreeFailures(t *testing.T) {
 	</variables>`)
 	writeTestFile(t, filepath.Join(dir, "tail.xml"), `<types><type/><Type/></types>`)
 
-	options := ValidationOptions{StrictXML: true}
-	ds := options.AnalyzeLintEconomyCoreTree(core)
+	options := Strict
+	ds := options.ValidateEconomyCore(core)
 
 	if len(ds) != 7 {
 		t.Fatal(ds)
@@ -478,8 +484,8 @@ func TestStrictXMLTreeRoot(t *testing.T) {
 	core := filepath.Join(t.TempDir(), "core.xml")
 	writeTestFile(t, core, `<economycore/><other/>`)
 
-	options := ValidationOptions{StrictXML: true}
-	ds := options.AnalyzeLintEconomyCoreTree(core)
+	options := Strict
+	ds := options.ValidateEconomyCore(core)
 
 	if len(ds) != 1 {
 		t.Fatal(ds)
@@ -489,10 +495,10 @@ func TestStrictXMLTreeRoot(t *testing.T) {
 }
 
 // checkTreeRange verifies the rule and the document containing the offending field.
-func checkTreeRange(t *testing.T, d *lint.Diagnostic, code lint.Code, file, want string) {
+func checkTreeRange(t *testing.T, d *Finding, code lint.Code, file, want string) {
 	t.Helper()
 
-	if d.Code != codeToken(code) || filepath.Base(d.Path) != file {
+	if d.Code != code || filepath.Base(d.Path) != file {
 		t.Fatalf("expected %s in %s, got %+v", codeToken(code), file, d)
 	}
 

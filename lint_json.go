@@ -31,7 +31,7 @@ func (s *validationSource) broadcastPeriods(settings *BunkerBroadcastSchedulerSe
 	)
 
 	// walkJSON visits each array after its children.
-	s.walkJSON("", nil, func(path []byte, span sourceSpan) {
+	s.walkJSON("", nil, func(path, _ []byte, span sourceSpan) {
 		const periods = "$.schedulersettings.periods"
 
 		key := strings.ToLower(string(path))
@@ -59,17 +59,17 @@ func (s *validationSource) broadcastPeriods(settings *BunkerBroadcastSchedulerSe
 	return empty
 }
 
-// locateJSONFields resolves the canonical "field: detail" prefix produced by the constraint checks.
+// locateJSONFields matches structured pointers independently of display text.
 // Strict checks share this traversal and return findings with their own key and value spans.
 func (s *validationSource) locateJSONFields(
-	file string, findings []lint.Diagnostic, model *jsonProjection,
-) []lint.Diagnostic {
+	file string, findings []Finding, model *jsonProjection,
+) []Finding {
 	longest := 0
 	targets := make(map[string][]int, len(findings))
 
 	for i := range findings {
-		field, _, ok := strings.Cut(findings[i].Message, ": ")
-		if !ok {
+		field := findings[i].Pointer
+		if field == "" {
 			continue
 		}
 
@@ -78,7 +78,7 @@ func (s *validationSource) locateJSONFields(
 		longest = max(longest, len(key))
 	}
 
-	return s.walkJSON(file, model, func(path []byte, span sourceSpan) {
+	return s.walkJSON(file, model, func(_, path []byte, span sourceSpan) {
 		if len(path) > longest {
 			return
 		}
@@ -92,8 +92,8 @@ func (s *validationSource) locateJSONFields(
 
 // locateJSONError translates encoding/json's one-based offsets into source ranges.
 func (s *validationSource) locateJSONError(
-	file string, failure []lint.Diagnostic, err error, model *jsonProjection,
-) []lint.Diagnostic {
+	file string, failure []Finding, err error, model *jsonProjection,
+) []Finding {
 	var (
 		syntax   *json.SyntaxError
 		mismatch *json.UnmarshalTypeError
@@ -107,10 +107,11 @@ func (s *validationSource) locateJSONError(
 	case errors.As(err, &mismatch):
 		offset := int(mismatch.Offset) - 1
 
-		return s.walkJSON(file, model, func(path []byte, span sourceSpan) {
+		return s.walkJSON(file, model, func(path, pointer []byte, span sourceSpan) {
 			if span.start == offset || span.end-1 == offset {
 				s.locate(failure, span)
 
+				failure[0].Pointer = string(pointer)
 				failure[0].Message = string(path) + ": " + failure[0].Message
 			}
 		})
@@ -127,8 +128,8 @@ func (s *validationSource) locateJSONError(
 // Single-shot checks only index JSON
 // when they need source locations or strict key diagnostics.
 func (s *validationSource) walkJSON(
-	file string, model *jsonProjection, visit func([]byte, sourceSpan),
-) []lint.Diagnostic {
+	file string, model *jsonProjection, visit func([]byte, []byte, sourceSpan),
+) []Finding {
 	if s.json == nil {
 		// Syntax errors are reported separately by the typed decoder.
 		root, err := indexJSON(s.data)
@@ -139,11 +140,11 @@ func (s *validationSource) walkJSON(
 		s.json = root
 	}
 
-	var findings []lint.Diagnostic
+	var findings []Finding
 
-	var walk func(*jsonNode, []byte, *jsonProjection)
+	var walk func(*jsonNode, []byte, []byte, *jsonProjection)
 
-	walk = func(n *jsonNode, path []byte, node *jsonProjection) {
+	walk = func(n *jsonNode, path, pointer []byte, node *jsonProjection) {
 		var seen map[string]bool
 
 		if node != nil {
@@ -151,6 +152,7 @@ func (s *validationSource) walkJSON(
 				findings = append(findings, newDiagnostic(
 					CodeValidateJSONNull, file, string(path)+": unexpected null",
 				))
+				findings[len(findings)-1].Pointer = string(pointer)
 				s.locate(findings[len(findings)-1:], n.span)
 			}
 
@@ -161,18 +163,24 @@ func (s *validationSource) walkJSON(
 
 		for i, child := range n.children {
 			var (
-				p    []byte
-				next *jsonProjection
+				p, ptr []byte
+				next   *jsonProjection
 			)
 
+			ptr = pointer
+			ptr = append(ptr, '/')
+
 			if n.kind == '{' {
+				ptr = append(ptr, pointerToken(child.name)...)
 				p = appendJSONKey(path, child.name)
+
 				if seen != nil {
 					field, code, message := node.checkKey(child.name, seen)
 					next = field
 
 					if message != "" {
 						findings = append(findings, newDiagnostic(code, file, string(p)+": "+message))
+						findings[len(findings)-1].Pointer = string(ptr)
 						s.locate(findings[len(findings)-1:], child.key)
 					}
 				}
@@ -181,16 +189,19 @@ func (s *validationSource) walkJSON(
 					next = node.item
 				}
 
+				ptr = strconv.AppendInt(ptr, int64(i), 10)
 				p = strconv.AppendInt(append(path, '['), int64(i), 10)
 				p = append(p, ']')
 			}
 
-			walk(child, p, next)
+			walk(child, p, ptr, next)
 		}
 
-		visit(path, n.span)
+		if visit != nil {
+			visit(path, pointer, n.span)
+		}
 	}
-	walk(s.json, []byte("$"), model)
+	walk(s.json, []byte("$"), nil, model)
 
 	return findings
 }

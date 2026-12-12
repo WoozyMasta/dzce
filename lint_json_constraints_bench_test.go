@@ -24,7 +24,7 @@ func BenchmarkJSONConstraints(b *testing.B) {
 
 	const name = "cfgundergroundtriggers.json"
 
-	if result := ValidateContent(
+	if result := Default.Validate(KindUnknown,
 		name, data,
 	); result.Status != AnalysisStatusOK || len(result.Diagnostics) != 0 {
 		b.Fatalf("invalid benchmark fixture: %+v", result)
@@ -34,6 +34,6 @@ func BenchmarkJSONConstraints(b *testing.B) {
 	b.SetBytes(int64(len(data)))
 
 	for b.Loop() {
-		ValidateContent(name, data)
+		Default.Validate(KindUnknown, name, data)
 	}
 }

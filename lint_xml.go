@@ -13,8 +13,6 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-
-	"github.com/woozymasta/lintkit/lint"
 )
 
 // xmlScalar marks a known text field during strict scanning.
@@ -30,33 +28,46 @@ type xmlElement struct {
 	children   map[string]*xmlElement // children maps element names to their nested fields.
 	attributes map[string]bool        // attributes maps attribute names to whether they are numeric.
 	single     map[string]bool        // single maps non-list child names to whether they are numeric.
+	tokens     map[string]string      // tokens maps native names (attributes start with @) to escaped JSON keys.
 	properties map[string]xmlProperty // properties maps JSON Pointer tokens to XML fields.
 	required   []string               // required lists the attributes checked by existing CE rules.
 }
 
 // xmlSiblings reuses a name index at each depth.
 // Parent indices distinguish neighboring records without a new allocation for each one.
-type xmlSiblings []map[string]int
+type xmlSiblings []map[string]xmlOccurrence
 
-// repeated records a singular field and reports whether its parent already supplied it.
-func (seen *xmlSiblings) repeated(depth, parent int, name string) bool {
+// xmlOccurrence counts siblings of one name under the current parent.
+type xmlOccurrence struct {
+	parent int // parent changes when the scanner enters the next record.
+	count  int // count is the next zero-based sibling index.
+}
+
+// take assigns the same index as the decoded slice without rescanning siblings.
+func (seen *xmlSiblings) take(depth, parent int, name string) int {
 	for len(*seen) <= depth {
 		*seen = append(*seen, nil)
 	}
 
 	if (*seen)[depth] == nil {
-		(*seen)[depth] = make(map[string]int)
+		(*seen)[depth] = make(map[string]xmlOccurrence)
 	}
 
 	names := (*seen)[depth]
-	last, exists := names[name]
-	names[name] = parent
+	last := names[name]
 
-	return exists && last == parent
+	if last.parent != parent {
+		last = xmlOccurrence{parent: parent}
+	}
+
+	last.count++
+	names[name] = last
+
+	return last.count - 1
 }
 
 // checkXMLDocument checks the entire token stream, including content after the root.
-func (s *validationSource) checkXMLDocument(path string, model *xmlElement) ([]lint.Diagnostic, error) {
+func (s *validationSource) checkXMLDocument(path string, model *xmlElement) ([]Finding, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(s.data))
 	s.nodes = make([]xmlNode, 0, min(bytes.Count(s.data, []byte("<")), len(s.data)/32))
 	seen := make(map[xml.Name]struct{})
@@ -64,7 +75,7 @@ func (s *validationSource) checkXMLDocument(path string, model *xmlElement) ([]l
 	var (
 		stack       []int
 		siblings    xmlSiblings
-		diagnostics []lint.Diagnostic
+		diagnostics []Finding
 		root        string
 	)
 
@@ -88,6 +99,12 @@ func (s *validationSource) checkXMLDocument(path string, model *xmlElement) ([]l
 
 			var fields *xmlElement
 
+			parentIndex, ordinal := -1, 0
+
+			if len(stack) > 0 {
+				parentIndex = stack[len(stack)-1]
+			}
+
 			if len(stack) == 0 {
 				if root != "" {
 					return diagnostics, ErrXMLMultipleRootElements
@@ -96,16 +113,19 @@ func (s *validationSource) checkXMLDocument(path string, model *xmlElement) ([]l
 				root = name
 
 				fields = model
-			} else if parent := s.nodes[stack[len(stack)-1]].model; parent != nil {
+			} else if parent := s.nodes[parentIndex].model; parent != nil {
 				var known bool
 
 				fields, known = parent.children[name]
 				if known {
+					numeric, single := parent.single[name]
+					if !single || s.strictXML {
+						ordinal = siblings.take(len(stack), parentIndex, name)
+					}
+
 					if s.strictXML {
-						numeric, single := parent.single[name]
-						if single && siblings.repeated(len(stack), stack[len(stack)-1], name) {
-							diagnostics = append(diagnostics, newDiagnostic(
-								CodeValidateDuplicateXMLElement, path,
+						if single && ordinal > 0 {
+							diagnostics = append(diagnostics, strictDiagnostic(CodeValidateDuplicateXMLElement, path,
 								fmt.Sprintf("repeated element <%s> for a single field", name),
 							))
 						}
@@ -122,14 +142,19 @@ func (s *validationSource) checkXMLDocument(path string, model *xmlElement) ([]l
 						fmt.Sprintf("element <%s> is ignored, use <%s>", name, expected),
 					))
 				} else if s.strictXML {
-					diagnostics = append(diagnostics, newDiagnostic(
-						CodeValidateUnknownXMLElement, path, fmt.Sprintf("unknown element <%s>", name),
-					))
+					diagnostics = append(
+						diagnostics,
+						strictDiagnostic(
+							CodeValidateUnknownXMLElement,
+							path,
+							fmt.Sprintf("unknown element <%s>", name),
+						),
+					)
 				}
 			}
 
 			ref := xmlRef{source: s, index: len(s.nodes)}
-			s.nodes = append(s.nodes, xmlNode{model: fields, open: s.token})
+			s.nodes = append(s.nodes, xmlNode{model: fields, open: s.token, parent: parentIndex, ordinal: ordinal})
 
 			if len(diagnostics) > before {
 				s.locate(diagnostics[before:], ref.name())
@@ -164,8 +189,7 @@ func (s *validationSource) checkXMLDocument(path string, model *xmlElement) ([]l
 
 			switch node.model {
 			case xmlEmptyNumber:
-				diagnostics = append(diagnostics, newDiagnostic(
-					CodeValidateEmptyXMLNumber, path,
+				diagnostics = append(diagnostics, strictDiagnostic(CodeValidateEmptyXMLNumber, path,
 					fmt.Sprintf("empty numeric element <%s>", ref.local(ref.name())),
 				))
 				s.locate(diagnostics[len(diagnostics)-1:], node.open)
@@ -180,7 +204,16 @@ func (s *validationSource) checkXMLDocument(path string, model *xmlElement) ([]l
 			node.end = s.token.end
 			stack = stack[:len(stack)-1]
 
+		case xml.Comment, xml.ProcInst, xml.Directive:
+			if s.decoded != nil {
+				s.markup = append(s.markup, s.token)
+			}
+
 		case xml.CharData:
+			if s.decoded != nil && bytes.HasPrefix(s.data[s.token.start:s.token.end], []byte("<![CDATA[")) {
+				s.markup = append(s.markup, s.token)
+			}
+
 			// A leading UTF-8 BOM belongs to the file, not to the root element.
 			if s.token.start == 0 && bytes.HasPrefix(s.data, []byte("\uFEFF")) {
 				element = bytes.TrimPrefix(element, []byte("\uFEFF"))
@@ -217,8 +250,7 @@ func (s *validationSource) checkXMLDocument(path string, model *xmlElement) ([]l
 				span.start += bytes.Index(raw, trimmed)
 				span.end = span.start + len(trimmed)
 
-				diagnostics = append(diagnostics, newDiagnostic(
-					CodeValidateUnexpectedXMLText, path,
+				diagnostics = append(diagnostics, strictDiagnostic(CodeValidateUnexpectedXMLText, path,
 					fmt.Sprintf("unexpected text in <%s>", ref.local(ref.name())),
 				))
 				s.locate(diagnostics[len(diagnostics)-1:], span)
@@ -266,6 +298,7 @@ func describeXML(t reflect.Type, known map[reflect.Type]*xmlElement) *xmlElement
 		attributes: make(map[string]bool),
 		single:     make(map[string]bool),
 		properties: make(map[string]xmlProperty),
+		tokens:     make(map[string]string),
 		required:   requiredXMLAttributes(t),
 	}
 	// Spawnable items can recursively contain cargo and attachments.
@@ -281,6 +314,12 @@ func describeXML(t reflect.Type, known map[reflect.Type]*xmlElement) *xmlElement
 
 		if key, _, _ := strings.Cut(field.Tag.Get("json"), ","); key != "" && key != "-" {
 			// Encode once so pointer resolution can compare tokens without unescaping.
+			native := name
+			if attr {
+				native = "@" + name
+			}
+
+			fields.tokens[native] = pointerToken(key)
 			fields.properties[pointerToken(key)] = xmlProperty{name: name, attr: attr, typ: field.Type}
 		}
 
@@ -347,8 +386,8 @@ func xmlCaseMismatch[V any](names map[string]V, name string) string {
 }
 
 // checkAttributes matches local names exactly as encoding/xml does for unqualified tags.
-func (fields *xmlElement) checkAttributes(path string, element xml.StartElement, ref xmlRef) []lint.Diagnostic {
-	var diagnostics []lint.Diagnostic
+func (fields *xmlElement) checkAttributes(path string, element xml.StartElement, ref xmlRef) []Finding {
+	var diagnostics []Finding
 
 	for i, attr := range element.Attr {
 		if attr.Name.Space == "xmlns" || attr.Name.Space == "" && attr.Name.Local == "xmlns" {
@@ -358,8 +397,7 @@ func (fields *xmlElement) checkAttributes(path string, element xml.StartElement,
 		if numeric, known := fields.attributes[attr.Name.Local]; known {
 			if ref.source.strictXML && numeric && attr.Value == "" &&
 				!slices.Contains(fields.required, attr.Name.Local) {
-				diagnostics = append(diagnostics, newDiagnostic(
-					CodeValidateEmptyXMLNumber, path,
+				diagnostics = append(diagnostics, strictDiagnostic(CodeValidateEmptyXMLNumber, path,
 					fmt.Sprintf(
 						"<%s> has empty numeric attribute @%s",
 						element.Name.Local, attr.Name.Local,
@@ -374,8 +412,7 @@ func (fields *xmlElement) checkAttributes(path string, element xml.StartElement,
 		expected := xmlCaseMismatch(fields.attributes, attr.Name.Local)
 		if expected == "" {
 			if ref.source.strictXML {
-				diagnostics = append(diagnostics, newDiagnostic(
-					CodeValidateUnknownXMLAttribute, path,
+				diagnostics = append(diagnostics, strictDiagnostic(CodeValidateUnknownXMLAttribute, path,
 					fmt.Sprintf("<%s> ignores unknown attribute @%s", element.Name.Local, attr.Name.Local),
 				))
 				ref.source.locate(diagnostics[len(diagnostics)-1:], ref.attributeAt(i).name)
@@ -401,7 +438,7 @@ func (fields *xmlElement) checkAttributes(path string, element xml.StartElement,
 	for _, required := range fields.required {
 		value, found := xmlAttribute(element.Attr, required)
 		if !found {
-			diagnostics = append(diagnostics, ref.diagnostic("",
+			diagnostics = append(diagnostics, ref.diagnostic("@"+required,
 				CodeValidateMissingRequiredAttr, path,
 				fmt.Sprintf("<%s> is missing required attribute @%s", element.Name.Local, required),
 			))

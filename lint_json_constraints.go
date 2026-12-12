@@ -14,7 +14,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/woozymasta/dzce/schemas"
-	"github.com/woozymasta/lintkit/lint"
 	"github.com/woozymasta/schemadoc/constraints"
 )
 
@@ -61,25 +60,29 @@ func jsonSchema[T any](name string) func() *jsonCheck {
 }
 
 // analyzeJSON keeps decoding, CE exceptions and source locations independent of schema validation.
-func (s *validationSource) analyzeJSON(path string, value any, check *jsonCheck) []lint.Diagnostic {
+func (s *validationSource) analyzeJSON(path string, value any, check *jsonCheck) []Finding {
 	if len(check.fields) == 0 {
 		return nil
 	}
 
 	var empty map[string]bool
 
-	if file, ok := value.(*BunkerBroadcastFile); ok {
-		empty = s.broadcastPeriods(file.SchedulerSettings)
+	if file, ok := value.(*BunkerBroadcastFile); ok && file.SchedulerSettings != nil {
+		// Duplicate schedules are normalized only in this validation call.
+		local, settings := *file, *file.SchedulerSettings
+		local.SchedulerSettings = &settings
+		value = &local
+		empty = s.broadcastPeriods(&settings)
 	}
 
 	instance := check.projection.project(reflect.ValueOf(value), "$", empty)
 
 	violations, err := check.validator.Validate(instance, structuralKeywords)
 	if err != nil {
-		return []lint.Diagnostic{newDiagnostic(CodeParseInvalidContent, path, err.Error())}
+		return []Finding{newDiagnostic(CodeParseInvalidContent, path, err.Error())}
 	}
 
-	var findings []lint.Diagnostic
+	var findings []Finding
 
 	for i := range violations {
 		f := &violations[i]
@@ -96,17 +99,21 @@ func (s *validationSource) analyzeJSON(path string, value any, check *jsonCheck)
 	case *PlayerRestrictedAreaFile:
 		for i, polygon := range file.PRAPolygons {
 			if len(polygon) < 3 {
-				findings = append(findings, newDiagnostic(CodeValidateInvalidLength, path,
-					fmt.Sprintf("$.PRAPolygons[%d]: requires at least three points", i)))
+				d := newDiagnostic(
+					CodeValidateInvalidLength,
+					path,
+					fmt.Sprintf("$.PRAPolygons[%d]: requires at least three points", i),
+				)
+				d.Pointer = fmt.Sprintf("/PRAPolygons/%d", i)
+				findings = append(findings, d)
 			}
 		}
 
 	case *BunkerBroadcastFile:
 		if settings := file.SchedulerSettings; settings != nil {
 			for i, period := range settings.Periods {
-				prefix := fmt.Sprintf("$.schedulerSettings.periods[%d].", i)
-				findings = append(findings, checkBroadcastTime(path, prefix+"startTime", period.StartTime)...)
-				findings = append(findings, checkBroadcastTime(path, prefix+"endTime", period.EndTime)...)
+				findings = append(findings, checkBroadcastTime(path, i, "startTime", period.StartTime)...)
+				findings = append(findings, checkBroadcastTime(path, i, "endTime", period.EndTime)...)
 			}
 		}
 	}
@@ -115,7 +122,7 @@ func (s *validationSource) analyzeJSON(path string, value any, check *jsonCheck)
 }
 
 // structuralFinding maps a schema failure to the established CE message and code.
-func structuralFinding(path string, f *constraints.Violation, rules constraints.Field) lint.Diagnostic {
+func structuralFinding(path string, f *constraints.Violation, rules constraints.Field) Finding {
 	field := f.InstancePath.String()
 	code := CodeValidateInvalidLength
 
@@ -178,11 +185,14 @@ func structuralFinding(path string, f *constraints.Violation, rules constraints.
 		}
 	}
 
-	return newDiagnostic(code, path, field+": "+detail)
+	d := newDiagnostic(code, path, field+": "+detail)
+	d.Pointer = f.InstancePath.Pointer()
+
+	return d
 }
 
 // checkBroadcastTime leaves length failures to the schema. Periods may cross midnight.
-func checkBroadcastTime(path, field, value string) []lint.Diagnostic {
+func checkBroadcastTime(path string, index int, field, value string) []Finding {
 	const layout = "1504"
 
 	if utf8.RuneCountInString(value) != len(layout) {
@@ -193,6 +203,11 @@ func checkBroadcastTime(path, field, value string) []lint.Diagnostic {
 		return nil
 	}
 
-	return []lint.Diagnostic{newDiagnostic(CodeValidateBroadcastTime, path,
-		fmt.Sprintf("%s: %q is not a valid HHMM time", field, value))}
+	d := newDiagnostic(CodeValidateBroadcastTime, path, fmt.Sprintf(
+		"$.schedulerSettings.periods[%d].%s: %q is not a valid HHMM time",
+		index, field, value,
+	))
+	d.Pointer = fmt.Sprintf("/schedulerSettings/periods/%d/%s", index, field)
+
+	return []Finding{d}
 }

@@ -27,14 +27,14 @@ func TestStrictXML(t *testing.T) {
 </types>`
 
 	data := []byte(input)
-	if result := ValidateContent(
+	if result := Default.Validate(KindUnknown,
 		"types.xml", data,
 	); result.Status != AnalysisStatusOK || len(result.Diagnostics) != 0 {
 		t.Fatalf("default validation changed: %+v", result)
 	}
 
-	options := ValidationOptions{StrictXML: true}
-	result := options.ValidateContentAs(KindTypes, "custom.xml", data)
+	options := StrictXML
+	result := options.Validate(KindTypes, "custom.xml", data)
 	want := []struct {
 		code lint.Code
 		text string
@@ -55,7 +55,7 @@ func TestStrictXML(t *testing.T) {
 
 	for i, expected := range want {
 		d := &result.Diagnostics[i]
-		if d.Code != codeToken(expected.code) || d.Start.File != "custom.xml" ||
+		if d.Code != expected.code || d.Start.File != "custom.xml" ||
 			input[d.Start.Offset:d.End.Offset] != expected.text {
 			t.Errorf("want %v, got %+v", expected, d)
 		}
@@ -66,7 +66,7 @@ func TestStrictXML(t *testing.T) {
 func TestStrictXMLCompatibility(t *testing.T) {
 	t.Parallel()
 
-	options := ValidationOptions{StrictXML: true}
+	options := StrictXML
 
 	for _, tc := range []struct {
 		path string
@@ -79,8 +79,8 @@ func TestStrictXMLCompatibility(t *testing.T) {
 		{"cfggameplay.json", `{"extra":true}`},
 	} {
 		data := []byte(tc.data)
-		want := ValidateContent(tc.path, data)
-		got := options.ValidateContent(tc.path, data)
+		want := Default.Validate(KindUnknown, tc.path, data)
+		got := options.Validate(KindUnknown, tc.path, data)
 
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: got %+v, want %+v", tc.data, got, want)
@@ -93,9 +93,9 @@ func TestStrictXMLFiles(t *testing.T) {
 	t.Parallel()
 
 	path := filepath.Join(t.TempDir(), "types.xml")
-	options := ValidationOptions{StrictXML: true}
+	options := StrictXML
 
-	if _, err := options.ValidateFile(path); !errors.Is(err, os.ErrNotExist) {
+	if _, err := options.ValidateFile(KindUnknown, path); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("missing file: %v", err)
 	}
 
@@ -104,16 +104,16 @@ func TestStrictXMLFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := options.ValidateContent(path, data)
+	want := options.Validate(KindUnknown, path, data)
 	if want.ErrorCount != 1 {
 		t.Fatalf("expected one unknown element: %+v", want)
 	}
 
-	if got, err := options.ValidateFile(path); err != nil || !reflect.DeepEqual(got, want) {
+	if got, err := options.ValidateFile(KindUnknown, path); err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("auto: %+v, %v", got, err)
 	}
 
-	if got, err := options.ValidateFileAs(
+	if got, err := options.ValidateFile(
 		KindTypes, path,
 	); err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("explicit: %+v, %v", got, err)
@@ -136,8 +136,8 @@ func TestStrictXMLCardinality(t *testing.T) {
 
 	writeTestFile(t, filepath.Join(dir, "a.xml"), input)
 
-	options := ValidationOptions{StrictXML: true}
-	ds := options.AnalyzeLintEconomyCoreTree(core)
+	options := StrictXML
+	ds := options.ValidateEconomyCore(core)
 
 	if len(ds) != 4 {
 		t.Fatal(ds)
@@ -148,7 +148,7 @@ func TestStrictXMLCardinality(t *testing.T) {
 	checkTreeRange(t, &ds[2], CodeValidateEmptyXMLNumber, "a.xml", "crafted")
 	checkTreeRange(t, &ds[3], CodeValidateDuplicateXMLElement, "a.xml", "flags")
 
-	if got := AnalyzeLintEconomyCoreTree(core); len(got) != 0 {
+	if got := Default.ValidateEconomyCore(core); len(got) != 0 {
 		t.Fatal(got)
 	}
 }
@@ -157,7 +157,7 @@ func TestStrictXMLCardinality(t *testing.T) {
 func TestStrictXMLNumbers(t *testing.T) {
 	t.Parallel()
 
-	opt := ValidationOptions{StrictXML: true}
+	opt := StrictXML
 	for _, tc := range []struct {
 		kind  Kind
 		input string
@@ -179,8 +179,8 @@ func TestStrictXMLNumbers(t *testing.T) {
 			code:  CodeValidateEmptyRequiredAttr,
 		},
 	} {
-		got := opt.ValidateContentAs(tc.kind, "input.xml", []byte(tc.input))
-		if len(got.Diagnostics) != 1 || got.Diagnostics[0].Code != codeToken(tc.code) {
+		got := opt.Validate(tc.kind, "input.xml", []byte(tc.input))
+		if len(got.Diagnostics) != 1 || got.Diagnostics[0].Code != tc.code {
 			t.Errorf("%s: %+v", tc.input, got.Diagnostics)
 		}
 	}

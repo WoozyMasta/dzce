@@ -30,7 +30,7 @@ func BenchmarkXMLCatalog(b *testing.B) {
 		b.ReportAllocs()
 
 		for b.Loop() {
-			if result := ValidateContentAs(
+			if result := Default.Validate(
 				KindTypes, "types.xml", data,
 			); len(result.Diagnostics) != 0 {
 				b.Fatal(result.Diagnostics)

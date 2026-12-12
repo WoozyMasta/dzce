@@ -188,7 +188,7 @@ func checkJSONValue(t *testing.T, kind dzce.Kind, path string, value any, want s
 		t.Fatal(err)
 	}
 
-	result := dzce.ValidateContentAs(kind, "probe.json", data)
+	result := dzce.Default.Validate(kind, "probe.json", data)
 	status, errorCount, severity := dzce.AnalysisStatusOK, 0, lint.SeverityWarning
 
 	if want == lint.ApplyCodePrefix("DZCE", dzce.CodeParseInvalidJSON) {
@@ -208,7 +208,8 @@ func checkJSONValue(t *testing.T, kind dzce.Kind, path string, value any, want s
 		return
 	}
 
-	if len(findings) != 1 || findings[0].Code != want || findings[0].Severity != severity {
+	if len(findings) != 1 || lint.ApplyCodePrefix("DZCE", findings[0].Code) != want ||
+		findings[0].Severity != severity {
 		t.Fatalf("%s %s: want one %s finding, got %+v", path, data, want, findings)
 	}
 

@@ -15,6 +15,20 @@ import (
 )
 
 const (
+	// Default applies CE checks while allowing extensions.
+	Default ValidationMode = 0
+
+	// StrictXML reports unknown or repeated fields, unexpected text and empty numbers.
+	StrictXML ValidationMode = 1
+
+	// StrictJSON checks key spelling, duplicates and nulls in typed fields.
+	StrictJSON ValidationMode = 2
+
+	// Strict enables both format-specific checks.
+	Strict = StrictXML | StrictJSON
+)
+
+const (
 	// AnalysisStatusOK means the content was checked without error-severity findings.
 	AnalysisStatusOK AnalysisStatus = "ok"
 
@@ -170,23 +184,14 @@ type AnalysisResult struct {
 	Status AnalysisStatus `json:"status"`
 
 	// Diagnostics contains parse, structural, and semantic findings.
-	Diagnostics []lint.Diagnostic `json:"diagnostics"`
+	Diagnostics []Finding `json:"diagnostics"`
 
 	// ErrorCount is the number of diagnostics with error severity.
 	ErrorCount int `json:"errorCount"`
 }
 
-// ValidationOptions configures single-document and economy core tree checks.
-// The zero value uses the same rules as the package-level validation functions.
-type ValidationOptions struct {
-	// StrictXML reports unknown elements and attributes, unexpected container text,
-	// repeated single fields and empty numeric values in XML.
-	StrictXML bool `json:"strictXML,omitempty"`
-
-	// StrictJSON reports unknown, miscapitalized and repeated keys,
-	// and explicit nulls in typed fields and array items.
-	StrictJSON bool `json:"strictJSON,omitempty"`
-}
+// ValidationMode controls how unknown or ignored input is handled.
+type ValidationMode uint8
 
 // globalsRangeSpec stores baseline range constraints for one globals key.
 type globalsRangeSpec struct {
@@ -196,87 +201,37 @@ type globalsRangeSpec struct {
 	hasMax bool    // hasMax reports whether maximum bound is enabled.
 }
 
-// ValidateContent decodes one CE file and runs its structural and semantic checks.
-//
-// XML must have one root and unique attributes. Known CE names are case-sensitive.
-// Unknown fields are accepted by default. See [ValidationOptions] for strict checks.
-// Parse and check failures appear in the returned result;
-// unsupported kinds have status [AnalysisStatusUnsupported].
-func ValidateContent(path string, data []byte) AnalysisResult {
-	return ValidationOptions{}.ValidateContent(path, data)
-}
-
-// ValidateContentAs runs [ValidateContent] checks using kind without format detection.
-//
-// The path only identifies the source in diagnostics.
-// An unregistered kind, including [KindUnknown],
-// returns [AnalysisStatusUnsupported] without findings.
-func ValidateContentAs(kind Kind, path string, data []byte) AnalysisResult {
-	return ValidationOptions{}.ValidateContentAs(kind, path, data)
-}
-
-// ValidateFile reads and validates one CE file.
-func ValidateFile(path string) (AnalysisResult, error) {
-	return ValidationOptions{}.ValidateFile(path)
-}
-
-// ValidateFileAs reads a file and runs [ValidateContentAs] with the supplied kind.
-// Only file read failures return a non-nil error.
-func ValidateFileAs(kind Kind, path string) (AnalysisResult, error) {
-	return ValidationOptions{}.ValidateFileAs(kind, path)
-}
-
-// AnalyzeLintContent returns the complete analysis result for CE content.
-func AnalyzeLintContent(path string, data []byte) AnalysisResult {
-	return ValidateContent(path, data)
-}
-
-// ValidateContent applies these options to [ValidateContent].
-func (o ValidationOptions) ValidateContent(path string, data []byte) AnalysisResult {
-	normalizedPath := strings.TrimSpace(path)
-	kind := DetectContent(normalizedPath, data)
-	format := formats[kind]
-
-	return o.validateContent(format, normalizedPath, data)
-}
-
-// ValidateContentAs applies these options to [ValidateContentAs].
-func (o ValidationOptions) ValidateContentAs(kind Kind, path string, data []byte) AnalysisResult {
-	format, ok := formats[kind]
-	if !ok {
+// Validate checks a buffer, including malformed input. Pass [KindUnknown]
+// to detect the kind from path and content. An explicit kind wins.
+func (m ValidationMode) Validate(kind Kind, path string, data []byte) AnalysisResult {
+	path = strings.TrimSpace(path)
+	if kind == KindUnknown {
+		kind = DetectContent(path, data)
+	} else if formats[kind] == nil {
 		return AnalysisResult{Status: AnalysisStatusUnsupported}
 	}
 
-	return o.validateContent(format, strings.TrimSpace(path), data)
+	return m.validateContent(formats[kind], path, data)
 }
 
-// ValidateFile applies these options to [ValidateFile].
-func (o ValidationOptions) ValidateFile(path string) (AnalysisResult, error) {
+// ValidateFile reads a file and checks it with [ValidationMode.Validate].
+// Only read failures return a non-nil error.
+func (m ValidationMode) ValidateFile(kind Kind, path string) (AnalysisResult, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return AnalysisResult{}, fmt.Errorf("read CE file %q: %w", path, err)
 	}
 
-	return o.ValidateContent(path, data), nil
-}
-
-// ValidateFileAs applies these options to [ValidateFileAs].
-func (o ValidationOptions) ValidateFileAs(kind Kind, path string) (AnalysisResult, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return AnalysisResult{}, fmt.Errorf("read CE file %q: %w", path, err)
-	}
-
-	return o.ValidateContentAs(kind, path, data), nil
+	return m.Validate(kind, path, data), nil
 }
 
 // validateContent checks the selected format. A nil format keeps structural
 // XML diagnostics when automatic detection cannot identify the root.
-func (o ValidationOptions) validateContent(format *codec, normalizedPath string, data []byte) AnalysisResult {
-	s := validationSource{data: data, strictXML: o.StrictXML}
+func (m ValidationMode) validateContent(format *codec, normalizedPath string, data []byte) AnalysisResult {
+	s := validationSource{data: data, strictXML: m&StrictXML != 0}
 	isXML := format != nil && format.xml != nil
 
-	var diagnostics []lint.Diagnostic
+	var diagnostics []Finding
 
 	if isXML || (format == nil && strings.EqualFold(fileExt(normalizedPath), ".xml")) {
 		var err error
@@ -308,7 +263,7 @@ func (o ValidationOptions) validateContent(format *codec, normalizedPath string,
 		return result
 	}
 
-	return s.validateModel(format, normalizedPath, o.StrictJSON, diagnostics)
+	return s.validateModel(format, normalizedPath, m&StrictJSON != 0, diagnostics)
 }
 
 // validateModel shares typed checks between single-shot validation and indexed revisions.
@@ -316,7 +271,7 @@ func (s *validationSource) validateModel(
 	format *codec,
 	normalizedPath string,
 	strictJSON bool,
-	diagnostics []lint.Diagnostic,
+	diagnostics []Finding,
 ) AnalysisResult {
 	isJSON := format.Encoding == "json"
 
@@ -326,7 +281,17 @@ func (s *validationSource) validateModel(
 		strict = format.schema().strict()
 	}
 
-	value, err := format.decode(s.data)
+	var (
+		value any
+		err   error
+	)
+
+	if s.decoded != nil {
+		value, err = s.decoded()
+	} else {
+		value, err = format.decode(s.data)
+	}
+
 	if err != nil {
 		kind := format.Kind
 
@@ -364,7 +329,7 @@ func (s *validationSource) validateModel(
 		return makeAnalysisResult(diagnostics)
 	}
 
-	var findings []lint.Diagnostic
+	var findings []Finding
 
 	if isJSON {
 		findings = s.analyzeJSON(normalizedPath, value, format.schema())
@@ -379,7 +344,7 @@ func (s *validationSource) validateModel(
 }
 
 // makeAnalysisResult derives the result status and error count from lintkit severities.
-func makeAnalysisResult(diagnostics []lint.Diagnostic) AnalysisResult {
+func makeAnalysisResult(diagnostics []Finding) AnalysisResult {
 	sortSourceFindings(diagnostics)
 
 	result := AnalysisResult{
@@ -401,8 +366,8 @@ func makeAnalysisResult(diagnostics []lint.Diagnostic) AnalysisResult {
 }
 
 // analyzeDecodedValue applies the existing kind-specific CE checks.
-func (s *validationSource) analyzeDecodedValue(path string, value any) []lint.Diagnostic {
-	diagnostics := make([]lint.Diagnostic, 0, 16)
+func (s *validationSource) analyzeDecodedValue(path string, value any) []Finding {
+	diagnostics := make([]Finding, 0, 16)
 
 	switch typed := value.(type) {
 	case *TypesFile:
@@ -448,13 +413,13 @@ func lintEntityName(name string) string {
 }
 
 // analyzeTypesFile runs types.xml semantic checks.
-func (s *validationSource) analyzeTypesFile(path string, file *TypesFile) []lint.Diagnostic {
+func (s *validationSource) analyzeTypesFile(path string, file *TypesFile) []Finding {
 	if file == nil {
 		return nil
 	}
 
 	seen := make(map[string]struct{}, len(file.Types))
-	diagnostics := make([]lint.Diagnostic, 0, 16)
+	diagnostics := make([]Finding, 0, 16)
 
 	for index, row := range s.xmlRoot().records("type", len(file.Types)) {
 		item := file.Types[index]
@@ -552,8 +517,8 @@ func (r xmlRef) checkTypeQuantity(
 	typeName string,
 	quantityMin *int,
 	quantityMax *int,
-) []lint.Diagnostic {
-	var diagnostics []lint.Diagnostic
+) []Finding {
+	var diagnostics []Finding
 
 	if quantityMin != nil && !isValidQuantityValue(*quantityMin) {
 		diagnostics = append(diagnostics, r.diagnostic("quantmin",
@@ -592,13 +557,13 @@ func (r xmlRef) checkTypeQuantity(
 }
 
 // analyzeEventsFile runs events.xml semantic checks.
-func (s *validationSource) analyzeEventsFile(path string, file *EventsFile) []lint.Diagnostic {
+func (s *validationSource) analyzeEventsFile(path string, file *EventsFile) []Finding {
 	if file == nil {
 		return nil
 	}
 
 	seen := make(map[string]struct{}, len(file.Events))
-	diagnostics := make([]lint.Diagnostic, 0, 16)
+	diagnostics := make([]Finding, 0, 16)
 
 	for index, row := range s.xmlRoot().records("event", len(file.Events)) {
 		item := file.Events[index]
@@ -703,12 +668,12 @@ func (r xmlRef) checkEventFlag(
 	eventName string,
 	flagName string,
 	value *int,
-) []lint.Diagnostic {
+) []Finding {
 	if value == nil || isCanonicalBool(*value) {
 		return nil
 	}
 
-	return []lint.Diagnostic{
+	return []Finding{
 		r.diagnostic("flags/@"+flagName,
 			CodeEventsFlagNonCanonical,
 			path,
@@ -723,12 +688,12 @@ func (r xmlRef) checkEventFlag(
 }
 
 // analyzeGlobalsFile runs globals.xml semantic checks.
-func (s *validationSource) analyzeGlobalsFile(path string, file *GlobalsFile) []lint.Diagnostic {
+func (s *validationSource) analyzeGlobalsFile(path string, file *GlobalsFile) []Finding {
 	if file == nil {
 		return nil
 	}
 
-	diagnostics := make([]lint.Diagnostic, 0, 16)
+	diagnostics := make([]Finding, 0, 16)
 
 	for index, row := range s.xmlRoot().records("var", len(file.Vars)) {
 		item := file.Vars[index]
@@ -801,12 +766,12 @@ func (s *validationSource) analyzeGlobalsFile(path string, file *GlobalsFile) []
 func (s *validationSource) analyzeSpawnableTypesFile(
 	path string,
 	file *SpawnableTypesFile,
-) []lint.Diagnostic {
+) []Finding {
 	if file == nil {
 		return nil
 	}
 
-	diagnostics := make([]lint.Diagnostic, 0, 16)
+	diagnostics := make([]Finding, 0, 16)
 
 	for index, row := range s.xmlRoot().records("type", len(file.Types)) {
 		item := file.Types[index]
@@ -892,12 +857,12 @@ func (s *validationSource) analyzeSpawnableTypesFile(
 }
 
 // analyzeRandomPresetsFile runs cfgrandompresets.xml semantic checks.
-func (s *validationSource) analyzeRandomPresetsFile(path string, file *RandomPresetsFile) []lint.Diagnostic {
+func (s *validationSource) analyzeRandomPresetsFile(path string, file *RandomPresetsFile) []Finding {
 	if file == nil {
 		return nil
 	}
 
-	diagnostics := make([]lint.Diagnostic, 0, 8)
+	diagnostics := make([]Finding, 0, 8)
 	diagnostics = append(
 		diagnostics,
 		s.checkRandomPresetGroup(path, "cargo", file.Cargo)...,
@@ -915,9 +880,9 @@ func (s *validationSource) checkRandomPresetGroup(
 	path string,
 	group string,
 	presets []RandomPreset,
-) []lint.Diagnostic {
+) []Finding {
 	seen := make(map[string]struct{}, len(presets))
-	diagnostics := make([]lint.Diagnostic, 0, 4)
+	diagnostics := make([]Finding, 0, 4)
 
 	for index, row := range s.xmlRoot().records(group, len(presets)) {
 		preset := &presets[index]
@@ -977,8 +942,8 @@ func (s *validationSource) checkRandomPresetGroup(
 }
 
 // checkSpawnableDamage validates the supplied bounds for a type or item candidate.
-func (r xmlRef) checkSpawnableDamage(path, owner string, value *SpawnableMinMax) []lint.Diagnostic {
-	var diagnostics []lint.Diagnostic
+func (r xmlRef) checkSpawnableDamage(path, owner string, value *SpawnableMinMax) []Finding {
+	var diagnostics []Finding
 
 	if value.Min != nil &&
 		(!isFiniteFloat64(*value.Min) || *value.Min < 0 || *value.Min > 1) {
@@ -1015,12 +980,12 @@ func (r xmlRef) checkSpawnableChance(
 	typeName string,
 	field string,
 	value float64,
-) []lint.Diagnostic {
+) []Finding {
 	if isFiniteFloat64(value) && value >= 0 && value <= 1 {
 		return nil
 	}
 
-	return []lint.Diagnostic{
+	return []Finding{
 		r.diagnostic("@chance",
 			CodeSpawnableChanceRange,
 			path,
@@ -1040,8 +1005,8 @@ func (r xmlRef) checkSpawnableItemChances(
 	typeName string,
 	group string,
 	items []SpawnableItem,
-) []lint.Diagnostic {
-	diagnostics := make([]lint.Diagnostic, 0, 2)
+) []Finding {
+	diagnostics := make([]Finding, 0, 2)
 	percentWeights := false
 	allChancesPresent := true
 	invalidValue := false
@@ -1162,14 +1127,14 @@ func (r xmlRef) checkGlobalsRange(
 	name string,
 	nameKey string,
 	value float64,
-) []lint.Diagnostic {
+) []Finding {
 	spec, ok := globalsRangeBaseline[nameKey]
 	if !ok {
 		return nil
 	}
 
 	if !isFiniteFloat64(value) {
-		return []lint.Diagnostic{
+		return []Finding{
 			r.diagnostic("@value",
 				CodeGlobalsOutOfRange,
 				path,
@@ -1179,7 +1144,7 @@ func (r xmlRef) checkGlobalsRange(
 	}
 
 	if spec.hasMin && value < spec.min {
-		return []lint.Diagnostic{
+		return []Finding{
 			r.diagnostic("@value",
 				CodeGlobalsOutOfRange,
 				path,
@@ -1194,7 +1159,7 @@ func (r xmlRef) checkGlobalsRange(
 	}
 
 	if spec.hasMax && value > spec.max {
-		return []lint.Diagnostic{
+		return []Finding{
 			r.diagnostic("@value",
 				CodeGlobalsOutOfRange,
 				path,
@@ -1212,7 +1177,7 @@ func (r xmlRef) checkGlobalsRange(
 }
 
 // analyzeEconomyCoreFile checks duplicate default names in economycore.
-func (s *validationSource) analyzeEconomyCoreFile(path string, file *EconomyCoreFile) []lint.Diagnostic {
+func (s *validationSource) analyzeEconomyCoreFile(path string, file *EconomyCoreFile) []Finding {
 	if file == nil || file.Defaults == nil || len(file.Defaults.Defaults) == 0 {
 		return nil
 	}
@@ -1220,7 +1185,7 @@ func (s *validationSource) analyzeEconomyCoreFile(path string, file *EconomyCore
 	seen := make(map[string]struct{}, len(file.Defaults.Defaults))
 	parsed := make(map[string]float64, len(file.Defaults.Defaults))
 	sources := make(map[string]xmlRef)
-	diagnostics := make([]lint.Diagnostic, 0, 8)
+	diagnostics := make([]Finding, 0, 8)
 
 	for index, row := range s.xmlRoot().records("defaults/default", len(file.Defaults.Defaults)) {
 		name := file.Defaults.Defaults[index].Name
@@ -1311,11 +1276,11 @@ func (r xmlRef) checkEconomyCoreDefaultRange(
 	path string,
 	nameKey string,
 	value float64,
-) []lint.Diagnostic {
+) []Finding {
 	switch nameKey {
 	case economyCoreDefaultBackupPeriod:
 		if value < 15 {
-			return []lint.Diagnostic{
+			return []Finding{
 				r.diagnostic("@value",
 					CodeEconomyCoreDefaultOutOfRange,
 					path,
@@ -1326,7 +1291,7 @@ func (r xmlRef) checkEconomyCoreDefaultRange(
 
 	case economyCoreDefaultBackupCount, economyCoreDefaultWorldSegments:
 		if value < 1 {
-			return []lint.Diagnostic{
+			return []Finding{
 				r.diagnostic("@value",
 					CodeEconomyCoreDefaultOutOfRange,
 					path,
@@ -1337,7 +1302,7 @@ func (r xmlRef) checkEconomyCoreDefaultRange(
 
 	case economyCoreDefaultDynRadius:
 		if value < 0 {
-			return []lint.Diagnostic{
+			return []Finding{
 				r.diagnostic("@value",
 					CodeEconomyCoreDefaultOutOfRange,
 					path,
@@ -1355,8 +1320,8 @@ func checkEconomyCoreDefaultWindow(
 	path string,
 	parsed map[string]float64,
 	sources map[string]xmlRef,
-) []lint.Diagnostic {
-	diagnostics := make([]lint.Diagnostic, 0, 2)
+) []Finding {
+	diagnostics := make([]Finding, 0, 2)
 
 	if minValue, okMin := parsed[economyCoreDefaultDynSMin]; okMin {
 		if maxValue, okMax := parsed[economyCoreDefaultDynSMax]; okMax && minValue > maxValue {
@@ -1394,7 +1359,7 @@ func checkEconomyCoreDefaultWindow(
 }
 
 // analyzeEconomyFile checks required sections and canonical 0/1 section flags.
-func (s *validationSource) analyzeEconomyFile(path string, file *EconomyFile) []lint.Diagnostic {
+func (s *validationSource) analyzeEconomyFile(path string, file *EconomyFile) []Finding {
 	if file == nil {
 		return nil
 	}
@@ -1413,7 +1378,7 @@ func (s *validationSource) analyzeEconomyFile(path string, file *EconomyFile) []
 		{name: "player", item: file.Player},
 	}
 
-	diagnostics := make([]lint.Diagnostic, 0, 8)
+	diagnostics := make([]Finding, 0, 8)
 
 	for index := range sections {
 		section := sections[index]
@@ -1441,7 +1406,7 @@ func (r xmlRef) checkEconomySectionFlags(
 	path string,
 	sectionName string,
 	section *EconomySection,
-) []lint.Diagnostic {
+) []Finding {
 	if section == nil {
 		return nil
 	}
@@ -1456,7 +1421,7 @@ func (r xmlRef) checkEconomySectionFlags(
 		{name: "save", value: section.Save},
 	}
 
-	diagnostics := make([]lint.Diagnostic, 0, 4)
+	diagnostics := make([]Finding, 0, 4)
 
 	for index := range flags {
 		item := flags[index]
@@ -1499,12 +1464,12 @@ func (r xmlRef) checkTypeFlag(
 	typeName string,
 	flagName string,
 	value *int,
-) []lint.Diagnostic {
+) []Finding {
 	if value == nil || isCanonicalBool(*value) {
 		return nil
 	}
 
-	return []lint.Diagnostic{
+	return []Finding{
 		r.diagnostic("flags/@"+flagName,
 			CodeValidateInvalidBool,
 			path,
@@ -1538,9 +1503,9 @@ func (r xmlRef) checkSpawnableDuplicateItems(
 	typeName string,
 	branch string,
 	items []SpawnableItem,
-) []lint.Diagnostic {
+) []Finding {
 	seen := make(map[string]struct{}, len(items))
-	diagnostics := make([]lint.Diagnostic, 0, 2)
+	diagnostics := make([]Finding, 0, 2)
 
 	for index, row := range r.records("item", len(items)) {
 		nameKey := lintEntityName(items[index].Name)
@@ -1611,10 +1576,10 @@ func isFiniteFloat64(value float64) bool {
 	return !math.IsNaN(value) && !math.IsInf(value, 0)
 }
 
-// newDiagnostic builds one shared lint diagnostic for dzce code token.
-func newDiagnostic(code lint.Code, path string, message string) lint.Diagnostic {
-	diagnostic := lint.Diagnostic{
-		Code:    lint.ApplyCodePrefix("DZCE", code),
+// newDiagnostic creates a native finding with its catalog severity.
+func newDiagnostic(code lint.Code, path string, message string) Finding {
+	diagnostic := Finding{
+		Code:    code,
 		Path:    path,
 		Message: strings.TrimSpace(message),
 	}
@@ -1623,4 +1588,12 @@ func newDiagnostic(code lint.Code, path string, message string) lint.Diagnostic 
 	}
 
 	return diagnostic
+}
+
+// strictDiagnostic records whether an indexed finding belongs in default validation.
+func strictDiagnostic(code lint.Code, path, message string) Finding {
+	d := newDiagnostic(code, path, message)
+	d.strict = true
+
+	return d
 }

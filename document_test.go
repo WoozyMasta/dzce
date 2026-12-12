@@ -112,9 +112,14 @@ func TestDocumentRevision(t *testing.T) {
 		for i := range 6 {
 			group.Go(func() {
 				strict := i%2 == 0
-				opts := ValidationOptions{StrictXML: strict, StrictJSON: strict}
+				opts := Default
+
+				if strict {
+					opts = Strict
+				}
+
 				got := doc.Validate(opts)
-				want := opts.ValidateContent(tc.path, []byte(tc.input))
+				want := opts.Validate(KindUnknown, tc.path, []byte(tc.input))
 
 				if !reflect.DeepEqual(got, want) {
 					t.Errorf("%s: got %+v, want %+v", tc.path, got, want)

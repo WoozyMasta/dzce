@@ -92,7 +92,7 @@ func (target jsonTarget) checkJSONEdit(edit Edit) error {
 	}
 
 	s := validationSource{data: edit.Value}
-	findings := s.walkJSON("", model, func([]byte, sourceSpan) {})
+	findings := s.walkJSON("", model, nil)
 
 	if len(findings) != 0 {
 		return fmt.Errorf("%w: %s", ErrPatchValue, findings[0].Message)

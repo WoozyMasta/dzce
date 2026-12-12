@@ -8,16 +8,75 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 )
 
 // NumericBounds returns the original inclusive bounds without float64 rounding.
-// An empty number indicates an absent bound. Edits to Minimum or Maximum
-// on a returned field do not change the original schema literals.
+//
+// An empty number indicates an absent bound.
+// Edits to Minimum or Maximum on a returned field
+// do not change the original schema literals.
 func (field *FieldSchema) NumericBounds() (minimum, maximum json.Number) {
 	return field.minimumLiteral, field.maximumLiteral
+}
+
+// Resolve follows an instance JSON Pointer through the embedded model.
+//
+// Array indices need not be present in a document.
+// Unlike a full catalog walk, a finite pointer can follow recursive references repeatedly.
+func Resolve(schemaName, pointer string) (Field, error) {
+	entry, err := schemaByName(schemaName)
+	if err != nil {
+		return Field{}, err
+	}
+
+	node := entry.document.Definitions[entry.rootName]
+	path, ok := strings.CutPrefix(pointer, "/")
+
+	if !ok {
+		return Field{}, ErrFieldNotFound
+	}
+
+	field := Field{Schema: schemaName, Path: "$"}
+
+	for token := range strings.SplitSeq(path, "/") {
+		if ref, ok := strings.CutPrefix(node.Ref, "#/$defs/"); ok {
+			node = entry.document.Definitions[ref]
+		}
+
+		if node.Items != nil {
+			index, err := strconv.Atoi(token)
+			if err != nil || index < 0 || strconv.Itoa(index) != token {
+				return Field{}, ErrFieldNotFound
+			}
+
+			node = node.Items.schemaDefinition
+			field.Path = schemaArrayPath(field.Path)
+			field.Required = false
+
+			continue
+		}
+
+		name := strings.ReplaceAll(strings.ReplaceAll(token, "~1", "/"), "~0", "~")
+		prop, ok := node.Properties[name]
+
+		if !ok || strings.ReplaceAll(strings.ReplaceAll(name, "~", "~0"), "/", "~1") != token {
+			return Field{}, ErrFieldNotFound
+		}
+
+		field.Name = name
+		field.Path = schemaFieldPath(field.Path, name)
+		field.Required = slices.Contains(node.Required, name)
+		node = prop.schemaDefinition
+	}
+
+	field.FieldSchema = fieldSchemaFromNode(&node, entry.document.Definitions, nil)
+
+	return field, nil
 }
 
 // fieldLiteralMatchScore matches aliases without fuzzy subsequence matching.
@@ -216,11 +275,13 @@ func collectSchemaFields(
 		if _, exists := seenPaths[fieldPath]; !exists {
 			_, isRequired := required[name]
 			*fields = append(*fields, Field{
-				Schema:      entry.Name,
-				Name:        name,
-				Path:        fieldPath,
-				Required:    isRequired,
-				FieldSchema: fieldSchemaFromNode(&property.schemaDefinition, entry.document.Definitions, nil),
+				Schema:   entry.Name,
+				Name:     name,
+				Path:     fieldPath,
+				Required: isRequired,
+				FieldSchema: fieldSchemaFromNode(
+					&property.schemaDefinition, entry.document.Definitions, nil,
+				),
 			})
 			seenPaths[fieldPath] = struct{}{}
 		}
@@ -667,7 +728,11 @@ func subsequenceMatchScore(query string, candidate string) (int, bool) {
 
 // isSearchWordBoundary identifies separator and camel-case boundaries.
 func isSearchWordBoundary(previous rune, current rune) bool {
-	if previous == '_' || previous == '-' || previous == '.' || previous == '/' || unicode.IsSpace(previous) {
+	if previous == '_' ||
+		previous == '-' ||
+		previous == '.' ||
+		previous == '/' ||
+		unicode.IsSpace(previous) {
 		return true
 	}
 

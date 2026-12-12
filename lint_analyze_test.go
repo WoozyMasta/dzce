@@ -21,7 +21,7 @@ func TestBroadcastTimes(t *testing.T) {
 		{"startTime":"0959","endTime":"1000"}
 	]}}`
 
-	result := ValidateContent("cfgbunkerbroadcast.json", []byte(content))
+	result := Default.Validate(KindUnknown, "cfgbunkerbroadcast.json", []byte(content))
 	if result.Status != AnalysisStatusOK || len(result.Diagnostics) != 0 {
 		t.Fatalf("unexpected broadcast diagnostics: %+v", result)
 	}
@@ -53,7 +53,7 @@ func TestInvalidBroadcastTimes(t *testing.T) {
 		{field: "[3].startTime", value: "700", code: "DZCE2007"},
 	}
 
-	result := ValidateContentAs(KindBunkerBroadcast, "schedule.json", []byte(content))
+	result := Default.Validate(KindBunkerBroadcast, "schedule.json", []byte(content))
 	if result.Status != AnalysisStatusOK || result.ErrorCount != 0 || len(result.Diagnostics) != len(want) {
 		t.Fatalf("want %d broadcast warnings, got %+v", len(want), result)
 	}
@@ -62,7 +62,7 @@ func TestInvalidBroadcastTimes(t *testing.T) {
 		d := &result.Diagnostics[i]
 		prefix := "$.schedulerSettings.periods" + expected.field + ": "
 
-		if d.Code != expected.code || d.Severity != lint.SeverityWarning ||
+		if codeToken(d.Code) != expected.code || d.Severity != lint.SeverityWarning ||
 			!strings.HasPrefix(d.Message, prefix) ||
 			content[d.Start.Offset:d.End.Offset] != `"`+expected.value+`"` {
 			t.Errorf("want %s for %s, got %+v", expected.code, expected.field, d)
@@ -1048,7 +1048,7 @@ func TestNumericDefaults(t *testing.T) {
 
 	for i, want := range []string{"abc", "1e999"} {
 		d := ds[i]
-		if d.Code != codeToken(CodeEconomyCoreDefaultOutOfRange) ||
+		if d.Code != CodeEconomyCoreDefaultOutOfRange ||
 			input[d.Start.Offset:d.End.Offset] != want {
 			t.Fatal(d)
 		}
@@ -1056,13 +1056,13 @@ func TestNumericDefaults(t *testing.T) {
 }
 
 // analyzeLintDiagnostics keeps individual rule tests focused on finding contents.
-func analyzeLintDiagnostics(path string, data []byte) []lint.Diagnostic {
-	return AnalyzeLintContent(path, data).Diagnostics
+func analyzeLintDiagnostics(path string, data []byte) []Finding {
+	return Default.Validate(KindUnknown, path, data).Diagnostics
 }
 
 // hasCode checks whether diagnostic list contains one numeric code.
-func hasCode(diagnostics []lint.Diagnostic, code lint.Code) bool {
-	needle := codeToken(code)
+func hasCode(diagnostics []Finding, code lint.Code) bool {
+	needle := code
 	for index := range diagnostics {
 		if diagnostics[index].Code == needle {
 			return true
@@ -1073,8 +1073,8 @@ func hasCode(diagnostics []lint.Diagnostic, code lint.Code) bool {
 }
 
 // countCode returns the number of diagnostics with one public code token.
-func countCode(diagnostics []lint.Diagnostic, code lint.Code) int {
-	needle := codeToken(code)
+func countCode(diagnostics []Finding, code lint.Code) int {
+	needle := code
 	count := 0
 
 	for index := range diagnostics {

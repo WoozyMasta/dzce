@@ -25,14 +25,14 @@ func TestStrictJSONKeys(t *testing.T) {
 	}`
 
 	data := []byte(input)
-	normal := ValidateContentAs(KindObjectSpawner, "custom.json", data)
+	normal := Default.Validate(KindObjectSpawner, "custom.json", data)
 
 	if normal.Status != AnalysisStatusOK || len(normal.Diagnostics) != 1 {
 		t.Fatalf("unexpected default result: %+v", normal)
 	}
 
-	options := ValidationOptions{StrictJSON: true}
-	result := options.ValidateContentAs(KindObjectSpawner, "custom.json", data)
+	options := StrictJSON
+	result := options.Validate(KindObjectSpawner, "custom.json", data)
 	want := []struct {
 		code lint.Code
 		raw  string
@@ -54,7 +54,7 @@ func TestStrictJSONKeys(t *testing.T) {
 
 	for i, expected := range want {
 		d := &result.Diagnostics[i]
-		if d.Code != codeToken(expected.code) || d.Start.File != "custom.json" ||
+		if d.Code != expected.code || d.Start.File != "custom.json" ||
 			input[d.Start.Offset:d.End.Offset] != expected.raw ||
 			!strings.HasPrefix(d.Message, expected.path+": ") {
 			t.Errorf("want %v, got %+v", expected, d)
@@ -66,7 +66,7 @@ func TestStrictJSONKeys(t *testing.T) {
 func TestStrictJSONArrays(t *testing.T) {
 	t.Parallel()
 
-	options := ValidationOptions{StrictJSON: true}
+	options := StrictJSON
 	for _, tc := range []struct {
 		kind Kind
 		data string
@@ -104,9 +104,9 @@ func TestStrictJSONArrays(t *testing.T) {
 			path: `$[""]`,
 		},
 	} {
-		result := options.ValidateContentAs(tc.kind, "custom.json", []byte(tc.data))
+		result := options.Validate(tc.kind, "custom.json", []byte(tc.data))
 		if len(result.Diagnostics) != 1 ||
-			result.Diagnostics[0].Code != codeToken(tc.code) ||
+			result.Diagnostics[0].Code != tc.code ||
 			!strings.HasPrefix(result.Diagnostics[0].Message, tc.path+": ") {
 			t.Errorf("%s: %+v", tc.data, result)
 		}
@@ -114,7 +114,7 @@ func TestStrictJSONArrays(t *testing.T) {
 
 	const triggers = `{"Triggers":[{"CustomSpawn":{"mod":[null,{"free":true}]}},{"CustomSpawn":null}]}`
 
-	result := options.ValidateContentAs(
+	result := options.Validate(
 		KindUndergroundTriggers, "custom.json", []byte(triggers),
 	)
 	if result.Status != AnalysisStatusOK || len(result.Diagnostics) != 0 {
@@ -126,20 +126,20 @@ func TestStrictJSONArrays(t *testing.T) {
 func TestStrictJSONDecodeErrors(t *testing.T) {
 	t.Parallel()
 
-	options := ValidationOptions{StrictJSON: true}
+	options := StrictJSON
 	data := []byte(`{"version":"invalid","typo":1}`)
 
-	result := options.ValidateContent("cfggameplay.json", data)
+	result := options.Validate(KindUnknown, "cfggameplay.json", data)
 	if result.ErrorCount != 2 ||
-		result.Diagnostics[0].Code != codeToken(CodeParseInvalidJSON) ||
-		result.Diagnostics[1].Code != codeToken(CodeValidateUnknownJSONKey) {
+		result.Diagnostics[0].Code != CodeParseInvalidJSON ||
+		result.Diagnostics[1].Code != CodeValidateUnknownJSONKey {
 		t.Fatalf("unexpected type failure: %+v", result)
 	}
 
 	for _, input := range []string{`{"unknown":true,}`, "null"} {
 		data := []byte(input)
-		got := options.ValidateContent("cfggameplay.json", data)
-		want := ValidateContent("cfggameplay.json", data)
+		got := options.Validate(KindUnknown, "cfggameplay.json", data)
+		want := Default.Validate(KindUnknown, "cfggameplay.json", data)
 
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: got %+v, want %+v", input, got, want)
@@ -153,26 +153,26 @@ func TestBroadcastRepeatedPeriods(t *testing.T) {
 
 	const input = `{"schedulerSettings":{"periods":[{"startTime":"","endTime":"9999"}],"Periods":[{}]}}`
 
-	result := ValidateContentAs(KindBunkerBroadcast, "x.json", []byte(input))
+	result := Default.Validate(KindBunkerBroadcast, "x.json", []byte(input))
 
 	if len(result.Diagnostics) != 0 {
 		t.Fatal(result.Diagnostics)
 	}
 
-	opt := ValidationOptions{StrictJSON: true}
-	strict := opt.ValidateContentAs(KindBunkerBroadcast, "x.json", []byte(input))
+	opt := StrictJSON
+	strict := opt.Validate(KindBunkerBroadcast, "x.json", []byte(input))
 
 	if len(strict.Diagnostics) != 1 ||
-		strict.Diagnostics[0].Code != codeToken(CodeValidateDuplicateJSONKey) {
+		strict.Diagnostics[0].Code != CodeValidateDuplicateJSONKey {
 		t.Fatal(strict.Diagnostics)
 	}
 
 	const latest = `{"schedulerSettings":{"periods":[{"startTime":"9999"}],"periods":[{"startTime":"9999"}]}}`
 
-	got := ValidateContentAs(KindBunkerBroadcast, "x.json", []byte(latest))
+	got := Default.Validate(KindBunkerBroadcast, "x.json", []byte(latest))
 
 	if len(got.Diagnostics) != 1 ||
-		got.Diagnostics[0].Code != codeToken(CodeValidateBroadcastTime) ||
+		got.Diagnostics[0].Code != CodeValidateBroadcastTime ||
 		got.Diagnostics[0].Start.Offset != strings.LastIndex(latest, `"9999"`) {
 		t.Fatal(got.Diagnostics)
 	}

@@ -107,7 +107,7 @@ func TestXMLValueLocations(t *testing.T) {
 			want: []string{"-3"},
 		},
 	} {
-		result := ValidateContentAs(tc.kind, "fixture.xml", []byte(tc.data))
+		result := Default.Validate(tc.kind, "fixture.xml", []byte(tc.data))
 		if len(result.Diagnostics) != len(tc.want) {
 			t.Errorf("%s: want %v, got %+v", tc.data, tc.want, result.Diagnostics)
 

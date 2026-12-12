@@ -124,7 +124,7 @@ func TestJSONProjection(t *testing.T) {
 	}
 
 	for _, test := range tests {
-		result := ValidateContentAs(test.kind, "mission.json", []byte(test.data))
+		result := Default.Validate(test.kind, "mission.json", []byte(test.data))
 		if result.Status != AnalysisStatusOK || len(result.Diagnostics) != len(test.want) {
 			t.Errorf("%s: unexpected result %+v", test.data, result)
 

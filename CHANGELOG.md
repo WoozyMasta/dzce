@@ -36,8 +36,9 @@ and this project adheres to [Semantic Versioning][].
 * Add `FieldSchema.NumericBounds` for exact numeric limits,
   including signed 64-bit network IDs.
   Refresh weather and underground trigger schemas.
-* Add `ValidateContentAs` and `ValidateFileAs` to validate CE data
-  with an explicit kind regardless of the filename.
+* Look up fields by JSON Pointer or source offset.
+  Expose completion candidates, duplicate spans and local CE symbols.
+  Support completion in unfinished XML start tags.
 * Preserve effect area ring, layer and modifier settings,
   restricted area polygons and 2D safe positions.
   Validate coordinate shapes and broadcast playback limits.
@@ -49,6 +50,11 @@ and this project adheres to [Semantic Versioning][].
 
 ### Changed
 
+* **Breaking** Replace validation functions and options with
+  `ValidationMode.Validate`, `ValidateFile` and `ValidateEconomyCore`.
+  Pass `KindUnknown` for detection. Use `Document.Validate` for indexed input.
+  Diagnostics now use `Finding` with numeric rule codes and field pointers.
+  Use `NewLintProvider` for lintkit conversion.
 * **Breaking** Replace per-format text codecs with `Decode[T]` and `Encode`.
   Move runtime dispatch to `Kind.Decode` and `Kind.Encode`.
   Replace the public registry and reader/writer wrappers

@@ -35,10 +35,10 @@ func TestGlobalsConflictRollback(t *testing.T) {
 	<var name="Y" type="1" value="1"/>
 </variables>`)
 
-	ds := AnalyzeLintEconomyCoreTree(core)
+	ds := Default.ValidateEconomyCore(core)
 	if len(ds) != 1 ||
 		filepath.Base(ds[0].Path) != "b.xml" ||
-		ds[0].Code != codeToken(CodeMergeLoadFailed) {
+		ds[0].Code != CodeMergeLoadFailed {
 		t.Fatal(ds)
 	}
 }

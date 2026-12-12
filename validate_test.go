@@ -57,13 +57,13 @@ func TestValidateContentReportsDecodeFailures(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			result := ValidateContent(test.path, test.data)
+			result := Default.Validate(KindUnknown, test.path, test.data)
 			if result.Status != AnalysisStatusInvalid {
-				t.Fatalf("ValidateContent() status = %q, want %q", result.Status, AnalysisStatusInvalid)
+				t.Fatalf("Default.Validate() status = %q, want %q", result.Status, AnalysisStatusInvalid)
 			}
 
 			if result.ErrorCount == 0 {
-				t.Fatal("ValidateContent() ErrorCount = 0, want at least one error")
+				t.Fatal("Default.Validate() ErrorCount = 0, want at least one error")
 			}
 
 			if !hasCode(result.Diagnostics, test.wantDiagCode) {
@@ -104,11 +104,11 @@ func TestValidateContentAs(t *testing.T) {
 	}
 
 	for _, test := range tests {
-		result := ValidateContentAs(test.kind, " "+test.path+" ", []byte(test.data))
+		result := Default.Validate(test.kind, " "+test.path+" ", []byte(test.data))
 		if result.Status != AnalysisStatusInvalid ||
 			result.ErrorCount == 0 ||
 			!hasCode(result.Diagnostics, test.code) {
-			t.Fatalf("ValidateContentAs(%q) = %+v, want invalid with %s", test.kind, result, codeToken(test.code))
+			t.Fatalf("Default.Validate(%q) = %+v, want invalid with %s", test.kind, result, codeToken(test.code))
 		}
 
 		for _, diagnostic := range result.Diagnostics {
@@ -124,10 +124,10 @@ func TestValidateContentAsCustomJSON(t *testing.T) {
 	t.Parallel()
 
 	data := []byte(`{"Objects":[{"pos":[1,2]}]}`)
-	result := ValidateContentAs(KindObjectSpawner, "village.json", data)
+	result := Default.Validate(KindObjectSpawner, "village.json", data)
 
 	if result.Status != AnalysisStatusOK || result.ErrorCount != 0 {
-		t.Fatalf("ValidateContentAs() = %+v, want ok with no errors", result)
+		t.Fatalf("Default.Validate() = %+v, want ok with no errors", result)
 	}
 
 	if len(result.Diagnostics) != 1 ||
@@ -138,15 +138,21 @@ func TestValidateContentAsCustomJSON(t *testing.T) {
 	}
 }
 
-// TestValidateContentAsUnsupported prevents fallback to filename or XML root detection.
-func TestValidateContentAsUnsupported(t *testing.T) {
+// TestValidateKindDetection reserves automatic detection for KindUnknown.
+func TestValidateKindDetection(t *testing.T) {
 	t.Parallel()
 
-	for _, kind := range []Kind{KindUnknown, "unregistered"} {
-		result := ValidateContentAs(kind, "types.xml", []byte(`<types/>`))
-		if result.Status != AnalysisStatusUnsupported || result.ErrorCount != 0 || len(result.Diagnostics) != 0 {
-			t.Fatalf("ValidateContentAs(%q) = %+v, want unsupported without findings", kind, result)
-		}
+	if got := Default.Validate(
+		KindUnknown, "types.xml", []byte("<types/>"),
+	); got.Status != AnalysisStatusOK {
+		t.Fatal(got)
+	}
+
+	result := Default.Validate("unregistered", "types.xml", []byte(`<types/>`))
+	if result.Status != AnalysisStatusUnsupported ||
+		result.ErrorCount != 0 ||
+		len(result.Diagnostics) != 0 {
+		t.Fatalf("unregistered kind: %+v, want unsupported without findings", result)
 	}
 }
 
@@ -174,7 +180,7 @@ func TestValidateXMLStructure(t *testing.T) {
 	}
 
 	for _, test := range tests {
-		result := ValidateContent(test.path, []byte(test.content))
+		result := Default.Validate(KindUnknown, test.path, []byte(test.content))
 		if result.Status != AnalysisStatusInvalid ||
 			result.ErrorCount != 1 ||
 			len(result.Diagnostics) != 1 ||
@@ -268,7 +274,7 @@ func TestXMLReferenceAttributes(t *testing.T) {
 			{attribute: " " + test.attr + `="X"`},
 		} {
 			content := fmt.Sprintf(test.document, variant.attribute)
-			result := ValidateContentAs(test.kind, "custom.xml", []byte(content))
+			result := Default.Validate(test.kind, "custom.xml", []byte(content))
 
 			if variant.code == 0 {
 				if result.Status != AnalysisStatusOK || len(result.Diagnostics) != 0 {
@@ -301,7 +307,7 @@ func TestValidateXMLContext(t *testing.T) {
 			<cargo chance="1"><item name="B"/></cargo>
 		</item></cargo></randompresets>`,
 	} {
-		result := ValidateContent(path, []byte(content))
+		result := Default.Validate(KindUnknown, path, []byte(content))
 		if result.Status != AnalysisStatusOK || len(result.Diagnostics) != 0 {
 			t.Errorf("%s: unexpected result %+v", path, result)
 		}
@@ -309,8 +315,9 @@ func TestValidateXMLContext(t *testing.T) {
 
 	content := `<custom xmlns:a="urn:a" xmlns:b="urn:b" a:id="1" b:id="2"/><!-- end -->`
 
-	result := ValidateContent("custom.xml", []byte(content))
-	if result.Status != AnalysisStatusUnsupported || !hasCode(result.Diagnostics, CodeParseUnknownRoot) {
+	result := Default.Validate(KindUnknown, "custom.xml", []byte(content))
+	if result.Status != AnalysisStatusUnsupported ||
+		!hasCode(result.Diagnostics, CodeParseUnknownRoot) {
 		t.Fatalf("unexpected result for distinct namespaces: %+v", result)
 	}
 }
@@ -323,9 +330,9 @@ func TestValidateContentInvalidGlobalsType(t *testing.T) {
 			`</variables>`,
 	)
 
-	result := ValidateContent("db/globals.xml", content)
+	result := Default.Validate(KindUnknown, "db/globals.xml", content)
 	if result.Status != AnalysisStatusInvalid {
-		t.Fatalf("ValidateContent() status = %q, want %q", result.Status, AnalysisStatusInvalid)
+		t.Fatalf("Default.Validate() status = %q, want %q", result.Status, AnalysisStatusInvalid)
 	}
 
 	if !hasCode(result.Diagnostics, CodeGlobalsInvalidTypeTag) {
@@ -335,21 +342,21 @@ func TestValidateContentInvalidGlobalsType(t *testing.T) {
 
 // TestValidateContentUnknownKind checks that an unidentified format is reported as unsupported.
 func TestValidateContentUnknownKind(t *testing.T) {
-	result := ValidateContent("unknown.bin", []byte{0, 1, 2})
+	result := Default.Validate(KindUnknown, "unknown.bin", []byte{0, 1, 2})
 	if result.Status != AnalysisStatusUnsupported {
-		t.Fatalf("ValidateContent() status = %q, want %q", result.Status, AnalysisStatusUnsupported)
+		t.Fatalf("Default.Validate() status = %q, want %q", result.Status, AnalysisStatusUnsupported)
 	}
 
 	if result.ErrorCount != 0 || len(result.Diagnostics) != 0 {
-		t.Fatalf("ValidateContent() result = %+v, want unsupported without findings", result)
+		t.Fatalf("Default.Validate() result = %+v, want unsupported without findings", result)
 	}
 }
 
 // TestValidateContentUnknownXMLRootIsUnsupported checks that the root diagnostic is retained.
 func TestValidateContentUnknownXMLRootIsUnsupported(t *testing.T) {
-	result := ValidateContent("unknown.xml", []byte(`<unsupported/>`))
+	result := Default.Validate(KindUnknown, "unknown.xml", []byte(`<unsupported/>`))
 	if result.Status != AnalysisStatusUnsupported {
-		t.Fatalf("ValidateContent() status = %q, want %q", result.Status, AnalysisStatusUnsupported)
+		t.Fatalf("Default.Validate() status = %q, want %q", result.Status, AnalysisStatusUnsupported)
 	}
 
 	if !hasCode(result.Diagnostics, CodeParseUnknownRoot) {
@@ -359,9 +366,9 @@ func TestValidateContentUnknownXMLRootIsUnsupported(t *testing.T) {
 
 // TestAnalyzeLintContentReturnsAnalysisResult checks status and diagnostics for invalid JSON.
 func TestAnalyzeLintContentReturnsAnalysisResult(t *testing.T) {
-	result := AnalyzeLintContent("cfggameplay.json", []byte(`{"version":`))
+	result := Default.Validate(KindUnknown, "cfggameplay.json", []byte(`{"version":`))
 	if result.Status != AnalysisStatusInvalid || result.ErrorCount != 1 {
-		t.Fatalf("AnalyzeLintContent() = %+v, want invalid with one error", result)
+		t.Fatalf("Default.Validate() = %+v, want invalid with one error", result)
 	}
 
 	if !hasCode(result.Diagnostics, CodeParseInvalidJSON) {
@@ -371,7 +378,7 @@ func TestAnalyzeLintContentReturnsAnalysisResult(t *testing.T) {
 
 // TestValidateContentCountsErrorSeverity checks that warnings alone do not invalidate a result.
 func TestValidateContentCountsErrorSeverity(t *testing.T) {
-	result := makeAnalysisResult([]lint.Diagnostic{
+	result := makeAnalysisResult([]Finding{
 		{Severity: lint.SeverityWarning},
 		{Severity: lint.SeverityInfo},
 		{Severity: lint.SeverityNotice},
@@ -381,7 +388,7 @@ func TestValidateContentCountsErrorSeverity(t *testing.T) {
 		t.Fatalf("makeAnalysisResult() = %+v, want invalid with one error", result)
 	}
 
-	result = makeAnalysisResult([]lint.Diagnostic{
+	result = makeAnalysisResult([]Finding{
 		{Severity: lint.SeverityWarning},
 		{Severity: lint.SeverityInfo},
 		{Severity: lint.SeverityNotice},
@@ -396,21 +403,21 @@ func TestValidateFileAs(t *testing.T) {
 	t.Parallel()
 
 	path := filepath.Join(t.TempDir(), "custom.dat")
-	if _, err := ValidateFileAs(KindTypes, path); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("ValidateFileAs() error = %v, want os.ErrNotExist", err)
+	if _, err := Default.ValidateFile(KindTypes, path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("Default.ValidateFile() error = %v, want os.ErrNotExist", err)
 	}
 
 	if err := os.WriteFile(path, []byte(`<types>`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	result, err := ValidateFileAs(KindTypes, path)
+	result, err := Default.ValidateFile(KindTypes, path)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	if result.Status != AnalysisStatusInvalid || !hasCode(result.Diagnostics, CodeParseInvalidXML) {
-		t.Fatalf("ValidateFileAs() = %+v, want invalid XML", result)
+		t.Fatalf("Default.ValidateFile() = %+v, want invalid XML", result)
 	}
 }
 
@@ -421,16 +428,22 @@ func TestValidateFile(t *testing.T) {
 		t.Fatalf("WriteFile() error: %v", err)
 	}
 
-	result, err := ValidateFile(path)
+	result, err := Default.ValidateFile(KindUnknown, path)
 	if err != nil {
-		t.Fatalf("ValidateFile() error: %v", err)
+		t.Fatalf("Default.ValidateFile() error: %v", err)
 	}
 
 	if result.Status != AnalysisStatusOK || result.ErrorCount != 0 {
-		t.Fatalf("ValidateFile() result = %+v, want ok", result)
+		t.Fatalf("Default.ValidateFile() result = %+v, want ok", result)
 	}
 
-	if _, err = ValidateFile(filepath.Join(t.TempDir(), "missing.xml")); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("ValidateFile() missing file error = %v, want os.ErrNotExist", err)
+	if _, err = Default.ValidateFile(
+		KindUnknown,
+		filepath.Join(t.TempDir(), "missing.xml"),
+	); !errors.Is(
+		err,
+		os.ErrNotExist,
+	) {
+		t.Fatalf("Default.ValidateFile() missing file error = %v, want os.ErrNotExist", err)
 	}
 }

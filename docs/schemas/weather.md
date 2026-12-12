@@ -45,7 +45,6 @@ values configured in this file.
 | Required | yes |
 | Enum | `0`, `1` |
 | Examples | `0` |
-| Constraints | `minimum=0`; `maximum=255` |
 
 ### WeatherFile.enable
 
@@ -59,7 +58,6 @@ Enable determines whether the server applies the weather settings in this file.
 | Required | yes |
 | Enum | `0`, `1` |
 | Examples | `0` |
-| Constraints | `minimum=0`; `maximum=255` |
 
 ### WeatherFile.WeatherSection
 

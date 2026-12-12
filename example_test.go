@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/woozymasta/dzce"
 )
@@ -34,6 +35,45 @@ func ExampleDocument_Patch() {
 	fmt.Println(string(out))
 
 	// Output: <types><!-- fruit --><type name='Apple'><nominal>25</nominal><min>5</min></type></types>
+}
+
+// ExampleKind_XMLCursor completes a partially typed attribute.
+func ExampleKind_XMLCursor() {
+	const input = `<types>
+  <type name="Apple">
+    <usage name="Town"/>
+  </type>
+</types>`
+
+	caret := strings.LastIndex(input, "name") + len("na")
+	if cursor, ok := dzce.KindTypes.XMLCursor([]byte(input[:caret])); ok {
+		fmt.Println(cursor.Pointer, cursor.Candidates)
+	}
+
+	// Output:
+	// /type/0/usage/0 [name]
+}
+
+// ExampleDocument_Symbols distinguishes a declaration from a reference.
+func ExampleDocument_Symbols() {
+	input := []byte(`<types>
+  <type name="Apple">
+    <usage name="Town"/>
+  </type>
+</types>`)
+
+	doc, err := dzce.ParseDocument(dzce.KindTypes, "types.xml", input)
+	if err != nil {
+		panic(err)
+	}
+
+	for _, symbol := range doc.Symbols() {
+		fmt.Println(symbol.Binding.Domain, symbol.Name, symbol.Binding.Definition)
+	}
+
+	// Output:
+	// type Apple true
+	// usage Town false
 }
 
 // ExampleDecode shows how to decode a types catalog and encode the typed result.
@@ -116,9 +156,9 @@ func ExampleLoadFileAs() {
 	// Output: 1 Survivor
 }
 
-// ExampleValidateContent shows the status and diagnostics for malformed gameplay JSON.
-func ExampleValidateContent() {
-	result := dzce.ValidateContent(
+// ExampleValidationMode_Validate shows the status and diagnostics for malformed gameplay JSON.
+func ExampleValidationMode_Validate() {
+	result := dzce.Default.Validate(dzce.KindUnknown,
 		"cfgGameplay.json",
 		[]byte(`{"version":`),
 	)
@@ -127,9 +167,9 @@ func ExampleValidateContent() {
 	// Output: invalid 1 true
 }
 
-// ExampleValidateContentAs checks an object spawner file with a custom name.
-func ExampleValidateContentAs() {
-	result := dzce.ValidateContentAs(
+// ExampleValidationMode_Validate_customName checks an object spawner file with a custom name.
+func ExampleValidationMode_Validate_customName() {
+	result := dzce.Default.Validate(
 		dzce.KindObjectSpawner,
 		"village.json",
 		[]byte(`{"Objects":[]}`),

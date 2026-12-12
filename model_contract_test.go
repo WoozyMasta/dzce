@@ -223,7 +223,7 @@ func TestMissionConstraints(t *testing.T) {
 			want: 6,
 		},
 	} {
-		result := ValidateContent(test.path, []byte(test.data))
+		result := Default.Validate(KindUnknown, test.path, []byte(test.data))
 		if result.Status == AnalysisStatusUnsupported ||
 			len(result.Diagnostics) != test.want {
 			t.Errorf(

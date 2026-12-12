@@ -10,29 +10,19 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"sync"
 	"unicode/utf8"
-
-	"github.com/woozymasta/lintkit/lint"
 )
-
-// strictXMLCodes selects findings emitted only by the strict scan.
-var strictXMLCodes = map[string]bool{
-	lint.ApplyCodePrefix("DZCE", CodeValidateUnknownXMLElement):   true,
-	lint.ApplyCodePrefix("DZCE", CodeValidateUnknownXMLAttribute): true,
-	lint.ApplyCodePrefix("DZCE", CodeValidateDuplicateXMLElement): true,
-	lint.ApplyCodePrefix("DZCE", CodeValidateEmptyXMLNumber):      true,
-	lint.ApplyCodePrefix("DZCE", CodeValidateUnexpectedXMLText):   true,
-}
 
 // Document owns an immutable XML or JSON revision.
 //
 // Construct it with [ParseDocument]. Its methods can run concurrently.
 // Applying edits creates bytes for a new revision.
 type Document struct {
-	format   *codec            // format fixes the interpretation even for ambiguous roots.
-	path     string            // path labels diagnostics and need not exist on disk.
-	findings []lint.Diagnostic // findings retain structural XML checks from indexing.
-	source   validationSource  // source owns the input and its index.
+	format   *codec           // format fixes the interpretation even for ambiguous roots.
+	path     string           // path labels diagnostics and need not exist on disk.
+	findings []Finding        // findings retain structural XML checks from indexing.
+	source   validationSource // source owns the input and its index.
 }
 
 // Span addresses [Start, End) in original UTF-8 bytes.
@@ -63,6 +53,7 @@ func ParseDocument(kind Kind, path string, data []byte) (*Document, error) {
 		source: validationSource{data: bytes.Clone(data), strictXML: true},
 	}
 	s := &d.source
+	s.decoded = sync.OnceValues(func() (any, error) { return c.decode(s.data) })
 
 	var err error
 
@@ -100,7 +91,7 @@ func (d *Document) Bytes() []byte {
 // Omission and default values follow Go model tags.
 // Use [Document.Span] for source presence.
 func (d *Document) JSON() ([]byte, error) {
-	value, err := d.format.decode(d.source.data)
+	value, err := d.source.decoded()
 	if err != nil {
 		return nil, err
 	}
@@ -118,72 +109,31 @@ func (d *Document) JSON() ([]byte, error) {
 // It covers the JSON value, the entire XML element, or the bytes inside an attribute's quotes.
 // An XML list has no container of its own. Address a specific record.
 func (d *Document) Span(pointer string) (Span, bool) {
-	s := &d.source
-	if node := s.json; node != nil {
-		if pointer != "" {
-			target, err := node.resolve(pointer, false, nil)
-			if err != nil {
-				return Span{}, false
-			}
-
-			node = target.parent.children[target.index]
-		}
-
-		return Span{Start: node.span.start, End: node.span.end}, true
+	spans := d.Spans(pointer)
+	if len(spans) != 1 {
+		return Span{}, false
 	}
 
-	row := s.xmlRoot()
-
-	if pointer != "" {
-		lists := make(xmlLists)
-
-		target, err := lists.resolve(row, pointer)
-		if err != nil {
-			return Span{}, false
-		}
-
-		name := target.field.name
-		switch {
-		case target.field.attr:
-			attr, duplicate := target.parent.attributeSpan(name)
-			if duplicate || attr.name.start == 0 {
-				return Span{}, false
-			}
-
-			return Span{Start: attr.value.start, End: attr.value.end}, true
-
-		case target.index != "":
-			row, err = lists.item(target.parent, name, target.index)
-
-		default:
-			row, err = target.parent.onlyChild(name)
-		}
-
-		if err != nil {
-			return Span{}, false
-		}
-	}
-
-	return Span{Start: row.node().open.start, End: row.node().end}, true
+	return spans[0], true
 }
 
 // Validate checks this revision without rebuilding its source index.
-func (d *Document) Validate(options ValidationOptions) AnalysisResult {
+func (d *Document) Validate(mode ValidationMode) AnalysisResult {
 	// Keep lazy line offsets and the sorted result private to this call.
 	s := d.source
 
-	var findings []lint.Diagnostic
+	var findings []Finding
 
 	for i := range d.findings {
 		f := &d.findings[i]
-		if !options.StrictXML && strictXMLCodes[f.Code] {
+		if mode&StrictXML == 0 && f.strict {
 			continue
 		}
 
 		findings = append(findings, *f)
 	}
 
-	return s.validateModel(d.format, d.path, options.StrictJSON, findings)
+	return s.validateModel(d.format, d.path, mode&StrictJSON != 0, findings)
 }
 
 // Generate creates a complete native file from schema-valid model JSON.
@@ -228,7 +178,7 @@ func (k Kind) Generate(raw []byte) ([]byte, error) {
 	}
 
 	s := validationSource{data: raw}
-	findings := s.walkJSON("", check.strict(), func([]byte, sourceSpan) {})
+	findings := s.walkJSON("", check.strict(), nil)
 
 	if len(findings) > 0 {
 		return nil, fmt.Errorf("%w: %s", ErrUnsupportedValue, findings[0].Message)

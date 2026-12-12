@@ -20,12 +20,14 @@ type sourceSpan struct {
 
 // validationSource tracks locations for one validation call.
 type validationSource struct {
-	json      *jsonNode  // json holds the indexed root when validating a document revision.
-	nodes     []xmlNode  // nodes indexes XML elements in preorder.
-	data      []byte     // data is the unmodified input, including line endings.
-	lines     []int      // lines holds line starts, built only for files with findings.
-	token     sourceSpan // token tracks the last XML token, including failures.
-	strictXML bool       // strictXML enables checks for content ignored by the XML model.
+	markup    []sourceSpan        // markup excludes comments, CDATA and directives from tag completion.
+	decoded   func() (any, error) // decoded is shared only by immutable documents.
+	json      *jsonNode           // json holds the indexed root when validating a document revision.
+	nodes     []xmlNode           // nodes indexes XML elements in preorder.
+	data      []byte              // data is the unmodified input, including line endings.
+	lines     []int               // lines holds line starts, built only for files with findings.
+	token     sourceSpan          // token tracks the last XML token, including failures.
+	strictXML bool                // strictXML enables checks for content ignored by the XML model.
 }
 
 // position uses byte columns, matching encoding/xml's InputPos.
@@ -51,7 +53,7 @@ func (s *validationSource) position(path string, offset int) lint.Position {
 }
 
 // locate assigns a half-open range to findings for the same source token.
-func (s *validationSource) locate(findings []lint.Diagnostic, span sourceSpan) {
+func (s *validationSource) locate(findings []Finding, span sourceSpan) {
 	if len(findings) == 0 {
 		return
 	}
@@ -59,15 +61,25 @@ func (s *validationSource) locate(findings []lint.Diagnostic, span sourceSpan) {
 	start := s.position(findings[0].Path, span.start)
 	end := s.position(findings[0].Path, span.end)
 
+	var pointer string
+
+	if len(s.nodes) > 0 {
+		pointer = s.xmlPointer(span)
+	}
+
 	for i := range findings {
+		if pointer != "" {
+			findings[i].Pointer = pointer
+		}
+
 		findings[i].Start = start
 		findings[i].End = end
 	}
 }
 
 // sortSourceFindings orders findings by source offset, preserving rule order at the same token.
-func sortSourceFindings(findings []lint.Diagnostic) {
-	slices.SortStableFunc(findings, func(a, b lint.Diagnostic) int {
+func sortSourceFindings(findings []Finding) {
+	slices.SortStableFunc(findings, func(a, b Finding) int {
 		if a.Start.Line == 0 || b.Start.Line == 0 {
 			return cmp.Compare(b.Start.Line, a.Start.Line)
 		}

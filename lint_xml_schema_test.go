@@ -13,7 +13,6 @@ import (
 	"testing"
 
 	"github.com/woozymasta/dzce/schemas"
-	"github.com/woozymasta/lintkit/lint"
 	"github.com/woozymasta/schemadoc/constraints"
 )
 
@@ -179,14 +178,14 @@ func checkXMLBoundary(t *testing.T, kind Kind, validator *constraints.Validator,
 			t.Fatalf("%s: %v, %v", data, violations, err)
 		}
 
-		ds := ValidateContentAs(kind, "input.xml", data).Diagnostics
+		ds := Default.Validate(kind, "input.xml", data).Diagnostics
 		if i == 0 {
 			baseline = len(ds)
 
 			continue
 		}
 
-		found := slices.ContainsFunc(ds, func(d lint.Diagnostic) bool {
+		found := slices.ContainsFunc(ds, func(d Finding) bool {
 			return string(data[d.Start.Offset:d.End.Offset]) == bad
 		})
 		if len(ds) != baseline+1 || !found {

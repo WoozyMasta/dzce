@@ -22,16 +22,25 @@ For dynamic input, use [DetectContent], [Kind.Decode] and [Kind.Encode].
   - [Document.JSON] exposes the typed model.
   - [Kind.Generate] creates a complete native file from schema-validated JSON.
 
+# Editor queries
+
+[Document.Cursor] maps a UTF-8 byte offset to a field and completion candidates.
+Use [Kind.XMLCursor] with the text before the caret for unfinished XML.
+[Kind.Field] resolves a JSON Pointer to schema documentation and CE bindings.
+[Document.Spans] keeps duplicate occurrences.
+[Document.Symbols] lists local declarations and references in source order.
+
 # Validation
 
-[ValidateFile] checks a file on disk.
-[ValidateContent] checks data in memory.
-Both report parsing errors and rule violations in [AnalysisResult].
-Use [ValidateFileAs] or [ValidateContentAs] to override format detection.
-Enable [ValidationOptions.StrictXML] to report unknown fields, unexpected text,
-repeated single elements and empty numbers.
-Enable [ValidationOptions.StrictJSON] to check key spelling,
-duplicates and explicit nulls in typed JSON values.
+Use [ValidationMode.Validate] for buffers,
+[ValidationMode.ValidateFile] for files and [Document.Validate] for indexed revisions.
+Pass [KindUnknown] to detect the format.
+[Default] allows extensions.
+[Strict] enables both [StrictXML] and [StrictJSON].
+
+Each [Finding] carries a rule code and, when available, a source range,
+a JSON Pointer and related locations. [NewLintProvider] converts findings
+to lintkit diagnostics.
 
 # Economy core includes
 
@@ -39,9 +48,8 @@ duplicates and explicit nulls in typed JSON values.
 The result contains only the included data.
 [MergedConfig.Get] retrieves a merged document by kind.
 
-[AnalyzeLintEconomyCoreTree] checks includes, type overrides, and event references.
-Use [ValidationOptions.AnalyzeLintEconomyCoreTree]
-with StrictXML to check XML structure throughout the tree.
+[ValidationMode.ValidateEconomyCore] checks includes, type overrides and
+event references. [StrictXML] also checks XML structure throughout the tree.
 Diagnostics point to the source files that supplied the values.
 
 # CEProject maps

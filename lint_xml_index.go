@@ -10,6 +10,8 @@ import (
 	"errors"
 	"iter"
 	"reflect"
+	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/woozymasta/lintkit/lint"
@@ -18,11 +20,13 @@ import (
 // xmlNode indexes one element in document order without retaining decoder buffers.
 // All spans refer to the unmodified bytes in validationSource.data.
 type xmlNode struct {
-	model *xmlElement // model is nil for scalar or unknown elements.
-	open  sourceSpan  // open includes the opening tag and its attributes.
-	text  sourceSpan  // text is the sole nonblank character token, or negative end for split content.
-	end   int         // end includes the closing tag (equal to open.end for an empty tag).
-	next  int         // next skips the entire subtree in the flat node slice.
+	model   *xmlElement // model is nil for scalar or unknown elements.
+	parent  int         // parent identifies the enclosing element, or -1 at the root.
+	ordinal int         // ordinal is the original sibling index for repeated model fields.
+	open    sourceSpan  // open includes the opening tag and its attributes.
+	text    sourceSpan  // text is the sole nonblank character token, or negative end for split content.
+	end     int         // end includes the closing tag (equal to open.end for an empty tag).
+	next    int         // next skips the entire subtree in the flat node slice.
 }
 
 // xmlRef is stable across growth of the index while scanning.
@@ -39,9 +43,10 @@ type xmlAttrSpan struct {
 
 // xmlLocation survives a merge without keeping the input or its index alive.
 type xmlLocation struct {
-	path  string        // path identifies the declaring document even when indexing failed.
-	start lint.Position // start includes the first byte of the field.
-	end   lint.Position // end points just past the field.
+	pointer string        // pointer identifies the originating field before merging.
+	path    string        // path identifies the declaring document even when indexing failed.
+	start   lint.Position // start includes the first byte of the field.
+	end     lint.Position // end points just past the field.
 }
 
 // xmlRoot starts navigation at the document element after a successful scan.
@@ -68,6 +73,16 @@ func (r xmlRef) local(span sourceSpan) []byte {
 	raw := r.source.data[span.start:span.end]
 
 	return raw[bytes.LastIndexByte(raw, ':')+1:]
+}
+
+// attributeName excludes namespace declarations from CE field lookup.
+func (r xmlRef) attributeName(attr xmlAttrSpan) string {
+	raw := r.source.data[attr.name.start:attr.name.end]
+	if bytes.Equal(raw, []byte("xmlns")) || bytes.HasPrefix(raw, []byte("xmlns:")) {
+		return ""
+	}
+
+	return string(r.local(attr.name))
 }
 
 // attributes resolves offsets lazily.
@@ -133,8 +148,7 @@ func (r xmlRef) attributeSpan(name string) (xmlAttrSpan, bool) {
 	)
 
 	for attr := range r.attributes() {
-		raw := r.source.data[attr.name.start:attr.name.end]
-		if !bytes.HasPrefix(raw, []byte("xmlns:")) && string(r.local(attr.name)) == name {
+		if r.attributeName(attr) == name {
 			repeated = match.name.start != 0
 			match = attr
 		}
@@ -276,6 +290,12 @@ func (r xmlRef) location(path, field string) xmlLocation {
 
 	if r.source != nil {
 		span := r.target(field)
+		if strings.HasPrefix(field, "@") {
+			loc.pointer = r.pointer(field)
+		} else {
+			loc.pointer = r.source.xmlPointer(span)
+		}
+
 		loc.start = r.source.position(path, span.start)
 		loc.end = r.source.position(path, span.end)
 	}
@@ -284,21 +304,21 @@ func (r xmlRef) location(path, field string) xmlLocation {
 }
 
 // diagnostic restores a saved source range on a tree finding.
-func (loc xmlLocation) diagnostic(code lint.Code, message string) lint.Diagnostic {
+func (loc xmlLocation) diagnostic(code lint.Code, message string) Finding {
 	d := newDiagnostic(code, loc.path, message)
-	d.Start, d.End = loc.start, loc.end
+	d.Start, d.End, d.Pointer = loc.start, loc.end, loc.pointer
 
 	return d
 }
 
 // diagnostic attaches a single finding at the point where its field is known.
-func (r xmlRef) diagnostic(field string, code lint.Code, path, message string) lint.Diagnostic {
+func (r xmlRef) diagnostic(field string, code lint.Code, path, message string) Finding {
 	return r.location(path, field).diagnostic(code, message)
 }
 
 // locateXMLError uses the typed decoder cursor to distinguish element text conversion
 // (after the closing tag) from attribute conversion (after open).
-func (s *validationSource) locateXMLError(failure []lint.Diagnostic, err error) {
+func (s *validationSource) locateXMLError(failure []Finding, err error) {
 	decode, ok := errors.AsType[*xmlDecodeError](err)
 	if !ok {
 		return
@@ -346,7 +366,7 @@ func (r xmlRef) invalidAttribute() sourceSpan {
 	}
 
 	for attr := range r.attributes() {
-		if _, ok := n.model.attributes[string(r.local(attr.name))]; !ok {
+		if _, ok := n.model.attributes[r.attributeName(attr)]; !ok {
 			continue
 		}
 
@@ -361,4 +381,99 @@ func (r xmlRef) invalidAttribute() sourceSpan {
 	}
 
 	return n.open
+}
+
+// xmlAt finds the innermost element containing a byte, including its tags.
+// An open node has no end offset yet while streaming structural diagnostics.
+func (s *validationSource) xmlAt(offset int) (xmlRef, bool) {
+	i := sort.Search(len(s.nodes), func(i int) bool { return s.nodes[i].open.start > offset }) - 1
+	for i >= 0 {
+		node := &s.nodes[i]
+		if node.end == 0 || offset < node.end {
+			return xmlRef{source: s, index: i}, true
+		}
+
+		i = node.parent
+	}
+
+	return xmlRef{}, false
+}
+
+// xmlPointer maps exact attribute or element ranges to the original model.
+func (s *validationSource) xmlPointer(span sourceSpan) string {
+	r, ok := s.xmlAt(span.start)
+	if !ok {
+		return ""
+	}
+
+	if span.start > r.name().end && span.start < r.node().open.end {
+		for attr := range r.attributes() {
+			if span == attr.name || span == attr.value {
+				return r.pointer("@" + r.attributeName(attr))
+			}
+		}
+	}
+
+	return r.pointer("")
+}
+
+// pointer follows model bindings rather than assuming XML and JSON names agree.
+func (r xmlRef) pointer(attr string) string {
+	var b strings.Builder
+
+	if !r.appendPointer(&b, false) {
+		return ""
+	}
+
+	if attr != "" {
+		model := r.node().model
+		if model == nil || model.tokens[attr] == "" {
+			return ""
+		}
+
+		b.WriteByte('/')
+		b.WriteString(model.tokens[attr])
+	}
+
+	return b.String()
+}
+
+// appendPointer writes ancestors first without allocating an intermediate path per level.
+func (r xmlRef) appendPointer(b *strings.Builder, pattern bool) bool {
+	if r.index == 0 {
+		return true
+	}
+
+	parent := xmlRef{source: r.source, index: r.node().parent}
+	model := parent.node().model
+
+	if model == nil {
+		return false
+	}
+
+	key := model.tokens[string(r.local(r.name()))]
+	if key == "" || !parent.appendPointer(b, pattern) {
+		return false
+	}
+
+	if pattern {
+		b.WriteByte('.')
+	} else {
+		b.WriteByte('/')
+	}
+
+	b.WriteString(key)
+
+	if model.properties[key].typ.Kind() == reflect.Slice {
+		if pattern {
+			b.WriteString("[]")
+
+			return true
+		}
+
+		b.WriteByte('/')
+		b.WriteString(strconv.Itoa(r.node().ordinal))
+	}
+
+	return true
 }

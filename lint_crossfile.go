@@ -10,8 +10,6 @@ import (
 	"os"
 	"slices"
 	"strings"
-
-	"github.com/woozymasta/lintkit/lint"
 )
 
 // economyCoreAnalysis collects findings without changing the loader's merge order.
@@ -20,7 +18,7 @@ type economyCoreAnalysis struct {
 	typeSources map[string][]xmlLocation    // typeSources lists distinct files in order of last inclusion.
 	failures    map[includeFailure]struct{} // failures suppresses repeated reports through shared branches.
 	checked     map[MergeSource]struct{}    // checked tracks XML reports by path and kind, or is nil in default mode.
-	diagnostics []lint.Diagnostic           // diagnostics collects findings in traversal order.
+	diagnostics []Finding                   // diagnostics collects findings in traversal order.
 }
 
 // includeFailure identifies a failed operation at its diagnostic location.
@@ -29,18 +27,12 @@ type includeFailure struct {
 	message string // message distinguishes different references in the same file.
 }
 
-// AnalyzeLintEconomyCoreTree checks includes and overrides across the entire tree.
-// It continues after failed includes and checks cross-references only after a complete merge.
-func AnalyzeLintEconomyCoreTree(path string) []lint.Diagnostic {
-	return ValidationOptions{}.AnalyzeLintEconomyCoreTree(path)
-}
-
-// AnalyzeLintEconomyCoreTree applies [AnalyzeLintEconomyCoreTree] checks.
+// ValidateEconomyCore checks includes, overrides and event references.
 //
-// StrictXML adds structural checks once per XML path and kind,
-// including the root and nested cores.
-// Per-file semantic checks remain separate.
-func (o ValidationOptions) AnalyzeLintEconomyCoreTree(path string) []lint.Diagnostic {
+// Strict also checks XML structure once per path and kind.
+// Per-file semantic checks are separate.
+// A failed merge skips reference checks.
+func (m ValidationMode) ValidateEconomyCore(path string) []Finding {
 	rootPath := strings.TrimSpace(path)
 	if rootPath == "" {
 		return nil
@@ -51,7 +43,7 @@ func (o ValidationOptions) AnalyzeLintEconomyCoreTree(path string) []lint.Diagno
 		typeSources: make(map[string][]xmlLocation),
 		failures:    make(map[includeFailure]struct{}),
 	}
-	if o.StrictXML {
+	if m&StrictXML != 0 {
 		analysis.checked = make(map[MergeSource]struct{})
 	}
 
@@ -75,7 +67,8 @@ func (o ValidationOptions) AnalyzeLintEconomyCoreTree(path string) []lint.Diagno
 		)
 
 		for _, source := range sources[:last] {
-			d.RelatedLocations = append(d.RelatedLocations, lint.RelatedLocation{
+			d.RelatedLocations = append(d.RelatedLocations, RelatedLocation{
+				Pointer: source.pointer,
 				Path:    source.path,
 				Start:   source.start,
 				End:     source.end,
@@ -129,7 +122,7 @@ func (analysis *economyCoreAnalysis) recordFailure(parent, target string, ref xm
 
 	analysis.failures[key] = struct{}{}
 
-	var d lint.Diagnostic
+	var d Finding
 
 	if inDocument {
 		d = analysis.documentDiagnostic(doc, target, code, key.message)
@@ -176,12 +169,12 @@ func (analysis *economyCoreAnalysis) overrideNames() []string {
 }
 
 // analyzeMergedCrossRefs runs reference checks on merged CE payload.
-func (analysis *economyCoreAnalysis) analyzeMergedCrossRefs(merged *MergedConfig) []lint.Diagnostic {
+func (analysis *economyCoreAnalysis) analyzeMergedCrossRefs(merged *MergedConfig) []Finding {
 	if merged == nil {
 		return nil
 	}
 
-	diagnostics := make([]lint.Diagnostic, 0, 16)
+	diagnostics := make([]Finding, 0, 16)
 
 	eventsValue, ok := merged.Get(KindEvents)
 	if !ok {

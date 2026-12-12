@@ -8,7 +8,6 @@ import (
 	"context"
 	"testing"
 
-	"github.com/woozymasta/lintkit/lint"
 	"github.com/woozymasta/lintkit/linting"
 )
 
@@ -31,19 +30,20 @@ func TestNewLintProviderRegistersCatalog(t *testing.T) {
 	}
 }
 
-// TestProviderConvertsFindings checks the rule ID derived from a prefixed finding code.
+// TestProviderConvertsFindings checks lintkit identifiers and source links.
 func TestProviderConvertsFindings(t *testing.T) {
 	t.Parallel()
 
-	provider, err := NewProvider()
+	provider, err := NewLintProvider()
 	if err != nil {
-		t.Fatalf("NewProvider() error: %v", err)
+		t.Fatalf("NewLintProvider() error: %v", err)
 	}
 
-	got, err := provider.Convert(context.Background(), []lint.Diagnostic{
+	got, err := provider.Convert(context.Background(), []Finding{
 		{
-			Code:    lint.ApplyCodePrefix("DZCE", CodeGlobalsInvalidTypeTag),
-			Message: "bad type",
+			Code:             CodeGlobalsInvalidTypeTag,
+			Message:          "bad type",
+			RelatedLocations: []RelatedLocation{{Path: "other.xml", Message: "previous definition"}},
 		},
 	})
 	if err != nil {
@@ -52,6 +52,11 @@ func TestProviderConvertsFindings(t *testing.T) {
 
 	if len(got) != 1 {
 		t.Fatalf("len(got)=%d, want 1", len(got))
+	}
+
+	if got[0].Code != codeToken(CodeGlobalsInvalidTypeTag) ||
+		len(got[0].RelatedLocations) != 1 || got[0].RelatedLocations[0].Path != "other.xml" {
+		t.Fatal(got)
 	}
 
 	if got[0].RuleID != LintRuleID(CodeGlobalsInvalidTypeTag) {
