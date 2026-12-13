@@ -8,7 +8,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"reflect"
 )
@@ -156,12 +158,45 @@ func decodeXML[T any](data []byte) (*T, error) {
 // decodeXMLWithDefaults retains initial values for omitted XML fields.
 func decodeXMLWithDefaults[T any](data []byte, value T) (*T, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(data))
+	root := false
 
-	if err := decoder.Decode(&value); err != nil {
-		return nil, &xmlDecodeError{err: err, offset: int(decoder.InputOffset())}
+	// DecodeElement stops at the closing tag. Check both sides of the root
+	// without building a second index for callers that only need the model.
+	for {
+		start := decoder.InputOffset()
+		token, err := decoder.Token()
+
+		if errors.Is(err, io.EOF) {
+			if root {
+				return &value, nil
+			}
+
+			err = ErrXMLRootCount
+		}
+
+		switch t := token.(type) {
+		case xml.StartElement:
+			if root {
+				err = ErrXMLMultipleRootElements
+			} else {
+				root = true
+				err = decoder.DecodeElement(&value, &t)
+			}
+
+		case xml.CharData:
+			if start == 0 && bytes.HasPrefix(data, []byte("\uFEFF")) {
+				t = bytes.TrimPrefix(t, []byte("\uFEFF"))
+			}
+
+			if len(bytes.Trim(t, " \t\r\n")) != 0 {
+				err = ErrXMLTextOutsideRoot
+			}
+		}
+
+		if err != nil {
+			return nil, &xmlDecodeError{err: err, offset: int(decoder.InputOffset())}
+		}
 	}
-
-	return &value, nil
 }
 
 // decodeJSON decodes a non-null JSON payload into type T.

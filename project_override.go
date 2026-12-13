@@ -20,8 +20,8 @@ import (
 // Removing inherited values, reordering records or modifying
 // an existing append-only message returns [ErrUnrepresentableOverride].
 func (p *Project) BuildOverride(kind Kind, desired []byte) ([]byte, error) {
-	if p.failure != nil {
-		return nil, p.failure
+	if err := p.incomplete[kind]; err != nil {
+		return nil, err
 	}
 
 	switch kind {

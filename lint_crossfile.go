@@ -28,11 +28,11 @@ type includeFailure struct {
 	message string // message distinguishes different references in the same file.
 }
 
-// ValidateEconomyCore checks includes, overrides and event references.
+// ValidateEconomyCore checks includes, overrides, merged limits and event references.
 //
 // Strict also checks XML structure once per path and kind.
 // Per-file semantic checks are separate.
-// A failed merge skips reference checks.
+// A failed merge skips only checks that depend on the missing data.
 func (m ValidationMode) ValidateEconomyCore(path string) []Finding {
 	rootPath := strings.TrimSpace(path)
 	if rootPath == "" {
@@ -47,7 +47,7 @@ func (m ValidationMode) ValidateEconomyCore(path string) []Finding {
 		loader.analysis.recordFailure(sourceLocation{path: rootPath}, rootPath, err)
 	}
 
-	return loader.analysis.finish(&loader.project.result)
+	return loader.analysis.finish(loader.project)
 }
 
 // newCoreAnalysis shares the same include diagnostics across both entry points.
@@ -60,7 +60,7 @@ func newCoreAnalysis() *economyCoreAnalysis {
 }
 
 // finish evaluates references only after every override has been applied.
-func (analysis *economyCoreAnalysis) finish(merged *MergedConfig) []Finding {
+func (analysis *economyCoreAnalysis) finish(p *Project) []Finding {
 	diagnostics := analysis.diagnostics
 	for _, name := range analysis.overrideNames() {
 		sources := analysis.typeSources[name]
@@ -86,8 +86,9 @@ func (analysis *economyCoreAnalysis) finish(merged *MergedConfig) []Finding {
 		diagnostics = append(diagnostics, d)
 	}
 
-	if len(analysis.failures) == 0 {
-		diagnostics = append(diagnostics, analysis.analyzeMergedCrossRefs(merged)...)
+	diagnostics = append(diagnostics, p.mergedLimits()...)
+	if p.incomplete[KindEvents] == nil {
+		diagnostics = append(diagnostics, analysis.analyzeMergedCrossRefs(p)...)
 	}
 
 	return diagnostics
@@ -180,35 +181,22 @@ func (analysis *economyCoreAnalysis) overrideNames() []string {
 }
 
 // analyzeMergedCrossRefs runs reference checks on merged CE payload.
-func (analysis *economyCoreAnalysis) analyzeMergedCrossRefs(merged *MergedConfig) []Finding {
-	if merged == nil {
+func (analysis *economyCoreAnalysis) analyzeMergedCrossRefs(p *Project) []Finding {
+	eventsFile, _ := p.result.Values[KindEvents].(*EventsFile)
+	if eventsFile == nil {
 		return nil
 	}
 
-	diagnostics := make([]Finding, 0, 16)
+	var diagnostics []Finding
 
-	eventsValue, ok := merged.Get(KindEvents)
-	if !ok {
-		return diagnostics
-	}
-
-	eventsFile, ok := castValue[EventsFile](eventsValue)
-	if !ok || eventsFile == nil {
-		return diagnostics
-	}
-
-	// An absent types include provides no baseline for checking event children.
+	// Missing types invalidate child references but not secondary events.
 	var typeSet map[string]struct{}
 
-	if typesValue, exists := merged.Get(KindTypes); exists {
-		typesFile, valid := castValue[TypesFile](typesValue)
-		if valid && typesFile != nil {
-			typeSet = make(map[string]struct{}, len(typesFile.Types))
-			for index := range typesFile.Types {
-				name := lintEntityName(typesFile.Types[index].Name)
-				if name != "" {
-					typeSet[name] = struct{}{}
-				}
+	if types, _ := p.result.Values[KindTypes].(*TypesFile); types != nil && p.incomplete[KindTypes] == nil {
+		typeSet = make(map[string]struct{}, len(types.Types))
+		for i := range types.Types {
+			if name := lintEntityName(types.Types[i].Name); name != "" {
+				typeSet[name] = struct{}{}
 			}
 		}
 	}
@@ -228,7 +216,7 @@ func (analysis *economyCoreAnalysis) analyzeMergedCrossRefs(merged *MergedConfig
 		if event.Secondary != nil {
 			secondary := lintEntityName(*event.Secondary)
 			if secondary != "" {
-				if _, ok = eventSet[secondary]; !ok {
+				if _, ok := eventSet[secondary]; !ok {
 					source := analysis.events[eventLink{event: eventIndex, child: -1}]
 					diagnostics = append(diagnostics, source.diagnostic(
 						CodeCrossRefMissingEvent,
@@ -252,7 +240,7 @@ func (analysis *economyCoreAnalysis) analyzeMergedCrossRefs(merged *MergedConfig
 				continue
 			}
 
-			if _, ok = typeSet[childType]; ok {
+			if _, ok := typeSet[childType]; ok {
 				continue
 			}
 

@@ -89,6 +89,12 @@ and this project adheres to [Semantic Versioning][].
 
 ### Fixed
 
+* Report conflicting type and event limits inherited
+  across includes with locations for both fields.
+  Keep independent checks and merged views available when another input fails.
+* Preserve external lock and sandstorm settings in gameplay overlays.
+* Reject additional XML roots and text outside the root
+  when decoding files and loading economy includes.
 * Report both conflicting edit paths for grouped XML insertions.
   Reject unpaired UTF-16 surrogates in JSON records before XML encoding.
 * Discard all changes from a conflicting globals include

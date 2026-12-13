@@ -130,6 +130,34 @@ func TestDecodeEncodeRoundtripByKind(t *testing.T) {
 	}
 }
 
+// TestDecodeXMLDocument checks the same root boundaries as the editor index.
+func TestDecodeXMLDocument(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		raw  string
+		want error
+	}{
+		{"\uFEFF<?xml version='1.0'?><types/>\n<!-- end --><?done?>", nil},
+		{"<!-- no root -->", ErrXMLRootCount},
+		{"<types/>\n<types/>", ErrXMLMultipleRootElements},
+		{"before<types/>", ErrXMLTextOutsideRoot},
+		{"<types/>after", ErrXMLTextOutsideRoot},
+	} {
+		data := []byte(tc.raw)
+		_, decodeErr := Decode[TypesFile](data)
+		_, indexErr := ParseDocument(KindTypes, "", data)
+
+		if !errors.Is(decodeErr, tc.want) || !errors.Is(indexErr, tc.want) {
+			t.Errorf("%q: decode %v, index %v, want %v", tc.raw, decodeErr, indexErr, tc.want)
+		}
+	}
+
+	if _, err := KindTypes.Decode([]byte("<types/><!--")); err == nil {
+		t.Fatal("accepted malformed trailing comment")
+	}
+}
+
 // TestDecodeNegativeByKind checks that each codec rejects malformed input for its format.
 func TestDecodeNegativeByKind(t *testing.T) {
 	tests := []struct {

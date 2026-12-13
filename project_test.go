@@ -275,6 +275,81 @@ func TestProjectGameplay(t *testing.T) {
 	}
 }
 
+// TestProjectIndependentFailures keeps checks available outside a failed branch.
+func TestProjectIndependentFailures(t *testing.T) {
+	t.Parallel()
+
+	opts := ProjectOptions{
+		Baseline: []MergeSource{
+			{Path: "types.xml"}, {Path: "patch", Kind: KindTypes},
+			{Path: "events.xml"}, {Path: "cfglimitsdefinition.xml"}, {Path: "cfggameplay.json"},
+		},
+		Drafts: map[string][]byte{
+			"types.xml": []byte(`<types>
+  <type name="A"><min>8</min><nominal>10</nominal><usage name="Unknown"/></type>
+  <type name="B"><min>5</min><nominal>2</nominal></type>
+</types>`),
+			"patch": []byte(`<types><type name="A"><nominal>3</nominal></type></types>`),
+			"events.xml": []byte(`<events><event name="E">
+  <secondary>Missing</secondary><children><child type="Absent"/></children>
+</event></events>`),
+			"cfglimitsdefinition.xml": []byte("<lists/>"),
+			"cfggameplay.json":        []byte(`{"WorldsData":{"objectSpawnersArr":["absent.json"]}}`),
+		},
+	}
+
+	p, err := OpenProject(t.Context(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ds := p.Validate(Strict)
+	if countCode(ds, CodeMergeMissingIncludeFile) != 1 ||
+		countCode(ds, CodeCrossRefMissingEvent) != 1 ||
+		countCode(ds, CodeCrossRefMissingType) != 1 ||
+		countCode(ds, CodeCrossRefMissingName) != 1 ||
+		countCode(ds, CodeTypesMinGreaterThanNominal) != 2 {
+		t.Fatal(ds)
+	}
+
+	if loc, ok := p.Origin(KindTypes, "/type/0/nominal"); !ok || loc.Path != "patch" {
+		t.Fatal(loc)
+	}
+
+	view, err := p.Merged(KindTypes)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	raw, err := view.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := p.BuildOverride(KindTypes, raw); err != nil {
+		t.Fatal(err)
+	}
+
+	// A missing types overlay affects child and dictionary checks, not secondary events.
+	opts.Baseline = append(opts.Baseline, MergeSource{Kind: KindTypes, Path: "missing.xml"})
+
+	p, err = OpenProject(t.Context(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ds = p.Validate(Default)
+	if countCode(ds, CodeCrossRefMissingEvent) != 1 ||
+		hasCode(ds, CodeCrossRefMissingType) || hasCode(ds, CodeCrossRefMissingName) ||
+		countCode(ds, CodeTypesMinGreaterThanNominal) != 1 {
+		t.Fatal(ds)
+	}
+
+	if _, err := p.Merged(KindTypes); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err)
+	}
+}
+
 // TestProjectFailures rejects partial output but keeps usable editor inputs.
 func TestProjectFailures(t *testing.T) {
 	t.Parallel()

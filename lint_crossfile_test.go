@@ -477,12 +477,73 @@ func TestStrictXMLTreeFailures(t *testing.T) {
 	checkTreeRange(t, &ds[6], CodeValidateXMLNameCase, "tail.xml", "Type")
 }
 
-// TestStrictXMLTreeRoot checks trailing input ignored by typed decoding.
+// TestMergedLimits checks effective pairs across differently ordered records.
+func TestMergedLimits(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	core := filepath.Join(dir, "core.xml")
+	writeTestFile(t, core, `<economycore><ce>
+  <file type="types" name="types.xml"/>
+  <file type="events" name="events.xml"/>
+  <file type="types" name="items.xml"/>
+  <file type="events" name="limits.xml"/>
+</ce></economycore>`)
+	writeTestFile(t, filepath.Join(dir, "types.xml"), `<types>
+  <type name="Other"/>
+  <type name="A"><min>8</min><nominal>10</nominal><quantmax>40</quantmax></type>
+</types>`)
+	writeTestFile(t, filepath.Join(dir, "items.xml"), `<types>
+  <type name="A"><nominal>3</nominal><quantmin>60</quantmin></type>
+</types>`)
+	writeTestFile(t, filepath.Join(dir, "events.xml"), `<events>
+  <event name="E"><min>7</min></event>
+</events>`)
+	writeTestFile(t, filepath.Join(dir, "limits.xml"), `<events>
+  <event name="E"><nominal>4</nominal><max>5</max></event>
+</events>`)
+
+	ds := Default.ValidateEconomyCore(core)
+	if len(ds) != 5 || ds[0].Code != CodeMergeDuplicateTypeOverride {
+		t.Fatal(ds)
+	}
+
+	for i, tc := range []struct {
+		code                       lint.Code
+		file, pointer, value       string
+		other, otherPointer, bound string
+	}{
+		{CodeTypesMinGreaterThanNominal, "types.xml", "/type/1/min", "8", "items.xml", "/type/0/nominal", "3"},
+		{CodeTypesQuantityRange, "items.xml", "/type/0/quantmin", "60", "types.xml", "/type/1/quantmax", "40"},
+		{CodeEventsInvalidLimitWindow, "events.xml", "/event/0/min", "7", "limits.xml", "/event/0/nominal", "4"},
+		{CodeEventsInvalidLimitWindow, "limits.xml", "/event/0/max", "5", "events.xml", "/event/0/min", "7"},
+	} {
+		d := &ds[i+1]
+		checkTreeRange(t, d, tc.code, tc.file, tc.value)
+
+		if d.Pointer != tc.pointer || len(d.RelatedLocations) != 1 {
+			t.Fatal(d)
+		}
+
+		ref := d.RelatedLocations[0]
+		if ref.Path != filepath.Join(dir, tc.other) || ref.Pointer != tc.otherPointer {
+			t.Fatal(ref)
+		}
+
+		checkTreeSpan(t, ref.Path, ref.Start, ref.End, tc.bound)
+	}
+}
+
+// TestStrictXMLTreeRoot checks that both load paths reject a second root.
 func TestStrictXMLTreeRoot(t *testing.T) {
 	t.Parallel()
 
 	core := filepath.Join(t.TempDir(), "core.xml")
 	writeTestFile(t, core, `<economycore/><other/>`)
+
+	if _, err := LoadMergedEconomyCore(core); !errors.Is(err, ErrXMLMultipleRootElements) {
+		t.Fatal(err)
+	}
 
 	options := Strict
 	ds := options.ValidateEconomyCore(core)

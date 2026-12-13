@@ -453,18 +453,8 @@ func (s *validationSource) analyzeTypesFile(path string, file *TypesFile) []Find
 			))
 		}
 
-		if item.Min != nil && item.Nominal != nil &&
-			*item.Nominal > 0 && *item.Min > *item.Nominal {
-			diagnostics = append(diagnostics, row.diagnostic("min",
-				CodeTypesMinGreaterThanNominal,
-				path,
-				fmt.Sprintf(
-					"type %q has min=%d greater than nominal=%d",
-					item.Name,
-					*item.Min,
-					*item.Nominal,
-				),
-			))
+		for _, conflict := range typeLimits(&item) {
+			diagnostics = append(diagnostics, row.diagnostic(conflict.field, conflict.code, path, conflict.message))
 		}
 
 		if item.Flags != nil {
@@ -533,23 +523,6 @@ func (r xmlRef) checkTypeQuantity(
 			CodeTypesQuantityRange,
 			path,
 			fmt.Sprintf("type %q has invalid quantmax=%d", typeName, *quantityMax),
-		))
-	}
-
-	if quantityMin != nil &&
-		quantityMax != nil &&
-		*quantityMin >= 0 &&
-		*quantityMax >= 0 &&
-		*quantityMin > *quantityMax {
-		diagnostics = append(diagnostics, r.diagnostic("quantmin",
-			CodeTypesQuantityRange,
-			path,
-			fmt.Sprintf(
-				"type %q has quantmin=%d greater than quantmax=%d",
-				typeName,
-				*quantityMin,
-				*quantityMax,
-			),
 		))
 	}
 
@@ -630,32 +603,8 @@ func (s *validationSource) analyzeEventsFile(path string, file *EventsFile) []Fi
 			}
 		}
 
-		if item.Min != nil && item.Nominal != nil &&
-			*item.Nominal > 0 && *item.Min > *item.Nominal {
-			diagnostics = append(diagnostics, row.diagnostic("min",
-				CodeEventsInvalidLimitWindow,
-				path,
-				fmt.Sprintf(
-					"event %q has min=%d greater than nominal=%d",
-					item.Name,
-					*item.Min,
-					*item.Nominal,
-				),
-			))
-		}
-
-		if item.Min != nil && item.Max != nil &&
-			*item.Max > 0 && *item.Max < *item.Min {
-			diagnostics = append(diagnostics, row.diagnostic("max",
-				CodeEventsInvalidLimitWindow,
-				path,
-				fmt.Sprintf(
-					"event %q has max=%d less than min=%d",
-					item.Name,
-					*item.Max,
-					*item.Min,
-				),
-			))
+		for _, conflict := range eventLimits(&item) {
+			diagnostics = append(diagnostics, row.diagnostic(conflict.field, conflict.code, path, conflict.message))
 		}
 	}
 

@@ -29,12 +29,8 @@ func (analysis *economyCoreAnalysis) recordEvents(doc *Document, file, merged *E
 			index = findEventDefByName(merged.Events, event.Name)
 		}
 
-		var key string
-
-		if origins != nil {
-			key = "/event/" + strconv.Itoa(index)
-			origins.add(doc, key, row)
-		}
+		key := "/event/" + strconv.Itoa(index)
+		origins.add(doc, key, row)
 
 		if event.Secondary != nil {
 			analysis.events[eventLink{event: index, child: -1}] = row.location(path, "secondary")
@@ -54,9 +50,7 @@ func (analysis *economyCoreAnalysis) recordEvents(doc *Document, file, merged *E
 				slot = findEventChildByType(children.Children, items[j].Type)
 			}
 
-			if origins != nil {
-				origins.add(doc, key+"/children/child/"+strconv.Itoa(slot), child)
-			}
+			origins.add(doc, key+"/children/child/"+strconv.Itoa(slot), child)
 
 			analysis.events[eventLink{event: index, child: slot}] = child.location(path, "@type")
 		}

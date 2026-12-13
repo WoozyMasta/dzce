@@ -693,6 +693,8 @@ func mergeGameplayValue(current any, incoming any) (any, error) {
 	replaceIfNonNil(&left.UIData, right.UIData)
 	replaceIfNonNil(&left.MapData, right.MapData)
 	replaceIfNonNil(&left.VehicleData, right.VehicleData)
+	replaceIfNonNil(&left.ExternalLockData, right.ExternalLockData)
+	replaceIfNonNil(&left.SandstormData, right.SandstormData)
 
 	return left, nil
 }

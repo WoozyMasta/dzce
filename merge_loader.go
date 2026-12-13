@@ -109,7 +109,12 @@ func (e *economyCoreDocumentError) Unwrap() error { return e.error }
 func newProjectLoader(ctx context.Context, options MergeOptions) *projectLoader {
 	return &projectLoader{
 		ctx: ctx, options: options, stack: make(map[string]bool),
-		project: &Project{files: make(map[string]*projectFile), result: MergedConfig{Values: make(map[Kind]any)}},
+		project: &Project{
+			files:      make(map[string]*projectFile),
+			incomplete: make(map[Kind]error),
+			origins:    make(originIndex),
+			result:     MergedConfig{Values: make(map[Kind]any)},
+		},
 	}
 }
 
@@ -192,7 +197,7 @@ func (l *projectLoader) read(name string, kind Kind) (*projectFile, error) {
 		}
 	}
 
-	if f.err == nil && f.kind == KindUnknown {
+	if f.kind == KindUnknown {
 		f.kind = DetectContent(name, f.data)
 	}
 
@@ -271,8 +276,10 @@ func (l *projectLoader) walk(name string) error {
 			include := ce.Files[j]
 
 			target, err := resolveMissionPath(path.Dir(name), ce.Folder, include.Name)
+			kind := resolveIncludeKind(include.Type, include.Name, l.options)
+
 			if err == nil {
-				err = l.include(name, target, include, row)
+				err = l.include(name, target, kind, include, row)
 			}
 
 			if err != nil {
@@ -285,7 +292,7 @@ func (l *projectLoader) walk(name string) error {
 					field = "@type"
 				}
 
-				l.fail(row.location(l.label(name), field), target, err)
+				l.fail(kind, row.location(l.label(name), field), target, err)
 			}
 		}
 	}
@@ -294,8 +301,7 @@ func (l *projectLoader) walk(name string) error {
 }
 
 // include records the declaration before descending, including unresolved targets.
-func (l *projectLoader) include(parent, name string, include EconomyCoreCEFile, row xmlRef) error {
-	kind := resolveIncludeKind(include.Type, name, l.options)
+func (l *projectLoader) include(parent, name string, kind Kind, include EconomyCoreCEFile, row xmlRef) error {
 	if !l.diskOnly {
 		loc := row.location(parent, "@name")
 		l.project.edges = append(l.project.edges, Dependency{
@@ -415,20 +421,19 @@ func (l *projectLoader) merge(name string, kind Kind) error {
 
 		case *EventsFile:
 			l.analysis.recordEvents(f.doc, file, merged.(*EventsFile), p.origins)
+
+		case *GameplayFile:
+			if file.WorldsData != nil {
+				l.worlds = f.doc
+			}
+
+			if file.PlayerData != nil {
+				l.player = f.doc
+			}
 		}
 
-		if !l.diskOnly {
+		if !l.diskOnly || kind == KindTypes {
 			p.origins.record(f.doc, value, merged)
-
-			if gameplay, ok := value.(*GameplayFile); ok {
-				if gameplay.WorldsData != nil {
-					l.worlds = f.doc
-				}
-
-				if gameplay.PlayerData != nil {
-					l.player = f.doc
-				}
-			}
 		}
 	}
 
@@ -438,10 +443,18 @@ func (l *projectLoader) merge(name string, kind Kind) error {
 	return nil
 }
 
-// fail retains the first error for merged views while collecting independent diagnostics.
-func (l *projectLoader) fail(ref sourceLocation, target string, err error) {
-	if l.project.failure == nil {
-		l.project.failure = err
+// fail blocks only merges that the failed input could have changed.
+func (l *projectLoader) fail(kind Kind, ref sourceLocation, target string, err error) {
+	incomplete := l.project.incomplete
+	if kind == KindEconomyCore || kind == KindUnknown {
+		// A missing subtree can contain any include allowed by the dialect.
+		for k, c := range formats {
+			if (l.options.RelaxedIncludeTypes || c.IncludeType != "") && incomplete[k] == nil {
+				incomplete[k] = err
+			}
+		}
+	} else if incomplete[kind] == nil {
+		incomplete[kind] = err
 	}
 
 	l.analysis.recordFailure(ref, l.label(target), err)
@@ -541,7 +554,8 @@ func (l *projectLoader) followFiles(doc *Document, prefix string, names []string
 		}
 
 		if err != nil {
-			l.fail(sourceLocation{
+			// Gameplay dependencies are read independently and never merged.
+			l.analysis.recordFailure(sourceLocation{
 				path:    doc.path,
 				pointer: link.Pointer,
 				start:   link.Start,

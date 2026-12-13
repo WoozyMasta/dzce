@@ -23,7 +23,7 @@ func (p *Project) missingNames(invalid map[Kind]bool) []Finding {
 		!invalid[KindLimitsDefinitionUser]
 	presets := p.result.Values[KindRandomPresets] != nil && !invalid[KindRandomPresets]
 
-	if p.failure != nil || !limits && !presets {
+	if !limits && !presets {
 		return nil
 	}
 
@@ -55,6 +55,10 @@ func (p *Project) missingNames(invalid map[Kind]bool) []Finding {
 
 		for _, ref := range refs {
 			kind := p.files[ref.Path].kind
+			if p.incomplete[kind] != nil {
+				continue
+			}
+
 			if kind == KindTypes || kind == KindSpawnableTypes {
 				if slots == nil {
 					slots = p.origins.recordSlots()

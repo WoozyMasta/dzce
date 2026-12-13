@@ -8,8 +8,31 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
+
+// TestGameplayOverlay checks that every top-level branch participates in the merge.
+func TestGameplayOverlay(t *testing.T) {
+	t.Parallel()
+
+	base, patch := &GameplayFile{}, &GameplayFile{}
+	for _, f := range reflect.ValueOf(patch).Elem().Fields() {
+		f.Set(reflect.New(f.Type().Elem()))
+	}
+
+	if _, err := mergeGameplayValue(base, patch); err != nil {
+		t.Fatal(err)
+	}
+
+	if *base != *patch {
+		t.Fatalf("lost gameplay branch: got %+v, want %+v", base, patch)
+	}
+
+	if _, err := mergeGameplayValue(base, &GameplayFile{}); err != nil || *base != *patch {
+		t.Fatalf("empty overlay changed gameplay: %+v, %v", base, err)
+	}
+}
 
 // TestKindFromEconomyCoreType checks the mapping from include type labels to document kinds.
 func TestKindFromEconomyCoreType(t *testing.T) {

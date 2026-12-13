@@ -25,7 +25,7 @@ type sourceRow struct {
 // Standard economy includes support field origins.
 // For other formats only unambiguous single-source documents are resolved.
 func (p *Project) Origin(kind Kind, pointer string) (Location, bool) {
-	if p.failure != nil || pointer != "" && pointer[0] != '/' {
+	if p.incomplete[kind] != nil || pointer != "" && pointer[0] != '/' {
 		return Location{}, false
 	}
 
