@@ -215,6 +215,97 @@ func TestRealMissionAreaFlagsModelCoverage(t *testing.T) {
 	}
 }
 
+// TestRealMissionProject replays a sparse override against every available types catalog.
+// The stock core need not register the base catalog.
+func TestRealMissionProject(t *testing.T) {
+	for _, root := range missionRoots(t) {
+		t.Run(filepath.Base(root), func(t *testing.T) {
+			name := missionFile(root, filepath.Join("db", "types.xml"))
+			if !fileExists(name) {
+				t.Skip("no types catalog")
+			}
+
+			rel, err := filepath.Rel(root, name)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			opts := ProjectOptions{Root: root, Baseline: []MergeSource{{Kind: KindTypes, Path: rel}}}
+
+			p, err := OpenProject(t.Context(), opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			doc, ok := p.Document(rel)
+			if !ok {
+				t.Fatal(p.Validate(Default))
+			}
+
+			file, err := Decode[TypesFile](doc.Bytes())
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			for i := range file.Types {
+				row := &file.Types[i]
+				if row.Nominal == nil {
+					continue
+				}
+
+				row.Nominal = new(*row.Nominal + 1)
+
+				desired, err := json.Marshal(file)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				delta, err := p.BuildOverride(KindTypes, desired)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				override, err := Decode[TypesFile](delta)
+				if err != nil || len(override.Types) != 1 || override.Types[0].Name != row.Name {
+					t.Fatalf("unexpected override for %q: %v", row.Name, err)
+				}
+
+				opts.Core = "preview.xml"
+				opts.Drafts = map[string][]byte{
+					"preview.xml": []byte(`<economycore>
+  <ce folder=""><file name="delta.xml" type="types"/></ce>
+</economycore>`),
+					"delta.xml": delta,
+				}
+
+				preview, err := OpenProject(t.Context(), opts)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				view, err := preview.Merged(KindTypes)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				got, err := view.JSON()
+				if err != nil || !bytes.Equal(got, desired) {
+					t.Fatalf("merged catalog differs: %v", err)
+				}
+
+				source, ok := preview.Origin(KindTypes, fmt.Sprintf("/type/%d/nominal", i))
+				if !ok || source.Path != "delta.xml" {
+					t.Fatal(source)
+				}
+
+				return
+			}
+
+			t.Skip("no nominal value")
+		})
+	}
+}
+
 // checkCatalogEdits requires byte-identical restoration after adding and removing records.
 func checkCatalogEdits(t *testing.T, data []byte, catalog *TypesFile) {
 	t.Helper()

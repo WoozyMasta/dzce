@@ -17,7 +17,7 @@ import (
 // Names are decoded but the half-open span refers
 // to the original spelling, excluding quotes.
 type Symbol struct {
-	// Name is the authored CE identifier.
+	// Name is the CE identifier. Project queries resolve file references.
 	Name string `json:"name"`
 
 	// Pointer addresses the field within this source revision.

@@ -48,6 +48,9 @@ var (
 	// ErrMergeConflict reports incompatible CE include merge values.
 	ErrMergeConflict = errors.New("ce merge conflict")
 
+	// ErrUnrepresentableOverride means no supported overlay produces the requested model.
+	ErrUnrepresentableOverride = errors.New("unrepresentable CE override")
+
 	// ErrUnsupportedImageFormat reports unsupported mask image format.
 	ErrUnsupportedImageFormat = errors.New("unsupported image format")
 

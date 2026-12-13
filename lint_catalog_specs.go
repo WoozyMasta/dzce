@@ -463,8 +463,7 @@ var diagnosticCatalog = []lint.CodeSpec{
 			"missing-include-file",
 			"include file not found",
 		),
-		"`cfgeconomycore.xml` references an include file that cannot be found at resolved path. "+
-			"Fix CE include folder/name/type or restore the file.",
+		"A baseline, economy include or gameplay file could not be found at the resolved path.",
 	),
 	withDescription(
 		lint.NoticeCodeSpec(
@@ -483,8 +482,7 @@ var diagnosticCatalog = []lint.CodeSpec{
 			"include-path-escape",
 			"include escapes mission root",
 		),
-		"`cfgeconomycore.xml` references an include outside the selected mission root. "+
-			"Keep economy includes within the mission directory tree.",
+		"A project file reference points outside the selected mission root.",
 	),
 	withDescription(
 		lint.ErrorCodeSpec(
@@ -505,6 +503,16 @@ var diagnosticCatalog = []lint.CodeSpec{
 		),
 		"An economycore file or include could not be read or merged. "+
 			"Check the reported file and any conflicting definitions.",
+	),
+	withDescription(
+		lint.WarningCodeSpec(
+			CodeCrossRefMissingName,
+			ScopeCrossref,
+			"missing-name",
+			"unknown dictionary entry or preset",
+		),
+		"An active CE reference has no matching definition in the supplied limits or preset files. "+
+			"Check the spelling and the selected project baseline.",
 	),
 }
 

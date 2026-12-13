@@ -188,6 +188,7 @@ a custom-spawn trigger with that object.
 | Type | `array` |
 | Required | no |
 | Items type | `integer` |
+| Items constraints | `minimum=-9223372036854775808`; `maximum=9223372036854775807` |
 
 ### UndergroundTrigger.Position
 

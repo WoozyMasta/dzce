@@ -5,6 +5,7 @@
 package dzce_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -230,6 +231,66 @@ func ExampleRegisterMaskImageCodec() {
 	fmt.Println(detectedFormat, mask.Width, mask.Height)
 
 	// Output: example-mask 1 1
+}
+
+// ExampleOpenProject locates an inherited field and its overriding declaration.
+func ExampleOpenProject() {
+	project, err := dzce.OpenProject(context.Background(), dzce.ProjectOptions{
+		Baseline: []dzce.MergeSource{{Path: "db/types.xml"}},
+		Core:     "cfgeconomycore.xml",
+		Drafts: map[string][]byte{
+			"db/types.xml": []byte(`<types>
+  <type name="Apple"><nominal>10</nominal><min>2</min></type>
+</types>`),
+			"cfgeconomycore.xml": []byte(`<economycore>
+  <ce folder="mod"><file name="fruit.xml" type="types"/></ce>
+</economycore>`),
+			"mod/fruit.xml": []byte(`<types>
+  <type name="Apple"><nominal>5</nominal></type>
+</types>`),
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	definition, _ := project.Definition("type", "Apple")
+	origin, _ := project.Origin(dzce.KindTypes, "/type/0/min")
+	fmt.Println(definition.Path, origin.Path)
+
+	// Output: mod/fruit.xml db/types.xml
+}
+
+// ExampleProject_BuildOverride changes a target count while leaving the minimum inherited.
+func ExampleProject_BuildOverride() {
+	project, err := dzce.OpenProject(context.Background(), dzce.ProjectOptions{
+		Baseline: []dzce.MergeSource{{Path: "types.xml"}},
+		Drafts: map[string][]byte{
+			"types.xml": []byte(`<types>
+  <type name="Apple"><nominal>10</nominal><min>2</min></type>
+</types>`),
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	desired := []byte(`{"type":[{"name":"Apple","nominal":0,"min":2}]}`)
+
+	data, err := project.BuildOverride(dzce.KindTypes, desired)
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Print(string(data))
+
+	// Output:
+	// <?xml version="1.0" encoding="UTF-8"?>
+	// <types>
+	//     <type name="Apple">
+	//         <nominal>0</nominal>
+	//     </type>
+	// </types>
 }
 
 // ExampleLoadMergedEconomyCore inspects the merged types catalog and its source list.

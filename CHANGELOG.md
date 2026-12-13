@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning][].
 
 ### Added
 
+* Add mission snapshots with ordered baseline files, nested includes,
+  gameplay dependencies and in-memory drafts.
+  Resolve definitions, references and merged field origins.
+  Validate active dictionary and preset references
+  when their catalogs are available.
+* Generate and replay XML overrides for the six standard include kinds.
+  Reject edits that the merge cannot reproduce.
 * Add opt-in strict JSON validation for unknown,
   miscapitalized and repeated keys and explicit nulls in typed values.
 * Add opt-in strict XML validation for individual documents
@@ -50,6 +57,8 @@ and this project adheres to [Semantic Versioning][].
 
 ### Changed
 
+* **Breaking** Serialize `MergeSource` as `kind` and `path`.
+  Reuse one revision per path and reject conflicting kind declarations.
 * **Breaking** Replace validation functions and options with
   `ValidationMode.Validate`, `ValidateFile` and `ValidateEconomyCore`.
   Pass `KindUnknown` for detection. Use `Document.Validate` for indexed input.

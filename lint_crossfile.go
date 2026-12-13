@@ -5,6 +5,7 @@
 package dzce
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -14,11 +15,11 @@ import (
 
 // economyCoreAnalysis collects findings without changing the loader's merge order.
 type economyCoreAnalysis struct {
-	events      map[eventLink]xmlLocation   // events tracks the winning definition of each merged reference.
-	typeSources map[string][]xmlLocation    // typeSources lists distinct files in order of last inclusion.
-	failures    map[includeFailure]struct{} // failures suppresses repeated reports through shared branches.
-	checked     map[MergeSource]struct{}    // checked tracks XML reports by path and kind, or is nil in default mode.
-	diagnostics []Finding                   // diagnostics collects findings in traversal order.
+	events      map[eventLink]sourceLocation // events tracks the winning definition of each merged reference.
+	typeSources map[string][]sourceLocation  // typeSources lists distinct files in order of last inclusion.
+	failures    map[includeFailure]struct{}  // failures suppresses repeated reports through shared branches.
+
+	diagnostics []Finding // diagnostics collects findings in traversal order.
 }
 
 // includeFailure identifies a failed operation at its diagnostic location.
@@ -38,22 +39,28 @@ func (m ValidationMode) ValidateEconomyCore(path string) []Finding {
 		return nil
 	}
 
-	analysis := economyCoreAnalysis{
-		events:      make(map[eventLink]xmlLocation),
-		typeSources: make(map[string][]xmlLocation),
+	loader := newProjectLoader(context.Background(), MergeOptions{})
+	loader.analysis = newCoreAnalysis()
+	loader.strict = m&StrictXML != 0
+
+	if err := loader.loadDisk(rootPath); err != nil {
+		loader.analysis.recordFailure(sourceLocation{path: rootPath}, rootPath, err)
+	}
+
+	return loader.analysis.finish(&loader.project.result)
+}
+
+// newCoreAnalysis shares the same include diagnostics across both entry points.
+func newCoreAnalysis() *economyCoreAnalysis {
+	return &economyCoreAnalysis{
+		events:      make(map[eventLink]sourceLocation),
+		typeSources: make(map[string][]sourceLocation),
 		failures:    make(map[includeFailure]struct{}),
 	}
-	if m&StrictXML != 0 {
-		analysis.checked = make(map[MergeSource]struct{})
-	}
+}
 
-	loader := economyCoreLoader{analysis: &analysis}
-
-	merged, err := loader.load(rootPath)
-	if err != nil {
-		analysis.recordFailure(rootPath, rootPath, xmlRef{}, err)
-	}
-
+// finish evaluates references only after every override has been applied.
+func (analysis *economyCoreAnalysis) finish(merged *MergedConfig) []Finding {
 	diagnostics := analysis.diagnostics
 	for _, name := range analysis.overrideNames() {
 		sources := analysis.typeSources[name]
@@ -87,9 +94,8 @@ func (m ValidationMode) ValidateEconomyCore(path string) []Finding {
 }
 
 // recordFailure points to the declaring reference unless the target itself is invalid.
-func (analysis *economyCoreAnalysis) recordFailure(parent, target string, ref xmlRef, err error) {
+func (analysis *economyCoreAnalysis) recordFailure(ref sourceLocation, target string, err error) {
 	code := CodeMergeLoadFailed
-	field := "@name"
 	doc, inDocument := errors.AsType[*economyCoreDocumentError](err)
 
 	switch {
@@ -104,7 +110,12 @@ func (analysis *economyCoreAnalysis) recordFailure(parent, target string, ref xm
 
 	case errors.Is(err, ErrUnknownFileKind):
 		code = CodeMergeUnknownIncludeType
-		field = "@type"
+
+	case inDocument && formats[doc.file.kind].Encoding == "json":
+		code = CodeParseInvalidJSON
+
+	case inDocument && formats[doc.file.kind].xml == nil:
+		code = CodeParseInvalidContent
 
 	case inDocument && !errors.Is(err, ErrMergeConflict):
 		code = CodeParseInvalidXML
@@ -113,7 +124,7 @@ func (analysis *economyCoreAnalysis) recordFailure(parent, target string, ref xm
 	// Shared branches can encounter the same failed target more than once.
 	key := includeFailure{path: target, message: err.Error()}
 	if code == CodeMergeIncludePathEscape || code == CodeMergeUnknownIncludeType {
-		key.path = parent
+		key.path = ref.path
 	}
 
 	if _, seen := analysis.failures[key]; seen {
@@ -125,9 +136,9 @@ func (analysis *economyCoreAnalysis) recordFailure(parent, target string, ref xm
 	var d Finding
 
 	if inDocument {
-		d = analysis.documentDiagnostic(doc, target, code, key.message)
+		d = doc.diagnostic(target, code, key.message)
 	} else {
-		d = ref.diagnostic(field, code, parent, key.message)
+		d = ref.diagnostic(code, key.message)
 	}
 
 	analysis.diagnostics = append(analysis.diagnostics, d)
@@ -143,7 +154,7 @@ func (analysis *economyCoreAnalysis) recordTypes(path string, root xmlRef, file 
 
 		// Re-including a file restores its priority without adding another source.
 		sources := analysis.typeSources[name]
-		previous := slices.IndexFunc(sources, func(src xmlLocation) bool { return src.path == path })
+		previous := slices.IndexFunc(sources, func(src sourceLocation) bool { return src.path == path })
 
 		if previous >= 0 {
 			sources = slices.Delete(sources, previous, previous+1)

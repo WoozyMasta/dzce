@@ -5,18 +5,23 @@
 package dzce
 
 import (
+	"bytes"
+	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
-	"strings"
 )
 
 // MergeSource describes one included file consumed during merge.
 type MergeSource struct {
-	// Kind is CE kind used for decoding this source.
-	Kind Kind
-	// Path is absolute path to source file.
-	Path string
+	// Kind selects the CE decoder.
+	Kind Kind `json:"kind"`
+
+	// Path is mission-relative in projects and absolute in disk-only merges.
+	Path string `json:"path"`
 }
 
 // MergeOptions configures economycore include processing behavior.
@@ -40,21 +45,26 @@ type MergedConfig struct {
 	Sources []MergeSource
 }
 
-// economyCoreLoader walks includes in merge order.
-// Only tree analysis tracks positions and recovers from individual failures.
-type economyCoreLoader struct {
-	stack    map[string]struct{}  // stack contains only the active recursion chain.
-	result   *MergedConfig        // result accumulates successfully merged documents.
-	analysis *economyCoreAnalysis // analysis is nil for ordinary fail-fast loads.
-	root     string               // root bounds all includes to the resolved mission directory.
-	options  MergeOptions         // options controls include type resolution.
+// projectLoader owns the file provider only for the duration of a load.
+type projectLoader struct {
+	ctx      context.Context      // ctx cancels traversal between inputs.
+	fs       fs.FS                // fs provides files absent from drafts.
+	project  *Project             // project accumulates the snapshot.
+	analysis *economyCoreAnalysis // analysis is nil for fail-fast merges.
+	stack    map[string]bool      // stack tracks the active core chain.
+	drafts   map[string][]byte    // drafts contains normalized caller paths.
+	worlds   *Document            // worlds supplies effective gameplay world references.
+	player   *Document            // player supplies effective gameplay gear references.
+	root     string               // root is the resolved directory for local path checks.
+	options  MergeOptions         // options selects the include dialect.
+	diskOnly bool                 // diskOnly retains absolute paths for the filesystem APIs.
+	strict   bool                 // strict enables structural diagnostics for tree checks alone.
 }
 
-// economyCoreDocumentError retains the failing input only during tree analysis.
+// economyCoreDocumentError identifies a failure inside a referenced file.
 type economyCoreDocumentError struct {
-	error        // error includes the source path and decoder context.
-	kind  Kind   // kind selects the XML model used to locate the failure.
-	data  []byte // data is the exact snapshot passed to the decoder.
+	error              // error retains the decoder or merge context.
+	file  *projectFile // file supplies the source index and conversion status.
 }
 
 // Get returns merged payload for requested kind.
@@ -84,85 +94,198 @@ func LoadMergedEconomyCoreWithOptions(
 	path string,
 	options MergeOptions,
 ) (*MergedConfig, error) {
-	loader := economyCoreLoader{options: options}
-
-	return loader.load(path)
-}
-
-// Unwrap preserves the original decoder error for errors.Is and errors.As.
-func (e *economyCoreDocumentError) Unwrap() error {
-	return e.error
-}
-
-// load resolves the root once for both loading and analysis.
-func (loader *economyCoreLoader) load(path string) (*MergedConfig, error) {
-	absolutePath, err := filepath.Abs(path)
-	if err != nil {
-		return nil, fmt.Errorf("resolve economycore path %q: %w", path, err)
-	}
-
-	absPath, err := filepath.EvalSymlinks(absolutePath)
-	if err != nil {
-		return nil, fmt.Errorf("resolve economycore path symlinks %q: %w", path, err)
-	}
-
-	loader.root = filepath.Dir(absPath)
-	loader.stack = make(map[string]struct{})
-	loader.result = &MergedConfig{Values: make(map[Kind]any)}
-
-	if err := loader.walk(absPath); err != nil {
+	loader := newProjectLoader(context.Background(), options)
+	if err := loader.loadDisk(path); err != nil {
 		return nil, err
 	}
 
-	return loader.result, nil
+	return &loader.project.result, nil
 }
 
-// walk follows each occurrence of a core file so later includes retain priority.
-func (loader *economyCoreLoader) walk(path string) error {
-	if _, exists := loader.stack[path]; exists {
-		return fmt.Errorf("%w: %s", ErrEconomyCoreCycle, path)
+// Unwrap preserves decoder and merge errors.
+func (e *economyCoreDocumentError) Unwrap() error { return e.error }
+
+// newProjectLoader creates a single cache shared by the baseline and all includes.
+func newProjectLoader(ctx context.Context, options MergeOptions) *projectLoader {
+	return &projectLoader{
+		ctx: ctx, options: options, stack: make(map[string]bool),
+		project: &Project{files: make(map[string]*projectFile), result: MergedConfig{Values: make(map[Kind]any)}},
 	}
+}
 
-	loader.stack[path] = struct{}{}
-	defer delete(loader.stack, path)
-
-	raw, err := os.ReadFile(path)
+// loadDisk keeps the disk-only APIs rooted at the resolved entry point.
+func (l *projectLoader) loadDisk(name string) error {
+	abs, err := filepath.Abs(name)
 	if err != nil {
-		return fmt.Errorf("read economycore %q: %w", path, err)
+		return fmt.Errorf("resolve economycore %q: %w", name, err)
 	}
 
-	core, err := Decode[EconomyCoreFile](raw)
+	target, err := filepath.EvalSymlinks(abs)
 	if err != nil {
-		return loader.documentError(KindEconomyCore, raw, fmt.Errorf("decode economycore %q: %w", path, err))
+		return fmt.Errorf("resolve economycore %q: %w", name, err)
 	}
 
-	baseDir := filepath.Dir(path)
-
-	var references map[*EconomyCoreCEFile]xmlRef
-
-	// Default analysis needs the core index only when an include fails.
-	if loader.analysis != nil && loader.analysis.checked != nil {
-		references = loader.analysis.indexIncludes(path, raw, core)
+	root, err := l.openRoot(filepath.Dir(target))
+	if err != nil {
+		return err
 	}
 
-	for i := range core.CE {
-		group := &core.CE[i]
-		folder := strings.TrimSpace(group.Folder)
+	defer func() { _ = root.Close() }()
 
-		for j := range group.Files {
-			include := &group.Files[j]
-			target := filepath.Join(baseDir, folder, strings.TrimSpace(include.Name))
+	l.diskOnly = true
 
-			if err := loader.include(path, target, *include); err != nil {
-				if loader.analysis == nil {
+	return l.walk(filepath.Base(target))
+}
+
+// openRoot confines all local reads even if a link changes during traversal.
+func (l *projectLoader) openRoot(dir string) (*os.Root, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, fmt.Errorf("open mission %q: %w", dir, err)
+	}
+
+	l.root = dir
+	l.fs = root.FS()
+
+	return root, nil
+}
+
+// label preserves the absolute paths used by the standalone disk APIs.
+func (l *projectLoader) label(name string) string {
+	if l.diskOnly {
+		return filepath.Join(l.root, name)
+	}
+
+	return name
+}
+
+// read records the first result for a path, including missing files.
+func (l *projectLoader) read(name string, kind Kind) (*projectFile, error) {
+	if err := l.ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	if f, ok := l.project.files[name]; ok {
+		if kind != KindUnknown && f.kind != kind {
+			return nil, fmt.Errorf("%w: %q declared as %s and %s", ErrMergeConflict, name, f.kind, kind)
+		}
+
+		return f, f.err
+	}
+
+	f := &projectFile{kind: kind}
+	l.project.files[name] = f
+	label := l.label(name)
+
+	if data, ok := l.drafts[name]; ok {
+		f.data = bytes.Clone(data)
+		f.draft = true
+	} else if l.fs == nil {
+		f.err = fs.ErrNotExist
+	} else {
+		if l.root != "" {
+			f.err = ensureEconomyCoreIncludeWithinRoot(l.root, filepath.Join(l.root, name))
+		}
+
+		if f.err == nil {
+			f.data, f.err = fs.ReadFile(l.fs, name)
+		}
+	}
+
+	if f.err == nil && f.kind == KindUnknown {
+		f.kind = DetectContent(name, f.data)
+	}
+
+	l.project.order = append(l.project.order, MergeSource{Path: name, Kind: f.kind})
+
+	if f.err != nil {
+		f.data = nil
+		f.err = fmt.Errorf("read %q: %w", label, f.err)
+
+		return f, f.err
+	}
+
+	format := formats[f.kind]
+	if format == nil {
+		f.err = fmt.Errorf("%w: %s", ErrUnknownFileKind, label)
+
+		return f, f.err
+	}
+
+	if format.Schema != "" && l.analysis != nil {
+		doc, err := indexDocument(format, label, f.data)
+		if l.strict {
+			sortSourceFindings(doc.findings)
+
+			l.analysis.diagnostics = append(l.analysis.diagnostics, doc.findings...)
+		}
+
+		if err != nil {
+			f.err = &economyCoreDocumentError{error: fmt.Errorf("read %q: %w", label, err), file: f}
+			f.partial = doc
+
+			return f, f.err
+		}
+
+		f.doc = doc
+	}
+
+	return f, nil
+}
+
+// walk expands every include occurrence, even when its file is already cached.
+func (l *projectLoader) walk(name string) error {
+	if l.stack[name] {
+		return fmt.Errorf("%w: %s", ErrEconomyCoreCycle, l.label(name))
+	}
+
+	l.stack[name] = true
+
+	defer delete(l.stack, name)
+
+	f, err := l.read(name, KindEconomyCore)
+	if err != nil {
+		return err
+	}
+
+	value, err := f.decode()
+	if err != nil {
+		return fmt.Errorf("decode economycore %q: %w", l.label(name), err)
+	}
+
+	core := value.(*EconomyCoreFile)
+
+	var root xmlRef
+
+	if f.doc != nil {
+		root = f.doc.source.xmlRoot()
+	}
+
+	for i, group := range root.records("ce", len(core.CE)) {
+		ce := &core.CE[i]
+		for j, row := range group.records("file", len(ce.Files)) {
+			if err := l.ctx.Err(); err != nil {
+				return err
+			}
+
+			include := ce.Files[j]
+
+			target, err := resolveMissionPath(path.Dir(name), ce.Folder, include.Name)
+			if err == nil {
+				err = l.include(name, target, include, row)
+			}
+
+			if err != nil {
+				if l.analysis == nil {
 					return err
 				}
 
-				if references == nil {
-					references = loader.analysis.indexIncludes(path, raw, core)
+				field := "@name"
+				if errors.Is(err, ErrUnknownFileKind) {
+					field = "@type"
 				}
 
-				loader.analysis.recordFailure(path, target, references[include], err)
+				l.fail(row.location(l.label(name), field), target, err)
 			}
 		}
 	}
@@ -170,22 +293,34 @@ func (loader *economyCoreLoader) walk(path string) error {
 	return nil
 }
 
-// include validates a reference before descending into a core file or merging a leaf.
-func (loader *economyCoreLoader) include(parent, path string, include EconomyCoreCEFile) error {
-	if err := ensureEconomyCoreIncludeWithinRoot(loader.root, path); err != nil {
-		return fmt.Errorf("validate economycore include %q: %w", path, err)
+// include records the declaration before descending, including unresolved targets.
+func (l *projectLoader) include(parent, name string, include EconomyCoreCEFile, row xmlRef) error {
+	kind := resolveIncludeKind(include.Type, name, l.options)
+	if !l.diskOnly {
+		loc := row.location(parent, "@name")
+		l.project.edges = append(l.project.edges, Dependency{
+			From: Location{
+				Path:    parent,
+				Pointer: loc.pointer,
+				Span:    Span{Start: loc.start.Offset, End: loc.end.Offset},
+			},
+			Target: MergeSource{Kind: kind, Path: name},
+		})
 	}
 
-	kind := resolveIncludeKind(include.Type, path, loader.options)
 	switch kind {
 	case KindUnknown:
-		return fmt.Errorf("%w: type=%q file=%q in %q", ErrUnknownFileKind, include.Type, include.Name, parent)
+		return fmt.Errorf(
+			"%w: type=%q file=%q in %q",
+			ErrUnknownFileKind, include.Type, include.Name, l.label(parent),
+		)
 
 	case KindEconomyCore:
-		return loader.walk(path)
-	}
+		return l.walk(name)
 
-	return loader.loadAndMergeInclude(path, kind)
+	default:
+		return l.merge(name, kind)
+	}
 }
 
 // resolveIncludeKind resolves include kind according to selected mode.
@@ -210,39 +345,110 @@ func resolveIncludeKind(
 	return DetectKind(includePath)
 }
 
-// loadAndMergeInclude reads one include file and merges it into result.
-func (loader *economyCoreLoader) loadAndMergeInclude(path string, kind Kind) error {
-	raw, err := os.ReadFile(path)
+// decode reuses the cached model only for read-only access.
+func (f *projectFile) decode() (any, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+
+	var (
+		value any
+		err   error
+	)
+
+	if f.doc != nil {
+		value, err = f.doc.source.decoded()
+	} else {
+		value, err = f.kind.Decode(f.data)
+	}
+
 	if err != nil {
-		return fmt.Errorf("read include %q: %w", path, err)
+		f.err = &economyCoreDocumentError{error: err, file: f}
+
+		return nil, f.err
 	}
 
-	result := loader.result
+	return value, nil
+}
 
-	value, err := decodeInclude(kind, raw, result.Values[kind])
+// merge decodes a private value for each occurrence because merge policies
+// may mutate nested pointers and append to slices in earlier contributions.
+func (l *projectLoader) merge(name string, kind Kind) error {
+	f, err := l.read(name, kind)
 	if err != nil {
-		return loader.documentError(kind, raw, fmt.Errorf("decode include %q as %q: %w", path, kind, err))
+		return err
 	}
 
-	merged, err := mergeKindValue(kind, result.Values[kind], value)
+	kind = f.kind
+	if kind == KindEconomyCore {
+		return fmt.Errorf("%w: use Core for %q", ErrUnsupportedKind, name)
+	}
+
+	p := l.project
+	label := l.label(name)
+	current := p.result.Values[kind]
+
+	value, err := decodeInclude(kind, f.data, current)
 	if err != nil {
-		return loader.documentError(kind, raw, fmt.Errorf("merge include %q as %q: %w", path, kind, err))
+		f.err = &economyCoreDocumentError{
+			error: fmt.Errorf("decode %q as %q: %w", label, kind, err),
+			file:  f,
+		}
+
+		return f.err
 	}
 
-	if loader.analysis != nil {
-		loader.analysis.recordDocument(path, kind, raw, value, merged)
+	merged, err := mergeKindValue(kind, current, value)
+	if err != nil {
+		return &economyCoreDocumentError{
+			error: fmt.Errorf("merge %q as %q: %w", label, kind, err),
+			file:  f,
+		}
 	}
 
-	result.Values[kind] = merged
-	result.Sources = append(result.Sources, MergeSource{
-		Kind: kind,
-		Path: path,
-	})
+	if l.analysis != nil && f.doc != nil {
+		root := f.doc.source.xmlRoot()
+
+		switch file := value.(type) {
+		case *TypesFile:
+			l.analysis.recordTypes(label, root, file)
+
+		case *EventsFile:
+			l.analysis.recordEvents(f.doc, file, merged.(*EventsFile), p.origins)
+		}
+
+		if !l.diskOnly {
+			p.origins.record(f.doc, value, merged)
+
+			if gameplay, ok := value.(*GameplayFile); ok {
+				if gameplay.WorldsData != nil {
+					l.worlds = f.doc
+				}
+
+				if gameplay.PlayerData != nil {
+					l.player = f.doc
+				}
+			}
+		}
+	}
+
+	p.result.Values[kind] = merged
+	p.result.Sources = append(p.result.Sources, MergeSource{Kind: kind, Path: label})
 
 	return nil
 }
 
-// decodeInclude seeds only weather switches. Present sections still replace whole branches.
+// fail retains the first error for merged views while collecting independent diagnostics.
+func (l *projectLoader) fail(ref sourceLocation, target string, err error) {
+	if l.project.failure == nil {
+		l.project.failure = err
+	}
+
+	l.analysis.recordFailure(ref, l.label(target), err)
+}
+
+// decodeInclude seeds only weather switches.
+// Present sections still replace whole branches.
 func decodeInclude(kind Kind, raw []byte, current any) (any, error) {
 	if previous, ok := current.(*WeatherFile); kind == KindWeather && ok && previous != nil {
 		return decodeXMLWithDefaults(raw, WeatherFile{
@@ -254,11 +460,93 @@ func decodeInclude(kind Kind, raw []byte, current any) (any, error) {
 	return kind.Decode(raw)
 }
 
-// documentError keeps ordinary loader errors independent of the file buffer.
-func (loader *economyCoreLoader) documentError(kind Kind, raw []byte, err error) error {
-	if loader.analysis == nil {
-		return err
+// followGameplay expands only the winning branches.
+// Referenced files are independent inputs, not overlays of one another.
+func (l *projectLoader) followGameplay() {
+	value, ok := l.project.result.Values[KindGameplay].(*GameplayFile)
+	if !ok {
+		return
 	}
 
-	return &economyCoreDocumentError{error: err, kind: kind, data: raw}
+	if w := value.WorldsData; w != nil {
+		l.followFiles(l.worlds, "/WorldsData/objectSpawnersArr", w.ObjectSpawnersArr, KindObjectSpawner)
+		l.followFiles(
+			l.worlds,
+			"/WorldsData/playerRestrictedAreaFiles",
+			w.PlayerRestrictedAreaFiles,
+			KindPlayerRestrictedArea,
+		)
+	}
+
+	if player := value.PlayerData; player != nil {
+		l.followFiles(
+			l.player,
+			"/PlayerData/spawnGearPresetFiles",
+			player.SpawnGearPresetFiles,
+			KindGameplayGearPresets,
+		)
+	}
+}
+
+// followFiles uses the final decoded list and original JSON token ranges.
+func (l *projectLoader) followFiles(doc *Document, prefix string, names []string, kind Kind) {
+	if doc == nil || len(names) == 0 {
+		return
+	}
+
+	links := make([]Finding, len(names))
+	for i := range links {
+		links[i].Path = doc.path
+		links[i].Pointer = fmt.Sprintf("%s/%d", prefix, i)
+	}
+
+	doc.source.locateJSONFields(doc.path, links, nil)
+
+	for i, name := range names {
+		if l.ctx.Err() != nil {
+			return
+		}
+
+		link := &links[i]
+
+		target, err := missionPath(name)
+		if err == nil {
+			span := Span{
+				Start: link.Start.Offset,
+				End:   link.End.Offset,
+			}
+			if span.End > span.Start+1 {
+				span.Start++
+				span.End--
+			}
+
+			l.project.edges = append(l.project.edges, Dependency{
+				From: Location{
+					Path:    doc.path,
+					Pointer: link.Pointer,
+					Span:    span,
+				},
+				Target: MergeSource{
+					Kind: kind,
+					Path: target,
+				},
+			})
+
+			var f *projectFile
+
+			f, err = l.read(target, kind)
+			if err == nil {
+				_, err = f.decode()
+			}
+		}
+
+		if err != nil {
+			l.fail(sourceLocation{
+				path:    doc.path,
+				pointer: link.Pointer,
+				start:   link.Start,
+				end:     link.End,
+			}, target, err)
+		}
+	}
 }

@@ -41,8 +41,8 @@ type xmlAttrSpan struct {
 	value sourceSpan // value excludes both quotes, even for an empty string.
 }
 
-// xmlLocation survives a merge without keeping the input or its index alive.
-type xmlLocation struct {
+// sourceLocation survives a merge without keeping the input or its index alive.
+type sourceLocation struct {
 	pointer string        // pointer identifies the originating field before merging.
 	path    string        // path identifies the declaring document even when indexing failed.
 	start   lint.Position // start includes the first byte of the field.
@@ -285,8 +285,8 @@ func (r xmlRef) target(field string) sourceSpan {
 }
 
 // location resolves positions before the source index is released.
-func (r xmlRef) location(path, field string) xmlLocation {
-	loc := xmlLocation{path: path}
+func (r xmlRef) location(path, field string) sourceLocation {
+	loc := sourceLocation{path: path}
 
 	if r.source != nil {
 		span := r.target(field)
@@ -304,7 +304,7 @@ func (r xmlRef) location(path, field string) xmlLocation {
 }
 
 // diagnostic restores a saved source range on a tree finding.
-func (loc xmlLocation) diagnostic(code lint.Code, message string) Finding {
+func (loc sourceLocation) diagnostic(code lint.Code, message string) Finding {
 	d := newDiagnostic(code, loc.path, message)
 	d.Start, d.End, d.Pointer = loc.start, loc.end, loc.pointer
 

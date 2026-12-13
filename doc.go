@@ -42,6 +42,18 @@ Each [Finding] carries a rule code and, when available, a source range,
 a JSON Pointer and related locations. [NewLintProvider] converts findings
 to lintkit diagnostics.
 
+# Mission projects
+
+[OpenProject] reads an explicit baseline, optional economy core and active gameplay references.
+Drafts take precedence over disk or virtual files.
+[Project.Validate] combines file and project checks on that snapshot.
+
+Use [Project.Names] for completion.
+Resolve a [Project.SymbolAt] result with [Project.Definition] or [Project.References].
+[Project.Origin] traces a [Project.Merged] field back to the file that supplied it.
+[Project.BuildOverride] produces an XML include from the desired model JSON.
+Reopen with the include and the edited core in Drafts to preview changes.
+
 # Economy core includes
 
 [LoadMergedEconomyCore] merges the files included by cfgeconomycore.xml.

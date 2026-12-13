@@ -7,7 +7,9 @@ package dzce
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 )
@@ -61,4 +63,31 @@ func pathWithin(root string, candidate string) bool {
 	}
 
 	return relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
+}
+
+// missionPath normalizes both CE separator styles on every host.
+func missionPath(name string) (string, error) {
+	return resolveMissionPath(".", "", name)
+}
+
+// resolveMissionPath allows parent references within the mission only.
+func resolveMissionPath(base, folder, name string) (string, error) {
+	folder = strings.ReplaceAll(strings.TrimSpace(folder), `\`, "/")
+	name = strings.ReplaceAll(strings.TrimSpace(name), `\`, "/")
+	target := path.Join(base, folder, name)
+
+	if name == "" ||
+		target == "." ||
+		path.IsAbs(folder) ||
+		path.IsAbs(name) ||
+		strings.ContainsAny(folder+name, ":\x00") ||
+		!fs.ValidPath(target) ||
+		!filepath.IsLocal(target) {
+		return target, fmt.Errorf(
+			"%w: folder=%q name=%q",
+			ErrEconomyCoreIncludeEscape, folder, name,
+		)
+	}
+
+	return target, nil
 }

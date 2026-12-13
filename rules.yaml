@@ -19,6 +19,14 @@ rules:
     message: missing event reference
     description: A merged `events.xml` event.secondary references an event name missing in final merged `events.xml`.
     default_severity: warning
+  - id: dzce.crossref.missing-name
+    module: dzce
+    scope: crossref
+    scope_description: Cross-file reference diagnostics for merged CE trees.
+    code: DZCE4009
+    message: unknown dictionary entry or preset
+    description: An active CE reference has no matching definition in the supplied limits or preset files. Check the spelling and the selected project baseline.
+    default_severity: warning
   - id: dzce.merge.include-cycle
     module: dzce
     scope: merge
@@ -33,7 +41,7 @@ rules:
     scope_description: Include graph and merge diagnostics for economycore trees.
     code: DZCE4004
     message: include file not found
-    description: '`cfgeconomycore.xml` references an include file that cannot be found at resolved path. Fix CE include folder/name/type or restore the file.'
+    description: A baseline, economy include or gameplay file could not be found at the resolved path.
     default_severity: error
   - id: dzce.merge.duplicate-type-override
     module: dzce
@@ -49,7 +57,7 @@ rules:
     scope_description: Include graph and merge diagnostics for economycore trees.
     code: DZCE4006
     message: include escapes mission root
-    description: '`cfgeconomycore.xml` references an include outside the selected mission root. Keep economy includes within the mission directory tree.'
+    description: A project file reference points outside the selected mission root.
     default_severity: error
   - id: dzce.merge.unknown-include-type
     module: dzce

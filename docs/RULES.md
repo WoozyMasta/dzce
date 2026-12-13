@@ -5,7 +5,7 @@
 
 This document contains the current registry of lint rules.
 
-Total rules: 52.
+Total rules: 53.
 
 ## dzce
 
@@ -28,6 +28,7 @@ Rule groups for `dzce`:
 Codes:
 [DZCE4001](#dzce4001),
 [DZCE4002](#dzce4002),
+[DZCE4009](#dzce4009),
 
 #### `DZCE4001`
 
@@ -53,6 +54,20 @@ Missing event reference
 | Field | Value |
 | --- | --- |
 | Rule ID | `dzce.crossref.missing-event` |
+| Scope | `crossref` |
+| Severity | `warning` |
+| Enabled | `true` (implicit) |
+
+#### `DZCE4009`
+
+Unknown dictionary entry or preset
+
+> An active CE reference has no matching definition in the supplied limits or
+> preset files. Check the spelling and the selected project baseline.
+
+| Field | Value |
+| --- | --- |
+| Rule ID | `dzce.crossref.missing-name` |
 | Scope | `crossref` |
 | Severity | `warning` |
 | Enabled | `true` (implicit) |
@@ -87,8 +102,8 @@ Include cycle detected
 
 Include file not found
 
-> `cfgeconomycore.xml` references an include file that cannot be found at
-> resolved path. Fix CE include folder/name/type or restore the file.
+> A baseline, economy include or gameplay file could not be found at the
+> resolved path.
 
 | Field | Value |
 | --- | --- |
@@ -116,8 +131,7 @@ Duplicate type override across includes
 
 Include escapes mission root
 
-> `cfgeconomycore.xml` references an include outside the selected mission
-> root. Keep economy includes within the mission directory tree.
+> A project file reference points outside the selected mission root.
 
 | Field | Value |
 | --- | --- |

@@ -41,6 +41,8 @@
           "examples": [
             0
           ],
+          "maximum": 255,
+          "minimum": 0,
           "type": "integer"
         },
         "fog": {
@@ -64,6 +66,8 @@
           "examples": [
             0
           ],
+          "maximum": 255,
+          "minimum": 0,
           "type": "integer"
         },
         "snowfall": {

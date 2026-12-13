@@ -47,10 +47,21 @@ func ParseDocument(kind Kind, path string, data []byte) (*Document, error) {
 		return nil, fmt.Errorf("%w: %q", ErrUnsupportedKind, kind)
 	}
 
+	d, err := indexDocument(c, path, bytes.Clone(data))
+	if err != nil {
+		return nil, err
+	}
+
+	return d, nil
+}
+
+// indexDocument takes ownership of data.
+// Failed scans retain their partial source index for project diagnostics only.
+func indexDocument(c *codec, path string, data []byte) (*Document, error) {
 	d := &Document{
 		format: c,
 		path:   path,
-		source: validationSource{data: bytes.Clone(data), strictXML: true},
+		source: validationSource{data: data, strictXML: true},
 	}
 	s := &d.source
 	s.decoded = sync.OnceValues(func() (any, error) { return c.decode(s.data) })
@@ -60,17 +71,17 @@ func ParseDocument(kind Kind, path string, data []byte) (*Document, error) {
 	if c.xml != nil {
 		d.findings, err = s.checkXMLDocument(path, c.xml)
 		if err == nil && string(s.xmlRoot().local(s.xmlRoot().name())) != c.XMLRoot {
-			return nil, fmt.Errorf("%w: expected <%s> for %s", ErrUnsupportedValue, c.XMLRoot, kind)
+			return d, fmt.Errorf("%w: expected <%s> for %s", ErrUnsupportedValue, c.XMLRoot, c.Kind)
 		}
 	} else {
 		s.json, err = indexJSON(s.data)
 		if err == nil && (!utf8.Valid(s.data) || !validRecordSurrogates(s.data)) {
-			return nil, fmt.Errorf("%w: invalid JSON Unicode", ErrUnsupportedValue)
+			return d, fmt.Errorf("%w: invalid JSON Unicode", ErrUnsupportedValue)
 		}
 	}
 
 	if err != nil {
-		return nil, fmt.Errorf("index %s: %w", kind, err)
+		return d, fmt.Errorf("index %s: %w", c.Kind, err)
 	}
 
 	return d, nil

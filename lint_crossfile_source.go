@@ -6,7 +6,7 @@ package dzce
 
 import (
 	"errors"
-	"fmt"
+	"strconv"
 
 	"github.com/woozymasta/lintkit/lint"
 )
@@ -17,101 +17,23 @@ type eventLink struct {
 	child int // child is the merged child index, or -1 for secondary.
 }
 
-// scanXML uses the loader's snapshot and declared kind, even for custom names.
-// Repeated includes still need fresh positions for their merge priority.
-func (analysis *economyCoreAnalysis) scanXML(path string, kind Kind, raw []byte) (*validationSource, error) {
-	format := formats[kind]
-	if format == nil || format.xml == nil {
-		return nil, nil
-	}
-
-	src := validationSource{data: raw}
-	key := MergeSource{Kind: kind, Path: path}
-
-	if analysis.checked != nil {
-		_, seen := analysis.checked[key]
-		src.strictXML = !seen
-	}
-
-	findings, err := src.checkXMLDocument(path, format.xml)
-	if src.strictXML {
-		analysis.checked[key] = struct{}{}
-
-		sortSourceFindings(findings)
-
-		analysis.diagnostics = append(analysis.diagnostics, findings...)
-	}
-
-	return &src, err
-}
-
-// documentRoot handles structural errors tolerated by the typed decoder.
-// A failed scan leaves only the path available for merge diagnostics.
-func (analysis *economyCoreAnalysis) documentRoot(path string, kind Kind, raw []byte) xmlRef {
-	src, err := analysis.scanXML(path, kind, raw)
-	if src == nil {
-		return xmlRef{}
-	}
-
-	if err != nil {
-		if src.strictXML {
-			analysis.diagnostics = append(analysis.diagnostics, newDiagnostic(
-				CodeParseInvalidXML, path, fmt.Sprintf("failed to parse XML payload: %v", err),
-			))
-			src.locate(analysis.diagnostics[len(analysis.diagnostics)-1:], src.token)
-		}
-
-		return xmlRef{}
-	}
-
-	return src.xmlRoot()
-}
-
-// indexIncludes pairs each declaration with its own group and occurrence.
-func (analysis *economyCoreAnalysis) indexIncludes(
-	path string, raw []byte, core *EconomyCoreFile,
-) map[*EconomyCoreCEFile]xmlRef {
-	root := analysis.documentRoot(path, KindEconomyCore, raw)
-	refs := make(map[*EconomyCoreCEFile]xmlRef)
-
-	for i, group := range root.records("ce", len(core.CE)) {
-		files := core.CE[i].Files
-		for j, row := range group.records("file", len(files)) {
-			refs[&files[j]] = row
-		}
-	}
-
-	return refs
-}
-
-// recordDocument saves only the fields needed after all includes have merged.
-func (analysis *economyCoreAnalysis) recordDocument(path string, kind Kind, raw []byte, value, merged any) {
-	if kind != KindTypes && kind != KindEvents && analysis.checked == nil {
-		return
-	}
-
-	root := analysis.documentRoot(path, kind, raw)
-
-	switch file := value.(type) {
-	case *TypesFile:
-		analysis.recordTypes(path, root, file)
-
-	case *EventsFile:
-		if result, ok := merged.(*EventsFile); ok {
-			analysis.recordEvents(path, root, file, result)
-		}
-	}
-}
-
 // recordEvents follows the same first-match lookups as mergeEventDef.
 // A patch supplying only children leaves the previous secondary source intact.
-func (analysis *economyCoreAnalysis) recordEvents(path string, root xmlRef, file, merged *EventsFile) {
+func (analysis *economyCoreAnalysis) recordEvents(doc *Document, file, merged *EventsFile, origins originIndex) {
+	path, root := doc.path, doc.source.xmlRoot()
 	for i, row := range root.records("event", len(file.Events)) {
 		event := &file.Events[i]
 		index := i
 
 		if file != merged {
 			index = findEventDefByName(merged.Events, event.Name)
+		}
+
+		var key string
+
+		if origins != nil {
+			key = "/event/" + strconv.Itoa(index)
+			origins.add(doc, key, row)
 		}
 
 		if event.Secondary != nil {
@@ -132,24 +54,37 @@ func (analysis *economyCoreAnalysis) recordEvents(path string, root xmlRef, file
 				slot = findEventChildByType(children.Children, items[j].Type)
 			}
 
+			if origins != nil {
+				origins.add(doc, key+"/children/child/"+strconv.Itoa(slot), child)
+			}
+
 			analysis.events[eventLink{event: index, child: slot}] = child.location(path, "@type")
 		}
 	}
 }
 
-// documentDiagnostic locates a loader failure without reporting the same parse error twice.
-func (analysis *economyCoreAnalysis) documentDiagnostic(
-	e *economyCoreDocumentError, path string, code lint.Code, message string,
-) Finding {
+// diagnostic locates a loader failure in the already indexed revision.
+func (e *economyCoreDocumentError) diagnostic(path string, code lint.Code, message string) Finding {
 	d := []Finding{newDiagnostic(code, path, message)}
-	src, err := analysis.scanXML(path, e.kind, e.data)
 
-	if src == nil {
+	if e.file.partial != nil {
+		src := &e.file.partial.source
+		if e.file.partial.format.xml != nil {
+			src.locate(d, src.token)
+		} else {
+			src.locateJSONError(path, d, e, nil)
+		}
+
 		return d[0]
 	}
 
-	if err != nil {
-		src.locate(d, src.token)
+	if e.file.doc == nil {
+		return d[0]
+	}
+
+	src := &e.file.doc.source
+	if src.json != nil {
+		src.locateJSONError(path, d, e, nil)
 	} else if conflict, ok := errors.AsType[*globalTypeConflictError](e); ok {
 		for i, row := range src.xmlRoot().records("var", conflict.index+1) {
 			if i == conflict.index {
