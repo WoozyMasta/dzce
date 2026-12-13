@@ -66,6 +66,7 @@ bench-reset:
 .PHONY: fuzz
 
 fuzz:
+	$(GO) test -run='^$$' -fuzz='^FuzzCursorPrefix$$' -fuzztime=$(FUZZ_TIME) .
 	$(GO) test -run='^$$' -fuzz='^FuzzDecodeAreaFlagsMap$$' -fuzztime=$(FUZZ_TIME) .
 	$(GO) test -run='^$$' -fuzz='^FuzzDecodeTGAMask$$' -fuzztime=$(FUZZ_TIME) .
 	$(GO) test -run='^$$' -fuzz='^FuzzPatchXML$$' -fuzztime=$(FUZZ_TIME) .
