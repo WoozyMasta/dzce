@@ -509,9 +509,9 @@ var diagnosticCatalog = []lint.CodeSpec{
 			CodeCrossRefMissingName,
 			ScopeCrossref,
 			"missing-name",
-			"unknown dictionary entry or preset",
+			"unknown dictionary entry, preset or territory",
 		),
-		"An active CE reference has no matching definition in the supplied limits or preset files. "+
+		"An active CE reference has no matching definition in the supplied limits, presets or environment. "+
 			"Check the spelling and the selected project baseline.",
 	),
 }

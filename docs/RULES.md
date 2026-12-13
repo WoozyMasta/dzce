@@ -60,10 +60,11 @@ Missing event reference
 
 #### `DZCE4009`
 
-Unknown dictionary entry or preset
+Unknown dictionary entry, preset or territory
 
-> An active CE reference has no matching definition in the supplied limits or
-> preset files. Check the spelling and the selected project baseline.
+> An active CE reference has no matching definition in the supplied limits,
+> presets or environment. Check the spelling and the selected project
+> baseline.
 
 | Field | Value |
 | --- | --- |

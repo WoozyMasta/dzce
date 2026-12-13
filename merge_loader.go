@@ -521,46 +521,73 @@ func (l *projectLoader) followFiles(doc *Document, prefix string, names []string
 		}
 
 		link := &links[i]
+		start, end := link.Start, link.End
 
-		target, err := missionPath(name)
+		if end.Offset > start.Offset+1 {
+			start.Offset++
+			start.Column++
+			end.Offset--
+			end.Column--
+		}
+
+		l.followDependency(sourceLocation{
+			path: doc.path, pointer: link.Pointer, start: start, end: end,
+		}, name, kind)
+	}
+}
+
+// followEnvironment visits both registered files and direct profile paths.
+// Usable identifiers are resolved against registrations by the symbol index.
+func (l *projectLoader) followEnvironment() {
+	for _, src := range l.project.order {
+		if src.Kind != KindEnvironment {
+			continue
+		}
+
+		doc := l.project.files[src.Path].doc
+		if doc == nil {
+			continue
+		}
+
+		for _, sym := range doc.Symbols() {
+			if l.ctx.Err() != nil {
+				return
+			}
+
+			if sym.Binding.Domain == "file" {
+				l.followDependency(sourceLocation{
+					path:    doc.path,
+					pointer: sym.Pointer,
+					start:   doc.source.position(doc.path, sym.Span.Start),
+					end:     doc.source.position(doc.path, sym.Span.End),
+				}, sym.Name, KindTerritories)
+			}
+		}
+	}
+}
+
+// followDependency indexes a standalone mission file without merging it.
+func (l *projectLoader) followDependency(ref sourceLocation, name string, kind Kind) {
+	target, err := missionPath(name)
+	if err == nil {
+		l.project.edges = append(l.project.edges, Dependency{
+			From: Location{
+				Path:    ref.path,
+				Pointer: ref.pointer,
+				Span:    Span{Start: ref.start.Offset, End: ref.end.Offset},
+			},
+			Target: MergeSource{Kind: kind, Path: target},
+		})
+
+		var f *projectFile
+
+		f, err = l.read(target, kind)
 		if err == nil {
-			span := Span{
-				Start: link.Start.Offset,
-				End:   link.End.Offset,
-			}
-			if span.End > span.Start+1 {
-				span.Start++
-				span.End--
-			}
-
-			l.project.edges = append(l.project.edges, Dependency{
-				From: Location{
-					Path:    doc.path,
-					Pointer: link.Pointer,
-					Span:    span,
-				},
-				Target: MergeSource{
-					Kind: kind,
-					Path: target,
-				},
-			})
-
-			var f *projectFile
-
-			f, err = l.read(target, kind)
-			if err == nil {
-				_, err = f.decode()
-			}
+			_, err = f.decode()
 		}
+	}
 
-		if err != nil {
-			// Gameplay dependencies are read independently and never merged.
-			l.analysis.recordFailure(sourceLocation{
-				path:    doc.path,
-				pointer: link.Pointer,
-				start:   link.Start,
-				end:     link.End,
-			}, target, err)
-		}
+	if err != nil {
+		l.analysis.recordFailure(ref, target, err)
 	}
 }

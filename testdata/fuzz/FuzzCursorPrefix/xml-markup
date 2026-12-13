@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte(`<types><!-- <x --><?test x?><type name="A>B"><min>2</min></type></types>`)

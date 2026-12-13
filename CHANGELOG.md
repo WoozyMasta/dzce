@@ -19,10 +19,16 @@ and this project adheres to [Semantic Versioning][].
 ### Added
 
 * Add mission snapshots with ordered baseline files, nested includes,
-  gameplay dependencies and in-memory drafts.
+  gameplay and territory dependencies and in-memory drafts.
   Resolve definitions, references and merged field origins.
-  Validate active dictionary and preset references
-  when their catalogs are available.
+  Validate active dictionary,
+  preset and territory references when their catalogs are available.
+* Complete unfinished JSON keys and values and track
+  only the open element path for XML completion.
+  Keep previously parsed identifiers available
+  for navigation when an XML draft has a syntax error.
+* Add `Document.PatchFile` to save edits atomically
+  and reject stale revisions before replacement.
 * Generate and replay XML overrides for the six standard include kinds.
   Reject edits that the merge cannot reproduce.
 * Add opt-in strict JSON validation for unknown,

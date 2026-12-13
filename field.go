@@ -41,6 +41,11 @@ var bindings = map[Kind]map[string]Binding{
 	KindEventSpawns: {"$.event[].name": {Domain: "event"}},
 	KindGlobals:     {"$.var[].name": {Domain: "global", Definition: true}},
 	KindEconomyCore: {"$.ce[].file[].name": {Domain: "file"}},
+	KindEnvironment: {
+		"$.territories.file[].path":               {Domain: "file"},
+		"$.territories.territory[].file[].path":   {Domain: "file"},
+		"$.territories.territory[].file[].usable": {Domain: "territory"},
+	},
 	KindGameplay: {
 		"$.WorldsData.objectSpawnersArr[]":         {Domain: "file"},
 		"$.WorldsData.playerRestrictedAreaFiles[]": {Domain: "file"},

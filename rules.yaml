@@ -24,8 +24,8 @@ rules:
     scope: crossref
     scope_description: Cross-file reference diagnostics for merged CE trees.
     code: DZCE4009
-    message: unknown dictionary entry or preset
-    description: An active CE reference has no matching definition in the supplied limits or preset files. Check the spelling and the selected project baseline.
+    message: unknown dictionary entry, preset or territory
+    description: An active CE reference has no matching definition in the supplied limits, presets or environment. Check the spelling and the selected project baseline.
     default_severity: warning
   - id: dzce.merge.include-cycle
     module: dzce

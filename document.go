@@ -56,7 +56,7 @@ func ParseDocument(kind Kind, path string, data []byte) (*Document, error) {
 }
 
 // indexDocument takes ownership of data.
-// Failed scans retain their partial source index for project diagnostics only.
+// Failed scans retain their partial index for diagnostics and read-only navigation.
 func indexDocument(c *codec, path string, data []byte) (*Document, error) {
 	d := &Document{
 		format: c,

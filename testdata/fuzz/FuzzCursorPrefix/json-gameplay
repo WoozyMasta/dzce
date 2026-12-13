@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte(`{"WorldsData":{"objectSpawnersArr":["a","b"]}}`)

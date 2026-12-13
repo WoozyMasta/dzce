@@ -55,6 +55,19 @@ func ExampleKind_XMLCursor() {
 	// /type/0/usage/0 [name]
 }
 
+// ExampleKind_JSONCursor offers a missing gameplay property while typing.
+func ExampleKind_JSONCursor() {
+	const input = `{"WorldsData":{"lightingConfig":2}}`
+
+	caret := strings.Index(input, "lightingConfig") + len("light")
+	if cursor, ok := dzce.KindGameplay.JSONCursor([]byte(input[:caret])); ok {
+		fmt.Println(cursor.Pointer, cursor.Candidates)
+	}
+
+	// Output:
+	// /WorldsData [lightingConfig]
+}
+
 // ExampleDocument_Symbols distinguishes a declaration from a reference.
 func ExampleDocument_Symbols() {
 	input := []byte(`<types>

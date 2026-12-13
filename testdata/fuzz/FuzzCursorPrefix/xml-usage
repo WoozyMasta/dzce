@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte(`<types><type name="Apple"><usage name="Town"/></type></types>`)

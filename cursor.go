@@ -30,7 +30,7 @@ type Cursor struct {
 }
 
 // Cursor locates a byte in this revision. Offsets and spans use UTF-8 bytes.
-// Use [Kind.XMLCursor] while a start tag is incomplete.
+// Use [Kind.XMLCursor] or [Kind.JSONCursor] for unfinished buffers.
 func (d *Document) Cursor(offset int) (Cursor, bool) {
 	s := &d.source
 	if offset < 0 || offset >= len(s.data) {
@@ -87,6 +87,14 @@ func (d *Document) Cursor(offset int) (Cursor, bool) {
 		return d.Kind().valueCursor(ptr, span), true
 	}
 
+	// The decoder matched the closing name, including any namespace prefix.
+	end := skipXMLSpaceBack(s.data, row.node().end-1)
+	start := end - (name.end - name.start)
+
+	if offset >= start && offset < end {
+		return Cursor{Pointer: ptr, Part: "element", Span: Span{Start: start, End: end}}, true
+	}
+
 	if !strings.ContainsRune(" \t\r\n", rune(s.data[offset])) || s.inMarkup(offset) {
 		return Cursor{}, false
 	}
@@ -108,28 +116,12 @@ func (d *Document) jsonCursor(offset int) (Cursor, bool) {
 		if index == len(n.children) || offset < n.children[index].start() {
 			span := n.span
 			if n.kind == '{' {
-				c := Cursor{
-					Pointer: ptr,
-					Part:    "key",
-					Span:    Span{Start: offset, End: offset},
+				present := make(map[string]bool)
+				for _, field := range n.children {
+					present[field.name] = true
 				}
 
-				if model != nil {
-					present := make(map[string]bool)
-					for _, field := range n.children {
-						present[field.name] = true
-					}
-
-					for _, field := range model.fields {
-						if !present[field.name] {
-							c.Candidates = append(c.Candidates, field.name)
-						}
-					}
-
-					slices.Sort(c.Candidates)
-				}
-
-				return c, true
+				return jsonKeys(ptr, model, present, "", Span{Start: offset, End: offset}), true
 			}
 
 			if n.kind == '"' {
@@ -142,17 +134,23 @@ func (d *Document) jsonCursor(offset int) (Cursor, bool) {
 
 		child := n.children[index]
 		if n.kind == '{' {
-			ptr += "/" + pointerToken(child.name)
+			name := child.name
+			if model != nil {
+				field := model.property(name)
+				model = nil
+
+				if field != nil {
+					name, model = field.name, field.child
+				}
+			}
+
+			ptr += "/" + pointerToken(name)
 			if offset < child.key.end {
 				return Cursor{
 					Pointer: ptr,
 					Part:    "key",
 					Span:    Span{Start: child.key.start + 1, End: child.key.end - 1},
 				}, true
-			}
-
-			if model != nil {
-				model, _, _ = model.checkKey(child.name, make(map[string]bool))
 			}
 		} else {
 			ptr += "/" + strconv.Itoa(index)

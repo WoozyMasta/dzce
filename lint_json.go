@@ -217,9 +217,8 @@ func appendJSONKey(path []byte, name string) []byte {
 	return append(append(path, '.'), name...)
 }
 
-// checkKey prefers exact names, then the first folded match as in encoding/json.
-// A second spelling of the same field gets a single duplicate diagnostic.
-func (p *jsonProjection) checkKey(name string, seen map[string]bool) (*jsonProjection, lint.Code, string) {
+// property prefers exact names, then the first folded match as in encoding/json.
+func (p *jsonProjection) property(name string) *jsonProperty {
 	var match *jsonProperty
 
 	for i := range p.fields {
@@ -235,10 +234,16 @@ func (p *jsonProjection) checkKey(name string, seen map[string]bool) (*jsonProje
 		}
 	}
 
+	return match
+}
+
+// checkKey reports a second spelling of the same field as a duplicate.
+func (p *jsonProjection) checkKey(name string, seen map[string]bool) (*jsonProjection, lint.Code, string) {
 	var child *jsonProjection
 
 	key := name
 
+	match := p.property(name)
 	if match != nil {
 		key = match.name
 		child = match.child

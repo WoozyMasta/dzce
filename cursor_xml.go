@@ -6,6 +6,7 @@ package dzce
 
 import (
 	"bytes"
+	"encoding/xml"
 	"sort"
 	"strconv"
 	"strings"
@@ -13,9 +14,8 @@ import (
 
 // XMLCursor inspects an incomplete buffer up to the caret (data[:offset]).
 //
-// It never constructs a writable document.
-// Only the unfinished start tag is scanned lexically.
-// encoding/xml handles the preceding tokens.
+// It tracks open elements and sibling counts without validating the buffer.
+// Use [ParseDocument] for editing and [Document.Cursor] on indexed revisions.
 func (k Kind) XMLCursor(prefix []byte) (Cursor, bool) {
 	c := formats[k]
 	if c == nil || c.xml == nil {
@@ -24,48 +24,29 @@ func (k Kind) XMLCursor(prefix []byte) (Cursor, bool) {
 
 	s := validationSource{data: prefix}
 
-	_, err := s.checkXMLDocument("", c.xml)
-	if err == nil {
+	seen, ok := s.xmlPrefix(c)
+	if !ok {
 		return Cursor{}, false
 	}
 
-	if len(s.nodes) != 0 {
-		root := s.xmlRoot()
-		if string(root.local(root.name())) != c.XMLRoot {
-			return Cursor{}, false
-		}
-	}
-
-	start := s.token.start
-	tail := prefix[start:]
+	tail := prefix[s.token.start:]
+	parent := xmlRef{source: &s, index: len(s.nodes) - 1}
 
 	if len(tail) == 0 {
-		row, ok := s.xmlAt(start)
-		if !ok {
+		if parent.index < 0 {
 			return Cursor{}, false
 		}
 
-		if row.node().model == nil {
-			ptr := row.pointer("")
+		ptr := parent.pointer("")
+		if parent.node().model == nil {
 			if ptr == "" {
 				return Cursor{}, false
 			}
 
-			span := row.node().text
-			if span.end <= 0 {
-				span = sourceSpan{start: start, end: start}
-			}
-
-			return k.valueCursor(ptr, span), true
+			return k.valueCursor(ptr, parent.node().text), true
 		}
 
-		return namesCursor(
-			row.pointer(""),
-			row.node().model,
-			false,
-			row.presentChildren(),
-			"", start,
-		)
+		return namesCursor(ptr, parent.node().model, false, seen, "", len(prefix))
 	}
 
 	if tail[0] != '<' || len(tail) > 1 && strings.ContainsRune("!/?", rune(tail[1])) {
@@ -73,22 +54,16 @@ func (k Kind) XMLCursor(prefix []byte) (Cursor, bool) {
 	}
 
 	name, rest := xmlWord(tail[1:])
-	parent, nested := s.xmlAt(start)
-
-	if !nested && len(s.nodes) > 0 {
-		return Cursor{}, false
-	}
-
-	if !nested && len(rest) == 0 && strings.HasPrefix(c.XMLRoot, name) {
+	if parent.index < 0 && len(rest) == 0 && strings.HasPrefix(c.XMLRoot, name) {
 		return Cursor{
 			Part:       "element",
-			Span:       Span{Start: start + 1, End: len(prefix)},
+			Span:       Span{Start: s.token.start + 1, End: len(prefix)},
 			Candidates: []string{c.XMLRoot},
 		}, true
 	}
 
 	model, ptr := c.xml, ""
-	if nested {
+	if parent.index >= 0 {
 		model = parent.node().model
 		if model == nil {
 			return Cursor{}, false
@@ -96,7 +71,7 @@ func (k Kind) XMLCursor(prefix []byte) (Cursor, bool) {
 
 		ptr = parent.pointer("")
 		if len(rest) == 0 {
-			return namesCursor(ptr, model, false, parent.presentChildren(), name, len(prefix))
+			return namesCursor(ptr, model, false, seen, name, len(prefix))
 		}
 
 		key := model.tokens[name]
@@ -107,7 +82,7 @@ func (k Kind) XMLCursor(prefix []byte) (Cursor, bool) {
 		ptr += "/" + key
 
 		if _, single := model.single[name]; !single {
-			ptr += "/" + strconv.Itoa(parent.presentChildren()[name])
+			ptr += "/" + strconv.Itoa(seen[name])
 		}
 
 		model = model.children[name]
@@ -120,6 +95,126 @@ func (k Kind) XMLCursor(prefix []byte) (Cursor, bool) {
 	}
 
 	return k.partialAttribute(ptr, model, rest, len(prefix))
+}
+
+// xmlPrefix keeps only the open path.
+// Closed records reuse the same stack slots
+// and counters even in catalogs with thousands of sibling records.
+func (s *validationSource) xmlPrefix(c *codec) (map[string]int, bool) {
+	var counts []map[string]int
+
+	for pos := 0; ; {
+		depth := len(s.nodes)
+		i := bytes.IndexByte(s.data[pos:], '<')
+
+		if i < 0 {
+			s.token.start = len(s.data)
+			if depth > 0 {
+				s.nodes[depth-1].text = sourceSpan{start: pos, end: len(s.data)}
+			}
+
+			break
+		}
+
+		start := pos + i
+		tag := s.data[start:]
+
+		if len(tag) > 1 && (tag[1] == '!' || tag[1] == '?') {
+			// Let encoding/xml handle comments, CDATA, directives and PIs.
+			decoder := xml.NewDecoder(bytes.NewReader(tag))
+			if _, err := decoder.RawToken(); err != nil {
+				return nil, false
+			}
+
+			pos = start + int(decoder.InputOffset())
+
+			continue
+		}
+
+		size := xmlTagSize(tag)
+		if size == 0 {
+			s.token.start = start
+
+			break
+		}
+
+		pos = start + size
+
+		if tag[1] == '/' {
+			if depth < 2 {
+				return nil, false
+			}
+
+			row := xmlRef{source: s, index: depth - 1}
+			name := row.name()
+
+			if !bytes.Equal(bytes.TrimRight(tag[2:size-1], " \t\r\n"), s.data[name.start:name.end]) {
+				return nil, false
+			}
+
+			s.nodes = s.nodes[:depth-1]
+
+			continue
+		}
+
+		s.nodes = append(s.nodes, xmlNode{open: sourceSpan{start: start, end: pos}, parent: depth - 1})
+		row := xmlRef{source: s, index: depth}
+		name := row.local(row.name())
+
+		if depth == 0 {
+			if string(name) != c.XMLRoot || tag[size-2] == '/' {
+				return nil, false
+			}
+
+			row.node().model = c.xml
+		} else if parent := s.nodes[depth-1].model; parent != nil {
+			// Use interned model names as keys instead of retaining source strings.
+			key := parent.tokens[string(name)]
+			if key != "" {
+				child := parent.properties[key].name
+				row.node().model = parent.children[child]
+				row.node().ordinal = counts[depth-1][child]
+				counts[depth-1][child]++
+			}
+		}
+
+		if tag[size-2] == '/' {
+			s.nodes = s.nodes[:depth]
+		} else if depth == len(counts) {
+			counts = append(counts, make(map[string]int))
+		} else {
+			clear(counts[depth])
+		}
+	}
+
+	if len(s.nodes) == 0 {
+		return nil, true
+	}
+
+	return counts[len(s.nodes)-1], true
+}
+
+// xmlTagSize returns zero when the caret is still inside a tag.
+func xmlTagSize(tag []byte) int {
+	for i := 1; i < len(tag); i++ {
+		switch tag[i] {
+		case '>':
+			return i + 1
+
+		case '<':
+			return 0
+
+		case '"', '\'':
+			n := bytes.IndexByte(tag[i+1:], tag[i])
+			if n < 0 {
+				return 0
+			}
+
+			i += n + 1
+		}
+	}
+
+	return 0
 }
 
 // partialAttribute consumes complete quoted values, including literal '>' characters.

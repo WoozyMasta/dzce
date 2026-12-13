@@ -33,7 +33,7 @@ var (
 	// ErrPatchPath reports an invalid field or record path or a missing target.
 	ErrPatchPath = errors.New("invalid patch path")
 
-	// ErrPatchConflict reports ambiguous targets, existing add targets or overlapping edits.
+	// ErrPatchConflict reports ambiguous targets, conflicting edits or a stale file revision.
 	ErrPatchConflict = errors.New("ambiguous patch target")
 
 	// ErrPatchValue reports an invalid operation or a value that cannot be represented or decoded.

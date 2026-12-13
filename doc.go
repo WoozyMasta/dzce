@@ -18,6 +18,7 @@ For dynamic input, use [DetectContent], [Kind.Decode] and [Kind.Encode].
 
   - [ParseDocument] indexes one immutable XML or JSON revision.
   - [Document.Patch] applies edits by JSON Pointer.
+  - [Document.PatchFile] replaces a file after checking its original bytes.
   - [Document.Plan] returns the corresponding byte edits for an editor buffer.
   - [Document.JSON] exposes the typed model.
   - [Kind.Generate] creates a complete native file from schema-validated JSON.
@@ -25,7 +26,8 @@ For dynamic input, use [DetectContent], [Kind.Decode] and [Kind.Encode].
 # Editor queries
 
 [Document.Cursor] maps a UTF-8 byte offset to a field and completion candidates.
-Use [Kind.XMLCursor] with the text before the caret for unfinished XML.
+For unfinished input, pass the bytes before the caret to [Kind.XMLCursor] or [Kind.JSONCursor].
+The resulting spans refer to that prefix.
 [Kind.Field] resolves a JSON Pointer to schema documentation and CE bindings.
 [Document.Spans] keeps duplicate occurrences.
 [Document.Symbols] lists local declarations and references in source order.
@@ -44,12 +46,14 @@ to lintkit diagnostics.
 
 # Mission projects
 
-[OpenProject] reads an explicit baseline, optional economy core and active gameplay references.
+[OpenProject] reads an explicit baseline, optional economy core,
+active gameplay references and territory files declared in the environment.
 Drafts take precedence over disk or virtual files.
 [Project.Validate] combines file and project checks on that snapshot.
 
 Use [Project.Names] for completion.
 Resolve a [Project.SymbolAt] result with [Project.Definition] or [Project.References].
+Complete XML identifiers before a syntax error remain available for navigation.
 [Project.Origin] traces a [Project.Merged] field back to the file that supplied it.
 [Project.BuildOverride] produces an XML include from the desired model JSON.
 Reopen with the include and the edited core in Drafts to preview changes.

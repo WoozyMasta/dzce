@@ -20,6 +20,7 @@ func TestXMLCursor(t *testing.T) {
 		usage   = `<types><type name="A"><usage name="Town"/></type></types>`
 		nested  = `<types><type/><type name="Б"><usage name='X'/><usage name='Тест'/></type></types>`
 		flags   = `<types><type><flags crafted="0"/></type></types>`
+		markup  = `<types><!-- <type/> --><?ignored x?><type name="A>B"><min>12</min></type></types>`
 	)
 
 	// Keep XML literals complete and pass only the bytes through the caret.
@@ -42,6 +43,7 @@ func TestXMLCursor(t *testing.T) {
 		{through(usage, "Tow"), "value", "/type/0/usage/0/name", "Tow", ""},
 		{through(nested, "Т"), "value", "/type/1/usage/1/name", "Т", ""},
 		{through(flags, `crafted="`), "value", "/type/0/flags/crafted", "", "1"},
+		{through(markup, "12"), "value", "/type/0/min", "12", ""},
 		{"<types><type><flags crafted='1' de", "attribute", "/type/0/flags", "de", "deloot"},
 		{"<types><type><min>0</min><", "element", "/type/0", "", "nominal"},
 	} {
@@ -62,8 +64,95 @@ func TestXMLCursor(t *testing.T) {
 	for _, raw := range []string{
 		"<types><!-- <ty", "<types><![CDATA[<ty", "<types><?test <ty",
 		"<!DOCTYPE types [<ty", "<types></ty", "<types><x><ty", "<events><ty",
+		"<types><type></wrong><ty", "<types/><ty", "<types><type name='X<ty",
 	} {
 		if got, ok := KindTypes.XMLCursor([]byte(raw)); ok {
+			t.Errorf("%s: unexpected context %+v", raw, got)
+		}
+	}
+}
+
+// TestJSONCursor uses caret positions in complete snippets to exercise unfinished tokens.
+func TestJSONCursor(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct{ input, part, pointer, text, choice string }{
+		{
+			input:   `{"Wor|ldsData":{}}`,
+			part:    "key",
+			pointer: "",
+			text:    "Wor",
+			choice:  "WorldsData",
+		},
+		{
+			input:   `{"version":123, |}`,
+			part:    "key",
+			pointer: "",
+			text:    "",
+			choice:  "WorldsData",
+		},
+		{
+			input:   `{"version":12|3}`,
+			part:    "value",
+			pointer: "/version",
+			text:    "12",
+			choice:  "",
+		},
+		{
+			input:   `{"WorldsData":{"objectSpawnersArr":["a","Б|в"]}}`,
+			part:    "value",
+			pointer: "/WorldsData/objectSpawnersArr/1",
+			text:    "Б",
+			choice:  "",
+		},
+		{
+			input:   `{"WorldsData":{"objectSpawnersArr":["a", |]}}`,
+			part:    "value",
+			pointer: "/WorldsData/objectSpawnersArr/1",
+			text:    "",
+			choice:  "",
+		},
+		{
+			input:   `{"GeneralData":{"disableBaseDamage": |false}}`,
+			part:    "value",
+			pointer: "/GeneralData/disableBaseDamage",
+			text:    "",
+			choice:  "true",
+		},
+		{
+			input:   `{"generaldata":{"disableBaseDamage":fa|lse}}`,
+			part:    "value",
+			pointer: "/GeneralData/disableBaseDamage",
+			text:    "fa",
+			choice:  "false",
+		},
+		{
+			input:   `{"WorldsData":{"objectSpawnersArr":[],"light|ingConfig":1}}`,
+			part:    "key",
+			pointer: "/WorldsData",
+			text:    "light",
+			choice:  "lightingConfig",
+		},
+		{
+			input:   `{"extra":[{"k":"\\"}],"W\u006fr|ldsData":{}}`,
+			part:    "key",
+			pointer: "",
+			text:    `W\u006fr`,
+			choice:  "WorldsData"},
+	} {
+		prefix, _, _ := strings.Cut(tc.input, "|")
+		got, ok := KindGameplay.JSONCursor([]byte(prefix))
+
+		if !ok || got.Pointer != tc.pointer || got.Part != tc.part ||
+			prefix[got.Span.Start:got.Span.End] != tc.text ||
+			tc.choice != "" && !slices.Contains(got.Candidates, tc.choice) ||
+			slices.Contains(got.Candidates, "version") {
+			t.Errorf("%s: %+v, %v", prefix, got, ok)
+		}
+	}
+
+	for _, raw := range []string{"", "{}", `{"version"`, `{"version":1,,`, `{"unknown":{`, `{"a":1 "b"`} {
+		if got, ok := KindGameplay.JSONCursor([]byte(raw)); ok {
 			t.Errorf("%s: unexpected context %+v", raw, got)
 		}
 	}
@@ -141,6 +230,11 @@ func TestDocumentQueries(t *testing.T) {
 		if !ok || got.Pointer != pointer {
 			t.Errorf("%s: %+v", needle, got)
 		}
+	}
+
+	closing, ok := doc.Cursor(strings.Index(raw, "</min>") + 2)
+	if !ok || closing.Pointer != "/type/0/min" || raw[closing.Span.Start:closing.Span.End] != "min" {
+		t.Fatal(closing)
 	}
 
 	symbols := doc.Symbols()
@@ -283,6 +377,32 @@ func TestFindingPointers(t *testing.T) {
 		result := Strict.Validate(tc.kind, "example", []byte(tc.input))
 		if len(result.Diagnostics) != 1 || result.Diagnostics[0].Pointer != tc.pointer {
 			t.Errorf("%s: %+v", tc.input, result)
+		}
+	}
+}
+
+// FuzzCursorPrefix checks the replacement bounds returned for unfinished tokens.
+func FuzzCursorPrefix(f *testing.F) {
+	f.Fuzz(func(t *testing.T, data []byte) {
+		for _, query := range []func([]byte) (Cursor, bool){KindTypes.XMLCursor, KindGameplay.JSONCursor} {
+			if c, ok := query(data); ok && (c.Span.Start < 0 || c.Span.Start > c.Span.End || c.Span.End != len(data)) {
+				t.Fatalf("invalid cursor %+v for %d bytes", c, len(data))
+			}
+		}
+	})
+}
+
+// BenchmarkXMLCursor measures completion at the end of a large catalog.
+func BenchmarkXMLCursor(b *testing.B) {
+	record := `<type name="A"><nominal>1</nominal><usage name="Town"/></type>`
+	prefix := []byte("<types>" + strings.Repeat(record, 16384) + "<type><us")
+
+	b.ReportAllocs()
+	b.SetBytes(int64(len(prefix)))
+
+	for b.Loop() {
+		if c, ok := KindTypes.XMLCursor(prefix); !ok || c.Pointer != "/type/16384" {
+			b.Fatal(c)
 		}
 	}
 }

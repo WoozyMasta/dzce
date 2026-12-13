@@ -221,6 +221,117 @@ func TestProjectEvents(t *testing.T) {
 	}
 }
 
+// TestProjectPartialXML retains complete identifiers before an unfinished tag.
+func TestProjectPartialXML(t *testing.T) {
+	t.Parallel()
+
+	const src = `<types><type name="Apple"><usage name="Town"/></type><type name="Pear"/></types>`
+
+	before, _, _ := strings.Cut(src, "Pear")
+
+	p, err := OpenProject(t.Context(), ProjectOptions{
+		Baseline: []MergeSource{{Path: "types.xml"}, {Path: "cfglimitsdefinition.xml"}},
+		Drafts: map[string][]byte{
+			"types.xml":               []byte(before),
+			"cfglimitsdefinition.xml": []byte(`<lists><usageflags><usage name="Town"/></usageflags></lists>`),
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, ok := p.Document("types.xml"); ok ||
+		!hasCode(p.Validate(Strict), CodeParseInvalidXML) {
+		t.Fatal("partial source became editable or lost its syntax error")
+	}
+
+	if names := p.Names("type"); !slices.Equal(names, []string{"Apple"}) {
+		t.Fatal(names)
+	}
+
+	sym, ok := p.SymbolAt("types.xml", strings.Index(src, "Town"))
+	if !ok || sym.Name != "Town" || sym.Binding.Domain != "usage" {
+		t.Fatal(sym)
+	}
+
+	if loc, ok := p.Definition(sym.Binding.Domain, sym.Name); !ok ||
+		loc.Path != "cfglimitsdefinition.xml" {
+		t.Fatal(loc)
+	}
+}
+
+// TestProjectEnvironment follows direct paths and resolves registered territory stems.
+func TestProjectEnvironment(t *testing.T) {
+	t.Parallel()
+
+	const src = `<env><territories>
+  <file path="env\hare.xml"/>
+  <file path="env/hare.xml"/>
+  <territory><file usable="hare"/><file path="env/other.xml"/></territory>
+  <territory><file usable="unknown"/><file path="../outside.xml"/></territory>
+</territories></env>`
+
+	opts := ProjectOptions{
+		Baseline: []MergeSource{{Path: "cfgenvironment.xml"}},
+		Drafts: map[string][]byte{
+			"cfgenvironment.xml": []byte(src),
+			"env/hare.xml":       []byte("<territory-type/>"),
+		},
+	}
+
+	p, err := OpenProject(t.Context(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(p.Files()) != 3 || len(p.Dependencies()) != 3 || len(p.Sources()) != 1 {
+		t.Fatal(p.Files(), p.Dependencies(), p.Sources())
+	}
+
+	for _, tc := range []struct{ token, domain, name string }{
+		{`env\hare`, "file", "env/hare.xml"},
+		{`hare"`, "territory", "hare"},
+	} {
+		sym, ok := p.SymbolAt("cfgenvironment.xml", strings.Index(src, tc.token))
+		if !ok || sym.Binding.Domain != tc.domain || sym.Name != tc.name {
+			t.Fatal(sym)
+		}
+
+		if loc, ok := p.Definition(tc.domain, tc.name); !ok || loc.Path != "env/hare.xml" {
+			t.Fatal(loc)
+		}
+	}
+
+	ds := p.Validate(Default)
+	if countCode(ds, CodeMergeMissingIncludeFile) != 1 ||
+		countCode(ds, CodeMergeIncludePathEscape) != 1 ||
+		countCode(ds, CodeCrossRefMissingName) != 1 {
+		t.Fatal(ds)
+	}
+
+	for i := range ds {
+		d := &ds[i]
+		if d.Path != "cfgenvironment.xml" || d.Pointer == "" ||
+			!slices.Contains([]string{
+				"unknown", "../outside.xml", "env/other.xml",
+			}, src[d.Start.Offset:d.End.Offset]) {
+			t.Fatal(d)
+		}
+	}
+
+	opts.Drafts["cfgenvironment.xml"] = []byte(strings.Replace(src, "env/hare.xml", "other/hare.xml", 1))
+
+	p, err = OpenProject(t.Context(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, ok := p.Definition("territory", "hare"); ok ||
+		len(p.Definitions("territory", "hare")) != 2 {
+		t.Fatal("resolved an ambiguous stem")
+	}
+}
+
 // TestProjectGameplay follows only effective branches and validates custom JSON filenames.
 func TestProjectGameplay(t *testing.T) {
 	t.Parallel()

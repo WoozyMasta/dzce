@@ -84,6 +84,23 @@ func (d *Document) Patch(edits ...Edit) ([]byte, error) {
 	return out, err
 }
 
+// PatchFile applies [Document.Patch] and atomically replaces an existing file.
+// The path is explicit because a document's diagnostic label may be virtual.
+// It returns [ErrPatchConflict] if the bytes changed since parsing.
+// Serialize concurrent writers externally. The comparison and rename are separate operations.
+func (d *Document) PatchFile(path string, edits ...Edit) error {
+	data, err := d.Patch(edits...)
+	if err != nil {
+		return err
+	}
+
+	if err := writeRevision(path, data, d.source.data); err != nil {
+		return fmt.Errorf("patch file %q: %w", path, err)
+	}
+
+	return nil
+}
+
 // prepare validates the whole batch before exposing any text or edits.
 func (d *Document) prepare(edits []Edit) ([]replacement, []byte, error) {
 	seen := make(map[string]bool, len(edits))

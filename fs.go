@@ -5,6 +5,7 @@
 package dzce
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -37,6 +38,11 @@ func readDirNamesSorted(path string) ([]string, error) {
 // writeFileAtomic writes a complete file beside its destination before
 // replacing it, preserving the destination's permission bits when it exists.
 func writeFileAtomic(path string, data []byte) error {
+	return writeRevision(path, data, nil)
+}
+
+// writeRevision checks an optional base revision immediately before replacement.
+func writeRevision(path string, data, base []byte) error {
 	cleanPath, err := resolveAtomicPath(path)
 	if err != nil {
 		return fmt.Errorf("resolve destination: %w", err)
@@ -89,6 +95,17 @@ func writeFileAtomic(path string, data []byte) error {
 	}
 
 	closed = true
+
+	if base != nil {
+		current, err := os.ReadFile(cleanPath)
+		if err != nil {
+			return fmt.Errorf("read current revision: %w", err)
+		}
+
+		if !bytes.Equal(base, current) {
+			return fmt.Errorf("%w: file changed since parsing", ErrPatchConflict)
+		}
+	}
 
 	if err = replaceFileAtomic(tempPath, cleanPath); err != nil {
 		return fmt.Errorf("replace destination: %w", err)

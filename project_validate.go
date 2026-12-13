@@ -22,8 +22,9 @@ func (p *Project) missingNames(invalid map[Kind]bool) []Finding {
 		!invalid[KindLimitsDefinition] &&
 		!invalid[KindLimitsDefinitionUser]
 	presets := p.result.Values[KindRandomPresets] != nil && !invalid[KindRandomPresets]
+	territories := p.result.Values[KindEnvironment] != nil && !invalid[KindEnvironment]
 
-	if !limits && !presets {
+	if !limits && !presets && !territories {
 		return nil
 	}
 
@@ -42,6 +43,11 @@ func (p *Project) missingNames(invalid map[Kind]bool) []Finding {
 
 		case "cargo", "attachments":
 			if !presets {
+				continue
+			}
+
+		case "territory":
+			if !territories {
 				continue
 			}
 

@@ -192,6 +192,6 @@ const (
 	// CodeMergeLoadFailed reports other failures to read or merge CE files.
 	CodeMergeLoadFailed lint.Code = 4008
 
-	// CodeCrossRefMissingName reports an unresolved CE dictionary or preset reference.
+	// CodeCrossRefMissingName reports an unresolved dictionary, preset or territory reference.
 	CodeCrossRefMissingName lint.Code = 4009
 )

@@ -9,8 +9,10 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"path"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 )
 
@@ -31,8 +33,8 @@ type ProjectOptions struct {
 	// Core is the optional entry point for nested economy includes.
 	Core string
 
-	// Baseline lists files in merge order before Core. Supply gameplay
-	// explicitly to follow its mission-relative JSON references.
+	// Baseline lists files in merge order before Core. Gameplay and
+	// environment files activate their mission-relative dependencies.
 	Baseline []MergeSource
 
 	// MergeOptions controls accepted include types.
@@ -48,14 +50,14 @@ type Project struct {
 	symbols    func() symbolIndex      // symbols builds the navigation index on first use.
 	result     MergedConfig            // result owns the merged values, never exposed by reference.
 	order      []MergeSource           // order lists active inputs once in first-visit order.
-	edges      []Dependency            // edges retains the order of include and gameplay declarations.
+	edges      []Dependency            // edges retains file declarations in traversal order.
 	findings   []Finding               // findings contains load and cross-file checks.
 }
 
 // projectFile retains the first read, including a failed read, for all occurrences.
 type projectFile struct {
 	err     error     // err describes a read, indexing or decoding failure.
-	partial *Document // partial retains a failed scan only for diagnostics.
+	partial *Document // partial retains diagnostics and XML symbols before a syntax error.
 	doc     *Document // doc indexes a well-formed text source.
 	kind    Kind      // kind is fixed by the first activation.
 	data    []byte    // data holds the immutable native input.
@@ -174,6 +176,7 @@ func OpenProject(ctx context.Context, options ProjectOptions) (*Project, error) 
 	}
 
 	loader.followGameplay()
+	loader.followEnvironment()
 
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -192,7 +195,7 @@ func (p *Project) Files() []MergeSource {
 }
 
 // Sources lists successfully merged baseline files and includes in priority order.
-// Repeated entries are significant. Gameplay dependencies stay separate.
+// Repeated entries are significant. Referenced JSON and territory files stay separate.
 func (p *Project) Sources() []MergeSource {
 	return slices.Clone(p.result.Sources)
 }
@@ -308,6 +311,7 @@ func (p *Project) SymbolAt(path string, offset int) (Symbol, bool) {
 }
 
 // Definition returns the effective declaration.
+// The territory domain resolves a usable stem to its registered file.
 //
 // A duplicate in the same source or an ambiguous dictionary entry has no unique definition.
 // Use [Project.Definitions] to inspect the possible targets.
@@ -371,7 +375,7 @@ func (p *Project) indexSymbols() symbolIndex {
 		refs: make(map[symbolKey][]Location),
 	}
 
-	// File links include their enclosing CE folder or gameplay base.
+	// File links include their enclosing CE folder or mission base.
 	// Keep one physical occurrence even if a nested core was expanded twice.
 	seen := make(map[Location]bool)
 
@@ -382,6 +386,18 @@ func (p *Project) indexSymbols() symbolIndex {
 		}
 
 		seen[from] = true
+		if edge.Target.Kind == KindTerritories && strings.HasPrefix(from.Pointer, "/territories/file/") {
+			// Several profiles may use one registration.
+			// Distinct paths with the same stem remain ambiguous for Definition.
+			base := path.Base(edge.Target.Path)
+			key := symbolKey{"territory", strings.TrimSuffix(base, path.Ext(base))}
+			target := Location{Path: edge.Target.Path}
+
+			if !slices.Contains(index.defs[key], target) {
+				index.defs[key] = append(index.defs[key], target)
+			}
+		}
+
 		index.rows[from.Path] = append(index.rows[from.Path], Symbol{
 			Name: edge.Target.Path, Pointer: from.Pointer, Span: from.Span,
 			Binding: Binding{Domain: "file"},
@@ -396,15 +412,39 @@ func (p *Project) indexSymbols() symbolIndex {
 	}
 
 	for i, src := range order {
-		doc := p.files[src.Path].doc
-		if last[src.Path] != i || doc == nil {
+		if last[src.Path] != i {
 			continue
 		}
 
-		key := symbolKey{"file", src.Path}
-		index.defs[key] = []Location{{Path: src.Path, Span: Span{End: len(doc.source.data)}}}
+		f := p.files[src.Path]
+		doc := f.doc
 
-		if src.Kind == KindEconomyCore || src.Kind == KindGameplay {
+		if doc == nil {
+			// Completed tokens before an XML syntax error still have reliable byte positions.
+			// Never expose a partial document for editing.
+			doc = f.partial
+			if doc == nil || len(doc.source.nodes) == 0 {
+				continue
+			}
+
+			root := doc.source.xmlRoot()
+			if string(root.local(root.name())) != doc.format.XMLRoot {
+				continue
+			}
+		} else {
+			key := symbolKey{"file", src.Path}
+			index.defs[key] = []Location{{Path: src.Path, Span: Span{End: len(doc.source.data)}}}
+		}
+
+		if src.Kind == KindEnvironment {
+			for _, sym := range doc.Symbols() {
+				if sym.Binding.Domain == "territory" {
+					index.rows[src.Path] = append(index.rows[src.Path], sym)
+				}
+			}
+		}
+
+		if src.Kind == KindEconomyCore || src.Kind == KindGameplay || src.Kind == KindEnvironment {
 			slices.SortFunc(index.rows[src.Path], func(a, b Symbol) int {
 				return cmp.Compare(a.Span.Start, b.Span.Start)
 			})
