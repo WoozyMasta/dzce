@@ -8,138 +8,159 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"io"
+	"math/bits"
 )
 
-// areaFlagsWordLayout describes packed 32-bit slot layout used by CEProject map.
-type areaFlagsWordLayout struct {
-	bitsPerPixel    uint32 // bitsPerPixel is section element width in bits.
-	slotsPerWord    uint32 // slotsPerWord is number of elements packed into one uint32 word.
-	wordsPerRow     uint32 // wordsPerRow is packed word count per row.
-	width           uint32 // width is raster width in pixels.
-	height          uint32 // height is raster height in pixels.
-	mask            uint32 // mask keeps low `bitsPerPixel` bits.
-	sectionByteSize int    // sectionByteSize is encoded section size in bytes.
-}
-
-// newAreaFlagsWordLayout validates and prepares CEProject packed slot layout.
-func newAreaFlagsWordLayout(
-	width uint32,
-	height uint32,
-	bitsPerPixel uint32,
-) (areaFlagsWordLayout, error) {
-	layout := areaFlagsWordLayout{}
-	if bitsPerPixel == 0 {
-		// An empty dictionary has a marker but no packed words.
-		return layout, nil
+// sectionSize validates that rows fill whole words without padding.
+func sectionSize(width, height, depth uint32) (int, error) {
+	if depth == 0 {
+		return 0, nil
 	}
 
-	if bitsPerPixel > 32 {
-		return layout, fmt.Errorf("unsupported packed bit count: %d", bitsPerPixel)
+	if depth > 32 {
+		return 0, fmt.Errorf("unsupported packed bit count: %d", depth)
 	}
 
-	// CEProject stores section values in 32-bit words where pixel slots align by power-of-two bit widths.
-	if bitsPerPixel&(bitsPerPixel-1) != 0 {
-		return layout, fmt.Errorf("packed bit count must be power of two: %d", bitsPerPixel)
+	if depth&(depth-1) != 0 {
+		return 0, fmt.Errorf("packed bit count must be power of two: %d", depth)
 	}
 
-	if 32%bitsPerPixel != 0 {
-		return layout, fmt.Errorf("packed bit count must divide 32: %d", bitsPerPixel)
-	}
-
-	slotsPerWord := 32 / bitsPerPixel
-	if slotsPerWord == 0 {
-		return layout, fmt.Errorf("invalid slots per word for %d bits", bitsPerPixel)
-	}
-
-	if width%slotsPerWord != 0 {
-		return layout, fmt.Errorf(
-			"layer width %d must be divisible by slots per word %d",
-			width, slotsPerWord,
-		)
-	}
-
-	wordsPerRow := width / slotsPerWord
-	wordCount := uint64(wordsPerRow) * uint64(height)
-	maxInt := uint64(^uint(0) >> 1)
-
-	if wordCount > maxInt/4 {
-		return layout, errors.New("packed section size overflow")
-	}
-
-	byteSize64 := wordCount * 4
-	if byteSize64 > maxInt {
-		return layout, errors.New("packed section size overflow")
-	}
-
-	mask := ^uint32(0)
-	if bitsPerPixel < 32 {
-		mask = (uint32(1) << bitsPerPixel) - 1
-	}
-
-	layout.bitsPerPixel = bitsPerPixel
-	layout.slotsPerWord = slotsPerWord
-	layout.wordsPerRow = wordsPerRow
-	layout.width = width
-	layout.height = height
-	layout.mask = mask
-	layout.sectionByteSize = int(byteSize64)
-
-	return layout, nil
-}
-
-// read reads packed section value for one pixel coordinate.
-func (layout areaFlagsWordLayout) read(
-	section []byte,
-	x uint32,
-	y uint32,
-) (uint32, error) {
-	if x >= layout.width || y >= layout.height {
+	slots := 32 / depth
+	if width%slots != 0 {
 		return 0, fmt.Errorf(
-			"pixel coordinates out of bounds (%d,%d) in %dx%d",
-			x, y, layout.width, layout.height,
+			"layer width %d must be divisible by slots per word %d",
+			width, slots,
 		)
 	}
 
-	wordIndex := uint64(layout.wordsPerRow)*uint64(y) + uint64(x/layout.slotsPerWord)
-	byteOffset := wordIndex * 4
-
-	if byteOffset+4 > uint64(len(section)) {
-		return 0, io.ErrUnexpectedEOF
+	words := uint64(width/slots) * uint64(height)
+	if words > uint64(^uint(0)>>1)/4 {
+		return 0, errors.New("packed section size overflow")
 	}
 
-	word := binary.LittleEndian.Uint32(section[byteOffset : byteOffset+4])
-	shift := ((layout.slotsPerWord - (x % layout.slotsPerWord) - 1) * layout.bitsPerPixel) & 0x1f
-
-	return (word >> shift) & layout.mask, nil
+	return int(words * 4), nil
 }
 
-// write writes packed section value for one pixel coordinate.
-func (layout areaFlagsWordLayout) write(
-	section []byte,
-	x uint32,
-	y uint32,
-	value uint32,
-) error {
-	if x >= layout.width || y >= layout.height {
-		return fmt.Errorf(
-			"pixel coordinates out of bounds (%d,%d) in %dx%d",
-			x, y, layout.width, layout.height,
-		)
+// unpackSection scatters validated words into zeroed, LSB-first planes.
+// Eight pixels occupy exactly len(layers) bytes.
+// Use the scalar loop for sub-byte pixels and sections ending with an incomplete group.
+func unpackSection(data []byte, layers []Layer) {
+	if len(layers) >= 8 && len(data)%len(layers) == 0 {
+		unpackBytes(data, layers)
+
+		return
 	}
 
-	wordIndex := uint64(layout.wordsPerRow)*uint64(y) + uint64(x/layout.slotsPerWord)
-	byteOffset := wordIndex * 4
+	depth := len(layers)
+	mask := (uint32(1) << depth) - 1
 
-	if byteOffset+4 > uint64(len(section)) {
-		return io.ErrUnexpectedEOF
+	var pixel uint64
+
+	// Pixels occupy the most significant slots first in each little-endian word.
+	for offset := 0; offset < len(data); offset += 4 {
+		word := binary.LittleEndian.Uint32(data[offset:])
+
+		for shift := 32 - depth; shift >= 0; shift -= depth {
+			index := pixel / 8
+			flag := byte(1 << (pixel % 8))
+
+			for value := (word >> shift) & mask; value != 0; value &= value - 1 {
+				bit := bits.TrailingZeros32(value)
+				layers[bit].Bits[index] |= flag
+			}
+
+			pixel++
+		}
+	}
+}
+
+// packSection gathers validated planes into complete words in raster order.
+func packSection(data []byte, layers []Layer) {
+	if len(layers) >= 8 && len(data)%len(layers) == 0 {
+		packBytes(data, layers)
+
+		return
 	}
 
-	shift := ((layout.slotsPerWord - (x % layout.slotsPerWord) - 1) * layout.bitsPerPixel) & 0x1f
-	word := binary.LittleEndian.Uint32(section[byteOffset : byteOffset+4])
-	fieldMask := layout.mask << shift
-	word = (word &^ fieldMask) | ((value & layout.mask) << shift)
-	binary.LittleEndian.PutUint32(section[byteOffset:byteOffset+4], word)
+	var pixel uint64
 
-	return nil
+	for offset := 0; offset < len(data); offset += 4 {
+		var word uint32
+
+		for shift := 32 - len(layers); shift >= 0; shift -= len(layers) {
+			index, pos := pixel/8, pixel%8
+
+			var value uint32
+
+			for bit := range layers {
+				value |= uint32(layers[bit].Bits[index]>>pos&1) << bit
+			}
+
+			word |= value << shift
+			pixel++
+		}
+
+		binary.LittleEndian.PutUint32(data[offset:], word)
+	}
+}
+
+// unpackBytes converts eight whole-byte pixels at a time into plane bytes.
+func unpackBytes(data []byte, layers []Layer) {
+	stride := len(layers) / 8
+
+	// Reverse pixel slots within each little-endian word,
+	// keeping byte order inside each pixel.
+	// A word holds four, two or one pixel.
+	reverse := 4/stride - 1
+	for index := range layers[0].Bits {
+		for group := range stride {
+			var block uint64
+
+			for i := range 8 {
+				block |= uint64(data[(i^reverse)*stride+group]) << (8 * i)
+			}
+
+			block = transpose8(block)
+			for bit := range 8 {
+				layers[group*8+bit].Bits[index] = byte((block >> (8 * bit)) & 0xff)
+			}
+		}
+
+		data = data[len(layers):]
+	}
+}
+
+// packBytes converts eight plane bytes at a time back into pixel bytes.
+func packBytes(data []byte, layers []Layer) {
+	stride := len(layers) / 8
+	reverse := 4/stride - 1
+
+	for index := range layers[0].Bits {
+		for group := range stride {
+			var block uint64
+
+			for bit := range 8 {
+				block |= uint64(layers[group*8+bit].Bits[index]) << (8 * bit)
+			}
+
+			block = transpose8(block)
+			for i := range 8 {
+				data[(i^reverse)*stride+group] = byte((block >> (8 * i)) & 0xff)
+			}
+		}
+
+		data = data[len(layers):]
+	}
+}
+
+// transpose8 swaps rows and columns in an 8×8 bit matrix.
+// Each step exchanges off-diagonal blocks of size 1, 2 and 4 respectively.
+func transpose8(x uint64) uint64 {
+	t := (x ^ (x >> 7)) & 0x00aa00aa00aa00aa
+	x ^= t ^ (t << 7)
+	t = (x ^ (x >> 14)) & 0x0000cccc0000cccc
+	x ^= t ^ (t << 14)
+	t = (x ^ (x >> 28)) & 0x00000000f0f0f0f0
+
+	return x ^ t ^ (t << 28)
 }

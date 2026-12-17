@@ -81,6 +81,8 @@ and this project adheres to [Semantic Versioning][].
   Move runtime dispatch to `Kind.Decode` and `Kind.Encode`.
   Replace the public registry and reader/writer wrappers
   with catalog lookup and byte-oriented codecs.
+* Speed up `areaflags.map` decoding and encoding by processing eight pixels
+  at a time in aligned 8-, 16- and 32-bit sections.
 * Require Go 1.26 and use `schemadoc/constraints`
   for structural JSON diagnostics.
   Bind model fields once per JSON codec.

@@ -8,7 +8,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"math/bits"
+	"math"
 
 	"github.com/woozymasta/dzce/internal/bitplane"
 )
@@ -51,7 +51,7 @@ func Decode(data []byte) (*Map, error) {
 		return nil, fmt.Errorf("unsupported usage bit count: %d", header.UsageBits)
 	}
 
-	usageLayout, err := newAreaFlagsWordLayout(
+	usageSize, err := sectionSize(
 		header.LayerWidth, header.LayerHeight, header.UsageBits,
 	)
 	if err != nil {
@@ -59,14 +59,14 @@ func Decode(data []byte) (*Map, error) {
 	}
 
 	usageDataStart := areaFlagsFixedHeaderSize + areaFlagsSectionBitsSize
-	if usageLayout.sectionByteSize > len(data)-usageDataStart {
+	if usageSize > len(data)-usageDataStart {
 		return nil, fmt.Errorf(
 			"area flags payload too short for usage section: payload=%d need=%d",
-			len(data)-usageDataStart, usageLayout.sectionByteSize,
+			len(data)-usageDataStart, usageSize,
 		)
 	}
 
-	usageDataEnd := usageDataStart + usageLayout.sectionByteSize
+	usageDataEnd := usageDataStart + usageSize
 
 	usageData := data[usageDataStart:usageDataEnd]
 	valueBitsStart := usageDataEnd
@@ -87,21 +87,21 @@ func Decode(data []byte) (*Map, error) {
 
 	valueDataStart := valueBitsEnd
 
-	valueLayout, err := newAreaFlagsWordLayout(
+	valueSize, err := sectionSize(
 		header.LayerWidth, header.LayerHeight, valueBits,
 	)
 	if err != nil {
 		return nil, err
 	}
 
-	if valueLayout.sectionByteSize > len(data)-valueDataStart {
+	if valueSize > len(data)-valueDataStart {
 		return nil, fmt.Errorf(
 			"area flags payload too short for value section: payload=%d need=%d",
-			len(data)-valueDataStart, valueLayout.sectionByteSize,
+			len(data)-valueDataStart, valueSize,
 		)
 	}
 
-	valueDataEnd := valueDataStart + valueLayout.sectionByteSize
+	valueDataEnd := valueDataStart + valueSize
 
 	if valueDataEnd != len(data) {
 		return nil, fmt.Errorf(
@@ -124,60 +124,8 @@ func Decode(data []byte) (*Map, error) {
 		layers[index].Bits = make([]byte, layerByteSize)
 	}
 
-	if layerCount == 0 {
-		return &Map{Header: header, Layers: layers}, nil
-	}
-
-	for y := uint32(0); y < header.LayerHeight; y++ {
-		for x := uint32(0); x < header.LayerWidth; x++ {
-			if header.UsageBits != 0 {
-				usageValue, readErr := usageLayout.read(usageData, x, y)
-				if readErr != nil {
-					return nil, readErr
-				}
-
-				for usageValue != 0 {
-					bit := bits.TrailingZeros32(usageValue)
-					usageValue &= usageValue - 1
-
-					if bit >= int(header.UsageBits) {
-						continue
-					}
-
-					if setErr := bitplane.Set(
-						layers[bit].Bits, header.LayerWidth, x, y,
-					); setErr != nil {
-						return nil, setErr
-					}
-				}
-			}
-
-			if valueBits == 0 {
-				continue
-			}
-
-			valueValue, readErr := valueLayout.read(valueData, x, y)
-			if readErr != nil {
-				return nil, readErr
-			}
-
-			for valueValue != 0 {
-				bit := bits.TrailingZeros32(valueValue)
-				valueValue &= valueValue - 1
-
-				if bit >= int(valueBits) {
-					continue
-				}
-
-				layerIndex := int(header.UsageBits) + bit
-				if setErr := bitplane.Set(
-					layers[layerIndex].Bits, header.LayerWidth, x, y,
-				); setErr != nil {
-					return nil, setErr
-				}
-			}
-		}
-	}
+	unpackSection(usageData, layers[:header.UsageBits])
+	unpackSection(valueData, layers[header.UsageBits:])
 
 	file := &Map{
 		Header: header,
@@ -221,7 +169,7 @@ func Encode(value *Map) ([]byte, error) {
 		)
 	}
 
-	usageLayout, err := newAreaFlagsWordLayout(
+	usageSize, err := sectionSize(
 		value.Header.LayerWidth,
 		value.Header.LayerHeight,
 		value.Header.UsageBits,
@@ -230,28 +178,20 @@ func Encode(value *Map) ([]byte, error) {
 		return nil, err
 	}
 
-	valueLayout, err := newAreaFlagsWordLayout(
+	valueSize, err := sectionSize(
 		value.Header.LayerWidth, value.Header.LayerHeight, valueBits,
 	)
 	if err != nil {
 		return nil, err
 	}
 
-	usageSectionSize64 := uint64(usageLayout.wordsPerRow) *
-		uint64(value.Header.LayerHeight) * 4
-	valueSectionSize64 := uint64(valueLayout.wordsPerRow) *
-		uint64(value.Header.LayerHeight) * 4
+	const headerSize = areaFlagsFixedHeaderSize + 2*areaFlagsSectionBitsSize
 
-	totalSize64 := uint64(areaFlagsFixedHeaderSize+areaFlagsSectionBitsSize) +
-		usageSectionSize64 +
-		uint64(areaFlagsSectionBitsSize) +
-		valueSectionSize64
-	if totalSize64 > uint64(^uint(0)>>1) {
-		return nil, fmt.Errorf("encoded area flags size overflow: %d", totalSize64)
+	if usageSize > math.MaxInt-headerSize-valueSize {
+		return nil, errors.New("encoded area flags size overflow")
 	}
 
-	totalSize := int(totalSize64)
-	output := make([]byte, totalSize)
+	output := make([]byte, headerSize+usageSize+valueSize)
 
 	binary.LittleEndian.PutUint32(output[0:4], value.Header.LayerWidth)
 	binary.LittleEndian.PutUint32(output[4:8], value.Header.LayerHeight)
@@ -263,68 +203,15 @@ func Encode(value *Map) ([]byte, error) {
 	)
 
 	usageDataStart := areaFlagsFixedHeaderSize + areaFlagsSectionBitsSize
-	usageDataEnd := usageDataStart + usageLayout.sectionByteSize
+	usageDataEnd := usageDataStart + usageSize
 	usageData := output[usageDataStart:usageDataEnd]
 
 	valueBitsStart := usageDataEnd
 	valueBitsEnd := valueBitsStart + areaFlagsSectionBitsSize
 	binary.LittleEndian.PutUint32(output[valueBitsStart:valueBitsEnd], valueBits)
 
-	if len(value.Layers) == 0 {
-		return output, nil
-	}
-
-	valueData := output[valueBitsEnd:]
-
-	for y := uint32(0); y < value.Header.LayerHeight; y++ {
-		for x := uint32(0); x < value.Header.LayerWidth; x++ {
-			usageValue := uint32(0)
-
-			for bit := uint32(0); bit < value.Header.UsageBits; bit++ {
-				set, readErr := bitplane.Get(
-					value.Layers[bit].Bits, value.Header.LayerWidth, x, y,
-				)
-				if readErr != nil {
-					return nil, readErr
-				}
-
-				if set {
-					usageValue |= uint32(1) << bit
-				}
-			}
-
-			if value.Header.UsageBits != 0 {
-				if err := usageLayout.write(usageData, x, y, usageValue); err != nil {
-					return nil, err
-				}
-			}
-
-			if valueBits == 0 {
-				continue
-			}
-
-			valueValue := uint32(0)
-
-			for bit := range valueBits {
-				layerIndex := value.Header.UsageBits + bit
-
-				set, readErr := bitplane.Get(
-					value.Layers[layerIndex].Bits, value.Header.LayerWidth, x, y,
-				)
-				if readErr != nil {
-					return nil, readErr
-				}
-
-				if set {
-					valueValue |= uint32(1) << bit
-				}
-			}
-
-			if err := valueLayout.write(valueData, x, y, valueValue); err != nil {
-				return nil, err
-			}
-		}
-	}
+	packSection(usageData, value.Layers[:value.Header.UsageBits])
+	packSection(output[valueBitsEnd:], value.Layers[value.Header.UsageBits:])
 
 	return output, nil
 }

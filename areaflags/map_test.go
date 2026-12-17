@@ -5,6 +5,7 @@
 package areaflags
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"reflect"
@@ -152,5 +153,50 @@ func TestAreaFlagsDecodeEncodeInterleavedLayout(t *testing.T) {
 
 	if !reflect.DeepEqual(payload, encoded) {
 		t.Fatal("interleaved payload roundtrip mismatch")
+	}
+}
+
+// TestAreaFlagsWordOrder checks each plane against the on-disk slot order,
+// including sections that end partway through a plane byte.
+func TestAreaFlagsWordOrder(t *testing.T) {
+	t.Parallel()
+
+	for _, depth := range []int{1, 2, 4, 8, 16, 32} {
+		slots := 32 / depth
+
+		for _, words := range []int{3, 16} {
+			data := make([]byte, 4*words)
+			for i := range data {
+				data[i] = byte((i*73 + 19) & 0xff)
+			}
+
+			layers := make([]Layer, depth)
+			for bit := range layers {
+				layers[bit].Bits = make([]byte, (slots*words+7)/8)
+			}
+
+			unpackSection(data, layers)
+
+			for pixel := range slots * words {
+				word := binary.LittleEndian.Uint32(data[4*(pixel/slots):])
+				shift := (slots - 1 - pixel%slots) * depth
+
+				for bit, layer := range layers {
+					got := layer.Bits[pixel/8] >> (pixel % 8) & 1
+					want := word >> (shift + bit) & 1
+
+					if uint32(got) != want {
+						t.Fatalf("depth %d, pixel %d, bit %d: got %d, want %d", depth, pixel, bit, got, want)
+					}
+				}
+			}
+
+			encoded := make([]byte, len(data))
+			packSection(encoded, layers)
+
+			if !bytes.Equal(encoded, data) {
+				t.Fatalf("depth %d, words %d: got %x, want %x", depth, words, encoded, data)
+			}
+		}
 	}
 }
