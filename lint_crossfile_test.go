@@ -291,11 +291,7 @@ func TestEconomyCoreExactNames(t *testing.T) {
 func TestEconomyCoreOverrideSources(t *testing.T) {
 	t.Parallel()
 
-	dir, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-
+	dir := resolvedTempDir(t)
 	core := filepath.Join(dir, "core.xml")
 	writeTestFile(t, core, `<economycore><ce>
 		<file name="base.xml" type="types"/>
@@ -481,7 +477,7 @@ func TestStrictXMLTreeFailures(t *testing.T) {
 func TestMergedLimits(t *testing.T) {
 	t.Parallel()
 
-	dir := t.TempDir()
+	dir := resolvedTempDir(t)
 	core := filepath.Join(dir, "core.xml")
 	writeTestFile(t, core, `<economycore><ce>
   <file type="types" name="types.xml"/>
@@ -526,8 +522,8 @@ func TestMergedLimits(t *testing.T) {
 		}
 
 		ref := d.RelatedLocations[0]
-		if ref.Path != filepath.Join(dir, tc.other) || ref.Pointer != tc.otherPointer {
-			t.Fatal(ref)
+		if want := filepath.Join(dir, tc.other); ref.Path != want || ref.Pointer != tc.otherPointer {
+			t.Fatalf("related location = %q %q, want %q %q", ref.Path, ref.Pointer, want, tc.otherPointer)
 		}
 
 		checkTreeSpan(t, ref.Path, ref.Start, ref.End, tc.bound)
@@ -580,6 +576,18 @@ func checkTreeSpan(t *testing.T, path string, start, end lint.Position, want str
 		string(raw[start.Offset:end.Offset]) != want || (want == "" && end.Offset != len(raw)) {
 		t.Fatalf("expected %q in %s, got %+v to %+v", want, path, start, end)
 	}
+}
+
+// resolvedTempDir matches the loader's path after resolving symlinks and Windows casing.
+func resolvedTempDir(t *testing.T) string {
+	t.Helper()
+
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatalf("resolve temporary directory: %v", err)
+	}
+
+	return dir
 }
 
 // writeTestFile writes UTF-8 test fixture to target path.

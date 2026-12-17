@@ -154,12 +154,7 @@ func TestLoadMergedEconomyCoreRejectsIncludeEscape(t *testing.T) {
 
 // TestLoadMergedEconomyCoreIncludeOrderPriority checks that later overrides retain omitted fields.
 func TestLoadMergedEconomyCoreIncludeOrderPriority(t *testing.T) {
-	// Match the loader's resolved root even when the temp path uses different casing or symlinks.
-	root, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
-		t.Fatalf("resolve temporary directory: %v", err)
-	}
-
+	root := resolvedTempDir(t)
 	corePath := filepath.Join(root, "cfgeconomycore.xml")
 	firstPath := filepath.Join(root, "first_types.xml")
 	secondPath := filepath.Join(root, "second_types.xml")
