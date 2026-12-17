@@ -14,140 +14,78 @@ and this project adheres to [Semantic Versioning][].
 ### Removed
 -->
 
-## Unreleased
+## [0.4.0][] - 2026-12-17
 
 ### Added
 
-* Add mission snapshots with ordered baseline files, nested includes,
-  gameplay and territory dependencies and in-memory drafts.
-  Resolve definitions, references and merged field origins.
-  Validate active dictionary,
-  preset and territory references when their catalogs are available.
-* Complete unfinished JSON keys and values and track
-  only the open element path for XML completion.
-  Keep previously parsed identifiers available
-  for navigation when an XML draft has a syntax error.
-* Add `Document.PatchFile` to save edits atomically
-  and reject stale revisions before replacement.
-* Generate and replay XML overrides for the six standard include kinds.
-  Reject edits that the merge cannot reproduce.
-* Add opt-in strict JSON validation for unknown,
-  miscapitalized and repeated keys and explicit nulls in typed values.
-* Add opt-in strict XML validation for individual documents
-  and economy core trees, including unknown elements,
-  unknown attributes, unexpected text in containers,
-  repeated single elements and empty numbers.
-* Add an immutable `editor.Document` for XML and JSON with source spans,
-  validation, model projection and atomic edits by JSON Pointer.
-  Return byte edits for editors or a complete patched buffer.
-* Expose the format catalog
-  and generate native files from model JSON with `validate.Generate`.
-* Preserve `carDecayMultiplier` and `motorbikeDecayMultiplier`
-  in gameplay vehicle settings, including explicit zero values.
-* Test available mission files and seasonal overlays
-  from the official DayZ Central Economy repository
-  or a local directory with `make test-integration`.
-* Add `FieldSchema.NumericBounds` for exact numeric limits,
-  including signed 64-bit network IDs.
-  Refresh weather and underground trigger schemas.
-* Look up fields by JSON Pointer or source offset.
-  Expose completion candidates, duplicate spans and local CE symbols.
-  Support completion in unfinished XML start tags.
-* Preserve effect area ring, layer and modifier settings,
-  restricted area polygons and 2D safe positions.
-  Validate coordinate shapes and broadcast playback limits.
-* Recover editor metadata from matching CEProject template territories,
-  including empty territories and repeated zones.
-* Restore named active layers from `cfglimitsdefinition.xml` through
-  `ceproject.RestoreOptions.LimitsDefinitionPath` or `ceproject.BuildConfig`.
+* Edit XML and JSON by JSON Pointer with `editor.Document`
+  while preserving comments and formatting.
+  Return byte edits or a complete buffer,
+  or save atomically with `PatchFile`, which rejects stale revisions.
+* Look up fields by source offset, complete unfinished XML and JSON,
+  and navigate symbols even in partially parsed XML drafts.
+* Open mission snapshots with nested includes and unsaved drafts.
+  Find definitions and references, trace merged fields to their sources
+  and generate verified XML overrides for the six standard include kinds.
+* Add opt-in strict XML and JSON checks for unknown
+  and duplicate fields, empty XML numbers
+  and explicit JSON nulls in typed fields.
+* Generate native files from schema-checked JSON with `validate.Generate`.
+  Read exact numeric limits with `schemas.FieldSchema.NumericBounds`.
+* Restore named layers `cfglimitsdefinition.xml` without a CEProject template.
+  Recover territory metadata when a matching template is available.
+* Support car and motorbike decay multipliers, effect area rings,
+  layers and modifiers, restricted area polygons and 2D safe positions.
 
 ### Changed
 
+* **Breaking** Require Go 1.26.
 * **Breaking**
-  Split typed codecs, binary maps, image codecs,
-  CEProject conversion and mission loading into separate packages.
-  Move source editing to `editor` so the root codecs
-  no longer depend on embedded schemas or source indexes.
-  Use `model` and `areaflags` without third-party dependencies.
-  Keep the original schema IDs and embedded JSON files.
+  Move CE types to `model`, binary maps to `areaflags`,
+  image codecs to `areaflags/mask` and CE Editor conversion to `ceproject`.
+  Replace per-format codecs and reader/writer with `Decode[T]` and `Encode`.
+  Use the format catalog and `Kind.Decode`, `Kind.Encode` for runtime dispatch.
 * **Breaking**
-  Serialize `project.MergeSource` as `kind` and `path`.
-  Reuse one revision per path and reject conflicting kind declarations.
+  Move file validation to `validate` and mission loading,
+  merging and cross-file checks to `project`.
+  Both packages return `diagnostic.Finding`
+  with numeric codes and source ranges. Use `lint` for lintkit integration.
 * **Breaking**
-  Separate single-file checks in `validate` from cross-file checks in `project`.
-  Both report `diagnostic.Finding` with numeric codes and field pointers.
-  Only the optional `lint` adapter imports lintkit.
-* **Breaking** Replace per-format text codecs with `Decode[T]` and `Encode`.
-  Move runtime dispatch to `Kind.Decode` and `Kind.Encode`.
-  Replace the public registry and reader/writer wrappers
-  with catalog lookup and byte-oriented codecs.
-* Speed up `areaflags.map` decoding and encoding by processing eight pixels
-  at a time in aligned 8-, 16- and 32-bit sections.
-* Require Go 1.26 and use `schemadoc/constraints`
-  for structural JSON diagnostics.
-  Bind model fields once per JSON codec.
-  Preserve CE-specific checks, codes and source locations.
-* Report single-file XML and JSON findings in source order with byte ranges.
-  Point XML findings at attribute values, element text or misspelled names.
-  Preserve original offsets in XML files with a leading UTF-8 BOM.
-  Include indexed property paths in JSON constraint messages.
+  Serialize `project.MergeSource` with `kind` and `path`
+  instead of `Kind` and `Path`.
+* **Breaking**
+  Omit XML root metadata from model JSON and schemas.
+  Remove YAML tags from CE models, analysis results and schema types.
+* **Breaking**
+  Encode weather toggles as JSON integers while accepting legacy strings input.
+  Use integers for effect area spacing, offsets and timing.
 * Match CE Editor section depths, including empty usage and value sections.
   Write signed XML masks and accept legacy unsigned masks.
-* Return an error for a missing explicit restore template
-  instead of silently generating a synthetic project.
-* Preserve source overlay pixels during in-place restore and reject
-  inconsistent template dimensions, section depths and layer masks.
-* Correct field descriptions and document verified gameplay defaults.
-  Allow fractional sandstorm chance multipliers.
-* Model effect area spacing, offsets and timing
-  as integers to match the script input format.
+* Speed up `areaflags.map` decoding
+  and encoding for 8-, 16- and 32-bit sections.
 
 ### Fixed
 
-* Report conflicting type and event limits inherited
-  across includes with locations for both fields.
-  Keep independent checks and merged views available when another input fails.
-* Preserve external lock and sandstorm settings in gameplay overlays.
-* Reject additional XML roots and text outside the root
-  when decoding files and loading economy includes.
-* Report both conflicting edit paths for grouped XML insertions.
-  Reject unpaired UTF-16 surrogates in JSON records before XML encoding.
-* Discard all changes from a conflicting globals include
-  and preserve omitted weather switches in relaxed merges.
-  Index type overrides by exact name while preserving first-match behavior.
-* Report malformed numeric economy core defaults
-  and ignore empty broadcast times from superseded JSON schedules.
-* Reject CEProject templates that would lose active map flags on restore.
-  Resolve mixed-case TGA extensions
-  and reject ambiguous masks and conflicting output names.
-* Replace CEProject outputs atomically per file
-  and share blank masks only when their dimensions match.
-  Saving a previously shared mask leaves other layers intact.
-* Report economycore include failures once and continue checking siblings.
-  Point missing files and cycles at the include declaration.
-  Locate unresolved references in the XML that supplied the merged field.
-  Check secondary event references even when no types file is included.
-* Match class and event names exactly in merge and lint checks.
-  Report type overrides in stable name order with source ranges
-  for both the winning and earlier definitions.
-* Validate XML field casing in context and reject duplicate attributes
-  and multiple roots even in unrecognized XML documents.
-* Report missing or blank XML identifiers in class roots, named references,
-  flag aliases, event and spawn groups, event children and map includes.
-* Warn about invalid HHMM times in bunker broadcast schedules.
-  Allow omitted endpoints and windows that cross midnight.
-* Encode weather toggles as JSON integers and accept
-  both numeric values and legacy strings when decoding.
-* Check damage bounds on nested spawnable and random preset items.
-  Count unit weights toward the group total without treating them as evidence
-  of mixed probability and percentage scales.
+* Reject economy core includes that escape the mission root.
+  Locate missing files and cycles at the include declaration
+  and continue checking independent files.
+* Match class and event names exactly.
+  Report conflicting limits across includes with both source locations
+  and trace unresolved references to the file that supplied the value.
+* Discard conflicting globals includes in full.
+  Preserve omitted weather switches and gameplay lock
+  and sandstorm settings when merging overlays.
+* Reject multiple XML roots and text outside the root.
+  Report duplicate attributes, incorrect casing and missing/blank identifiers.
+* Check nested spawnable and preset damage bounds, unit chance weights,
+  bunker broadcast times and coordinate shapes.
+  Allow fractional sandstorm chance multipliers.
+* Fail if a specified CEProject template is missing or incompatible.
+  Reject ambiguous mask paths and preserve overlay pixels
+  and shared blank masks during export.
+  Replace each output file atomically.
 
-### Removed
-
-* Omit XML root metadata from JSON payloads and schemas.
-  XML files keep their original root elements.
-* Removed duplicate YAML tags from CE models,
-  analysis results, and schema types.
+[0.4.0]: https://github.com/WoozyMasta/dzce/compare/v0.3.0...v0.4.0
 
 ## [0.3.0][] - 2026-10-22
 
