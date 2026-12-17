@@ -12,8 +12,9 @@ import (
 	"testing"
 
 	"github.com/woozymasta/dzce"
+	"github.com/woozymasta/dzce/diagnostic"
 	"github.com/woozymasta/dzce/schemas"
-	"github.com/woozymasta/lintkit/lint"
+	"github.com/woozymasta/dzce/validate"
 )
 
 // TestJSONValidationBoundaries compares the embedded constraints with the CE
@@ -63,18 +64,18 @@ func checkJSONBoundaries(t *testing.T, kind dzce.Kind, path string, node *schema
 	t.Helper()
 
 	count := 0
-	check := func(keyword string, valid, invalid any, code lint.Code) {
+	check := func(keyword string, valid, invalid any, code diagnostic.Code) {
 		count++
 
 		t.Run(path+"/"+keyword, func(t *testing.T) {
 			checkJSONValue(t, kind, path, valid, "")
-			checkJSONValue(t, kind, path, invalid, lint.ApplyCodePrefix("DZCE", code))
+			checkJSONValue(t, kind, path, invalid, diagnostic.Token(code))
 		})
 	}
 
-	rangeCode := dzce.CodeValidateNumericRange
+	rangeCode := diagnostic.ValidateNumericRange
 	if node.Type == "integer" {
-		rangeCode = dzce.CodeValidateInvalidIntRange
+		rangeCode = diagnostic.ValidateInvalidIntRange
 	}
 
 	if kind == dzce.KindUndergroundTriggers && path == "$.Triggers[].ParentNetworkId[]" {
@@ -104,28 +105,28 @@ func checkJSONBoundaries(t *testing.T, kind dzce.Kind, path string, node *schema
 				unknown++
 			}
 
-			checkJSONValue(t, kind, path, unknown, lint.ApplyCodePrefix("DZCE", dzce.CodeValidateUnknownEnum))
+			checkJSONValue(t, kind, path, unknown, diagnostic.Token(diagnostic.ValidateUnknownEnum))
 		})
 	}
 
 	if lower := node.MinLength; lower != nil && *lower > 0 {
 		value := boundaryString(*lower)
-		check("minLength", value, value[1:], dzce.CodeValidateInvalidLength)
+		check("minLength", value, value[1:], diagnostic.ValidateInvalidLength)
 	}
 
 	if upper := node.MaxLength; upper != nil {
 		value := boundaryString(*upper)
-		check("maxLength", value, value+"0", dzce.CodeValidateInvalidLength)
+		check("maxLength", value, value+"0", diagnostic.ValidateInvalidLength)
 	}
 
 	if lower := node.MinItems; lower != nil && *lower > 0 {
 		value := boundaryArray(node, *lower)
-		check("minItems", value, value[1:], dzce.CodeValidateInvalidLength)
+		check("minItems", value, value[1:], diagnostic.ValidateInvalidLength)
 	}
 
 	if upper := node.MaxItems; upper != nil {
 		value := boundaryArray(node, *upper+1)
-		check("maxItems", value[:*upper], value, dzce.CodeValidateInvalidLength)
+		check("maxItems", value[:*upper], value, diagnostic.ValidateInvalidLength)
 	}
 
 	return count
@@ -150,7 +151,7 @@ func checkNetworkIDBounds(t *testing.T, kind dzce.Kind, path string, node *schem
 	} {
 		t.Run(path+"/"+test.keyword, func(t *testing.T) {
 			checkJSONValue(t, kind, path, test.valid, "")
-			checkJSONValue(t, kind, path, test.overflow, lint.ApplyCodePrefix("DZCE", dzce.CodeParseInvalidJSON))
+			checkJSONValue(t, kind, path, test.overflow, diagnostic.Token(diagnostic.ParseInvalidJSON))
 		})
 	}
 }
@@ -188,11 +189,11 @@ func checkJSONValue(t *testing.T, kind dzce.Kind, path string, value any, want s
 		t.Fatal(err)
 	}
 
-	result := dzce.Default.Validate(kind, "probe.json", data)
-	status, errorCount, severity := dzce.AnalysisStatusOK, 0, lint.SeverityWarning
+	result := validate.Default.Bytes(kind, "probe.json", data)
+	status, errorCount, severity := validate.OK, 0, diagnostic.Warning
 
-	if want == lint.ApplyCodePrefix("DZCE", dzce.CodeParseInvalidJSON) {
-		status, errorCount, severity = dzce.AnalysisStatusInvalid, 1, lint.SeverityError
+	if want == diagnostic.Token(diagnostic.ParseInvalidJSON) {
+		status, errorCount, severity = validate.Invalid, 1, diagnostic.Error
 	}
 
 	if result.Status != status || result.ErrorCount != errorCount {
@@ -208,7 +209,7 @@ func checkJSONValue(t *testing.T, kind dzce.Kind, path string, value any, want s
 		return
 	}
 
-	if len(findings) != 1 || lint.ApplyCodePrefix("DZCE", findings[0].Code) != want ||
+	if len(findings) != 1 || diagnostic.Token(findings[0].Code) != want ||
 		findings[0].Severity != severity {
 		t.Fatalf("%s %s: want one %s finding, got %+v", path, data, want, findings)
 	}

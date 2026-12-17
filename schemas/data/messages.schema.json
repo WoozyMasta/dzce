@@ -44,7 +44,7 @@
     },
     "MessagesFile": {
       "additionalProperties": false,
-      "description": "MessagesFile is the root of `db/messages.xml`.",
+      "description": "MessagesFile schedules server announcements and defines their text.",
       "properties": {
         "message": {
           "description": "Messages list the announcements and their delivery schedules.",

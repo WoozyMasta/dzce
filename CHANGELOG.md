@@ -37,10 +37,11 @@ and this project adheres to [Semantic Versioning][].
   and economy core trees, including unknown elements,
   unknown attributes, unexpected text in containers,
   repeated single elements and empty numbers.
-* Add an immutable XML and JSON document with source spans,
+* Add an immutable `editor.Document` for XML and JSON with source spans,
   validation, model projection and atomic edits by JSON Pointer.
   Return byte edits for editors or a complete patched buffer.
-* Expose the format catalog and generate native files from model JSON.
+* Expose the format catalog
+  and generate native files from model JSON with `validate.Generate`.
 * Preserve `carDecayMultiplier` and `motorbikeDecayMultiplier`
   in gameplay vehicle settings, including explicit zero values.
 * Test available mission files and seasonal overlays
@@ -58,18 +59,24 @@ and this project adheres to [Semantic Versioning][].
 * Recover editor metadata from matching CEProject template territories,
   including empty territories and repeated zones.
 * Restore named active layers from `cfglimitsdefinition.xml` through
-  `CERestoreOptions.LimitsDefinitionPath`
-  or `BuildCEProjectConfigFromAreaFlags`.
+  `ceproject.RestoreOptions.LimitsDefinitionPath` or `ceproject.BuildConfig`.
 
 ### Changed
 
-* **Breaking** Serialize `MergeSource` as `kind` and `path`.
+* **Breaking**
+  Split typed codecs, binary maps, image codecs,
+  CEProject conversion and mission loading into separate packages.
+  Move source editing to `editor` so the root codecs
+  no longer depend on embedded schemas or source indexes.
+  Use `model` and `areaflags` without third-party dependencies.
+  Keep the original schema IDs and embedded JSON files.
+* **Breaking**
+  Serialize `project.MergeSource` as `kind` and `path`.
   Reuse one revision per path and reject conflicting kind declarations.
-* **Breaking** Replace validation functions and options with
-  `ValidationMode.Validate`, `ValidateFile` and `ValidateEconomyCore`.
-  Pass `KindUnknown` for detection. Use `Document.Validate` for indexed input.
-  Diagnostics now use `Finding` with numeric rule codes and field pointers.
-  Use `NewLintProvider` for lintkit conversion.
+* **Breaking**
+  Separate single-file checks in `validate` from cross-file checks in `project`.
+  Both report `diagnostic.Finding` with numeric codes and field pointers.
+  Only the optional `lint` adapter imports lintkit.
 * **Breaking** Replace per-format text codecs with `Decode[T]` and `Encode`.
   Move runtime dispatch to `Kind.Decode` and `Kind.Encode`.
   Replace the public registry and reader/writer wrappers

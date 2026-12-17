@@ -9,78 +9,81 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+
+	"github.com/woozymasta/dzce/areaflags"
+	"github.com/woozymasta/dzce/model"
 )
 
 // catalog is the single list of supported file models, in display order.
 var catalog = []*codec{
-	xmlCodec[TypesFile](
+	xmlCodec[model.TypesFile](
 		KindTypes, "types", "db/types.xml", "types"),
-	xmlCodec[EventsFile](
+	xmlCodec[model.EventsFile](
 		KindEvents, "events", "db/events.xml", "events"),
-	xmlCodec[EconomyFile](
+	xmlCodec[model.EconomyFile](
 		KindEconomy, "economy", "db/economy.xml", "economy"),
-	xmlCodec[GlobalsFile](
+	xmlCodec[model.GlobalsFile](
 		KindGlobals, "globals", "db/globals.xml", "globals"),
-	xmlCodec[MessagesFile](
+	xmlCodec[model.MessagesFile](
 		KindMessages, "messages", "db/messages.xml", "messages"),
-	xmlCodec[SpawnableTypesFile](
+	xmlCodec[model.SpawnableTypesFile](
 		KindSpawnableTypes, "spawnable-types", "cfgspawnabletypes.xml", "spawnabletypes"),
-	xmlCodec[RandomPresetsFile](
+	xmlCodec[model.RandomPresetsFile](
 		KindRandomPresets, "random-presets", "cfgrandompresets.xml", ""),
-	xmlCodec[EconomyCoreFile](
+	xmlCodec[model.EconomyCoreFile](
 		KindEconomyCore, "economy-core", "cfgeconomycore.xml", "economycore"),
-	xmlCodec[EnvironmentFile](
+	xmlCodec[model.EnvironmentFile](
 		KindEnvironment, "environment", "cfgenvironment.xml", ""),
-	xmlCodec[EventSpawnsFile](
+	xmlCodec[model.EventSpawnsFile](
 		KindEventSpawns, "event-spawns", "cfgeventspawns.xml", ""),
-	xmlCodec[EventGroupsFile](
+	xmlCodec[model.EventGroupsFile](
 		KindEventGroups, "event-groups", "cfgeventgroups.xml", ""),
-	xmlCodec[PlayerSpawnPointsFile](
+	xmlCodec[model.PlayerSpawnPointsFile](
 		KindPlayerSpawnPoints, "player-spawn-points", "cfgplayerspawnpoints.xml", ""),
-	xmlCodec[WeatherFile](
+	xmlCodec[model.WeatherFile](
 		KindWeather, "weather", "cfgweather.xml", ""),
-	xmlCodec[LimitsDefinitionFile](
+	xmlCodec[model.LimitsDefinitionFile](
 		KindLimitsDefinition, "limits-definition", "cfglimitsdefinition.xml", ""),
-	xmlCodec[LimitsDefinitionUserFile](
+	xmlCodec[model.LimitsDefinitionUserFile](
 		KindLimitsDefinitionUser, "limits-definition-user", "cfglimitsdefinitionuser.xml", ""),
-	xmlCodec[IgnoreListFile](
+	xmlCodec[model.IgnoreListFile](
 		KindIgnoreList, "ignore-list", "cfgignorelist.xml", ""),
-	xmlCodec[TerritoryFile](
+	xmlCodec[model.TerritoryFile](
 		KindTerritories, "territory", "env/*_territories.xml", ""),
-	xmlCodec[MapGroupProtoFile](
+	xmlCodec[model.MapGroupProtoFile](
 		KindMapGroupProto, "map-group-proto", "mapgroupproto.xml", ""),
-	xmlCodec[MapClusterProtoFile](
+	xmlCodec[model.MapClusterProtoFile](
 		KindMapClusterProto, "map-cluster-proto", "mapclusterproto.xml", ""),
-	xmlCodec[MapGroupPosFile](
+	xmlCodec[model.MapGroupPosFile](
 		KindMapGroupPos, "map-group-pos", "mapgrouppos.xml", ""),
-	xmlCodec[MapGroupDirtFile](
+	xmlCodec[model.MapGroupDirtFile](
 		KindMapGroupDirt, "map-group-dirt", "mapgroupdirt.xml", ""),
-	xmlCodec[MapGroupClusterFile](
+	xmlCodec[model.MapGroupClusterFile](
 		KindMapGroupCluster, "map-group-cluster", "mapgroupcluster*.xml", ""),
-	xmlCodec[CEProjectConfigFile](
+	xmlCodec[model.CEProjectConfigFile](
 		KindCEProjectConfig, "ce-project-config", "", ""),
 
-	jsonCodec[UndergroundTriggersFile](
+	jsonCodec[model.UndergroundTriggersFile](
 		KindUndergroundTriggers, "underground-triggers", "cfgundergroundtriggers.json"),
-	jsonCodec[EffectAreaFile](
+	jsonCodec[model.EffectAreaFile](
 		KindEffectArea, "effect-area", "cfgeffectarea.json"),
-	jsonCodec[GameplayFile](
+	jsonCodec[model.GameplayFile](
 		KindGameplay, "gameplay", "cfggameplay.json"),
-	jsonCodec[BunkerBroadcastFile](
+	jsonCodec[model.BunkerBroadcastFile](
 		KindBunkerBroadcast, "bunker-broadcast", "cfgbunkerbroadcast.json"),
-	jsonCodec[ExternalLocksFile](
+	jsonCodec[model.ExternalLocksFile](
 		KindExternalLocks, "external-locks", "cfgexternallocks.json"),
-	jsonCodec[GameplayGearPresetsFile](
+	jsonCodec[model.GameplayGearPresetsFile](
 		KindGameplayGearPresets, "gameplay-gear-presets", ""),
-	jsonCodec[ObjectSpawnerFile](
+	jsonCodec[model.ObjectSpawnerFile](
 		KindObjectSpawner, "object-spawner", ""),
-	jsonCodec[PlayerRestrictedAreaFile](
+	jsonCodec[model.PlayerRestrictedAreaFile](
 		KindPlayerRestrictedArea, "player-restricted-area", ""),
 
 	fileCodec(
 		Format{Kind: KindAreaFlagsMap, Encoding: "binary", Path: "areaflags.map"},
-		DecodeAreaFlagsMap,
-		EncodeAreaFlagsMap,
+		areaflags.Decode,
+		areaflags.Encode,
 	),
 }
 
@@ -96,6 +99,9 @@ var (
 
 // Format describes one native file and its JSON model.
 type Format struct {
+	// Model is the non-pointer Go type used for native decoding.
+	Model reflect.Type `json:"-"`
+
 	// Kind is the canonical file identifier.
 	Kind Kind `json:"kind"`
 
@@ -117,9 +123,6 @@ type Format struct {
 
 // codec binds metadata and both directions of conversion to the same root model.
 type codec struct {
-	model  reflect.Type              // model is the non-pointer Go type.
-	xml    *xmlElement               // xml maps XML names to model fields for XML documents.
-	schema func() *jsonCheck         // schema lazily loads the model's embedded constraints.
 	decode func([]byte) (any, error) // decode creates a fresh model pointer.
 	encode func(any) ([]byte, error) // encode accepts either a model or its pointer.
 	Format                           // Format is copied on public lookup.
@@ -129,7 +132,7 @@ type codec struct {
 func init() {
 	for _, c := range catalog {
 		formats[c.Kind] = c
-		modelKinds[c.model] = c.Kind
+		modelKinds[c.Model] = c.Kind
 		alias := strings.ReplaceAll(c.Schema, "-", "")
 
 		switch c.Kind {
@@ -188,21 +191,19 @@ func (k Kind) Format() (Format, bool) {
 	return c.Format, true
 }
 
-// xmlCodec derives the root and field metadata from the native XML model.
+// xmlCodec derives the root name from the native XML model.
 func xmlCodec[T any](kind Kind, name, path, include string) *codec {
 	typ := reflect.TypeFor[T]()
 	field, _ := typ.FieldByName("XMLName")
-	c := fileCodec(Format{
+
+	return fileCodec(Format{
 		Kind:        kind,
 		Encoding:    "xml",
 		Schema:      name,
 		Path:        path,
 		XMLRoot:     field.Tag.Get("xml"),
 		IncludeType: include,
-	}, decodeXML[T], encodeXML[T])
-	c.xml = describeXML(typ, make(map[reflect.Type]*xmlElement))
-
-	return c
+	}, model.DecodeXML[T], model.EncodeXML[T])
 }
 
 // jsonCodec binds a native JSON file to its schema.
@@ -212,15 +213,13 @@ func jsonCodec[T any](kind Kind, name, path string) *codec {
 		Encoding: "json",
 		Schema:   name,
 		Path:     path,
-	}, decodeJSON[T], encodeJSON[T])
+	}, model.DecodeJSON[T], model.EncodeJSON[T])
 }
 
 // fileCodec confines dynamic type conversion to catalog dispatch.
 func fileCodec[T any](info Format, decode func([]byte) (*T, error), encode func(*T) ([]byte, error)) *codec {
-	c := &codec{Format: info, model: reflect.TypeFor[T]()}
-	if info.Schema != "" {
-		c.schema = jsonSchema[T](info.Schema)
-	}
+	info.Model = reflect.TypeFor[T]()
+	c := &codec{Format: info}
 
 	c.decode = func(data []byte) (any, error) {
 		value, err := decode(data)
@@ -231,9 +230,15 @@ func fileCodec[T any](info Format, decode func([]byte) (*T, error), encode func(
 		return value, nil
 	}
 	c.encode = func(value any) ([]byte, error) {
-		target, ok := castValue[T](value)
-		if !ok || target == nil {
-			return nil, fmt.Errorf("%w for %s", ErrUnsupportedValue, info.Kind)
+		target, ok := value.(*T)
+		if !ok {
+			if direct, valid := value.(T); valid {
+				target = &direct
+			}
+		}
+
+		if target == nil {
+			return nil, fmt.Errorf("%w for %s", model.ErrUnsupportedValue, info.Kind)
 		}
 
 		data, err := encode(target)

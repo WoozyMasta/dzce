@@ -20,7 +20,8 @@ Mission file: `cfgeventgroups.xml`.
 
 ## EventGroupsFile
 
-EventGroupsFile is the root of `cfgeventgroups.xml`.
+EventGroupsFile defines reusable groups of objects placed together at event
+spawn positions.
 
 | Attribute | Value |
 | --- | --- |

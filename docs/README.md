@@ -31,6 +31,8 @@ and the validator also checks that each polygon has at least three vertices.
 
 ### Schemas
 
+<!-- BEGIN schema references (make schema-gen) -->
+
 * [db/types.xml](schemas/types.md) -
   [JSON Schema](../schemas/data/types.schema.json)
 * [db/events.xml](schemas/events.md) -
@@ -93,3 +95,5 @@ and the validator also checks that each polygon has at least three vertices.
   [JSON Schema](../schemas/data/object-spawner.schema.json)
 * [Player restricted area JSON](schemas/player-restricted-area.md) -
   [JSON Schema](../schemas/data/player-restricted-area.schema.json)
+
+<!-- END schema references -->

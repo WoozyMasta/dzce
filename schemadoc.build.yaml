@@ -3,12 +3,13 @@ defaults:
   mod2schema:
     module: .
     comments: plain
-    package: github.com/woozymasta/dzce
+    package: github.com/woozymasta/dzce/model
   schema2doc:
     template: table
 ---
 schema: schemas/data/types.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/types-file
   type: TypesFile
 schema2doc:
   title: db/types.xml schema reference
@@ -17,6 +18,7 @@ schema2doc:
 ---
 schema: schemas/data/events.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/events-file
   type: EventsFile
 schema2doc:
   title: db/events.xml schema reference
@@ -25,6 +27,7 @@ schema2doc:
 ---
 schema: schemas/data/economy.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/economy-file
   type: EconomyFile
 schema2doc:
   title: db/economy.xml schema reference
@@ -33,6 +36,7 @@ schema2doc:
 ---
 schema: schemas/data/globals.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/globals-file
   type: GlobalsFile
 schema2doc:
   title: db/globals.xml schema reference
@@ -41,6 +45,7 @@ schema2doc:
 ---
 schema: schemas/data/messages.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/messages-file
   type: MessagesFile
 schema2doc:
   title: db/messages.xml schema reference
@@ -49,6 +54,7 @@ schema2doc:
 ---
 schema: schemas/data/spawnable-types.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/spawnable-types-file
   type: SpawnableTypesFile
 schema2doc:
   title: cfgspawnabletypes.xml schema reference
@@ -57,6 +63,7 @@ schema2doc:
 ---
 schema: schemas/data/random-presets.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/random-presets-file
   type: RandomPresetsFile
 schema2doc:
   title: cfgrandompresets.xml schema reference
@@ -65,6 +72,7 @@ schema2doc:
 ---
 schema: schemas/data/economy-core.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/economy-core-file
   type: EconomyCoreFile
 schema2doc:
   title: cfgeconomycore.xml schema reference
@@ -73,6 +81,7 @@ schema2doc:
 ---
 schema: schemas/data/environment.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/environment-file
   type: EnvironmentFile
 schema2doc:
   title: cfgenvironment.xml schema reference
@@ -81,6 +90,7 @@ schema2doc:
 ---
 schema: schemas/data/event-spawns.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/event-spawns-file
   type: EventSpawnsFile
 schema2doc:
   title: cfgeventspawns.xml schema reference
@@ -89,6 +99,7 @@ schema2doc:
 ---
 schema: schemas/data/event-groups.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/event-groups-file
   type: EventGroupsFile
 schema2doc:
   title: cfgeventgroups.xml schema reference
@@ -97,6 +108,7 @@ schema2doc:
 ---
 schema: schemas/data/player-spawn-points.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/player-spawn-points-file
   type: PlayerSpawnPointsFile
 schema2doc:
   title: cfgplayerspawnpoints.xml schema reference
@@ -105,6 +117,7 @@ schema2doc:
 ---
 schema: schemas/data/weather.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/weather-file
   type: WeatherFile
 schema2doc:
   title: cfgweather.xml schema reference
@@ -113,6 +126,7 @@ schema2doc:
 ---
 schema: schemas/data/limits-definition.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/limits-definition-file
   type: LimitsDefinitionFile
 schema2doc:
   title: cfglimitsdefinition.xml schema reference
@@ -121,6 +135,7 @@ schema2doc:
 ---
 schema: schemas/data/limits-definition-user.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/limits-definition-user-file
   type: LimitsDefinitionUserFile
 schema2doc:
   title: cfglimitsdefinitionuser.xml schema reference
@@ -129,6 +144,7 @@ schema2doc:
 ---
 schema: schemas/data/ignore-list.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/ignore-list-file
   type: IgnoreListFile
 schema2doc:
   title: cfgignorelist.xml schema reference
@@ -137,6 +153,7 @@ schema2doc:
 ---
 schema: schemas/data/territory.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/territory-file
   type: TerritoryFile
 schema2doc:
   title: env/*_territories.xml schema reference
@@ -145,6 +162,7 @@ schema2doc:
 ---
 schema: schemas/data/map-group-proto.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/map-group-proto-file
   type: MapGroupProtoFile
 schema2doc:
   title: mapgroupproto.xml schema reference
@@ -153,6 +171,7 @@ schema2doc:
 ---
 schema: schemas/data/map-cluster-proto.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/map-cluster-proto-file
   type: MapClusterProtoFile
 schema2doc:
   title: mapclusterproto.xml schema reference
@@ -161,6 +180,7 @@ schema2doc:
 ---
 schema: schemas/data/map-group-pos.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/map-group-pos-file
   type: MapGroupPosFile
 schema2doc:
   title: mapgrouppos.xml schema reference
@@ -169,6 +189,7 @@ schema2doc:
 ---
 schema: schemas/data/map-group-dirt.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/map-group-dirt-file
   type: MapGroupDirtFile
 schema2doc:
   title: mapgroupdirt.xml schema reference
@@ -177,6 +198,7 @@ schema2doc:
 ---
 schema: schemas/data/map-group-cluster.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/map-group-cluster-file
   type: MapGroupClusterFile
 schema2doc:
   title: mapgroupcluster*.xml schema reference
@@ -185,6 +207,7 @@ schema2doc:
 ---
 schema: schemas/data/ce-project-config.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/ce-project-config-file
   type: CEProjectConfigFile
 schema2doc:
   title: CEProject mapname.xml schema reference
@@ -193,6 +216,7 @@ schema2doc:
 ---
 schema: schemas/data/underground-triggers.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/underground-triggers-file
   type: UndergroundTriggersFile
 schema2doc:
   title: cfgundergroundtriggers.json schema reference
@@ -201,6 +225,7 @@ schema2doc:
 ---
 schema: schemas/data/effect-area.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/effect-area-file
   type: EffectAreaFile
 schema2doc:
   title: cfgeffectarea.json schema reference
@@ -209,6 +234,7 @@ schema2doc:
 ---
 schema: schemas/data/gameplay.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/gameplay-file
   type: GameplayFile
 schema2doc:
   title: cfggameplay.json schema reference
@@ -217,6 +243,7 @@ schema2doc:
 ---
 schema: schemas/data/bunker-broadcast.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/bunker-broadcast-file
   type: BunkerBroadcastFile
 schema2doc:
   title: cfgbunkerbroadcast.json schema reference
@@ -225,6 +252,7 @@ schema2doc:
 ---
 schema: schemas/data/external-locks.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/external-locks-file
   type: ExternalLocksFile
 schema2doc:
   title: cfgexternallocks.json schema reference
@@ -233,6 +261,7 @@ schema2doc:
 ---
 schema: schemas/data/gameplay-gear-presets.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/gameplay-gear-presets-file
   type: GameplayGearPresetsFile
 schema2doc:
   title: Gameplay gear preset JSON schema reference
@@ -241,6 +270,7 @@ schema2doc:
 ---
 schema: schemas/data/object-spawner.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/object-spawner-file
   type: ObjectSpawnerFile
 schema2doc:
   title: Object spawner JSON schema reference
@@ -249,6 +279,7 @@ schema2doc:
 ---
 schema: schemas/data/player-restricted-area.schema.json
 mod2schema:
+  root_id: https://github.com/woozymasta/dzce/player-restricted-area-file
   type: PlayerRestrictedAreaFile
 schema2doc:
   title: Player restricted area JSON schema reference

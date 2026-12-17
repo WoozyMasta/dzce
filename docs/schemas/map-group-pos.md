@@ -20,7 +20,7 @@ Mission file: `mapgrouppos.xml`.
 ## MapGroupPosFile
 
 MapGroupPosFile places loot prototypes at world positions for buildings and
-other terrain objects in `mapgrouppos.xml`.
+other terrain objects.
 
 | Attribute | Value |
 | --- | --- |

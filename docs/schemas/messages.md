@@ -19,7 +19,7 @@ Mission file: `db/messages.xml`.
 
 ## MessagesFile
 
-MessagesFile is the root of `db/messages.xml`.
+MessagesFile schedules server announcements and defines their text.
 
 | Attribute | Value |
 | --- | --- |

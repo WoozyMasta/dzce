@@ -43,7 +43,7 @@ test-compat:
 	CGO_ENABLED=0 GOOS=windows GOARCH=arm64 $(GO) build ./...
 
 test-integration:
-	$(GO) test -tags=integration -count=1 -run "^Test(RealMission|DecodeRealWorldFixtures)" .
+	$(GO) test -tags=integration -count=1 ./internal/integration
 
 .PHONY: bench bench-fast bench-reset
 
@@ -66,11 +66,11 @@ bench-reset:
 .PHONY: fuzz
 
 fuzz:
-	$(GO) test -run='^$$' -fuzz='^FuzzCursorPrefix$$' -fuzztime=$(FUZZ_TIME) .
-	$(GO) test -run='^$$' -fuzz='^FuzzDecodeAreaFlagsMap$$' -fuzztime=$(FUZZ_TIME) .
-	$(GO) test -run='^$$' -fuzz='^FuzzDecodeTGAMask$$' -fuzztime=$(FUZZ_TIME) .
-	$(GO) test -run='^$$' -fuzz='^FuzzPatchXML$$' -fuzztime=$(FUZZ_TIME) .
-	$(GO) test -run='^$$' -fuzz='^FuzzXMLRecord$$' -fuzztime=$(FUZZ_TIME) .
+	$(GO) test -run='^$$' -fuzz='^FuzzCursorPrefix$$' -fuzztime=$(FUZZ_TIME) ./editor
+	$(GO) test -run='^$$' -fuzz='^FuzzDecodeAreaFlagsMap$$' -fuzztime=$(FUZZ_TIME) ./areaflags
+	$(GO) test -run='^$$' -fuzz='^FuzzDecodeTGAMask$$' -fuzztime=$(FUZZ_TIME) ./areaflags/mask
+	$(GO) test -run='^$$' -fuzz='^FuzzPatchXML$$' -fuzztime=$(FUZZ_TIME) ./editor
+	$(GO) test -run='^$$' -fuzz='^FuzzXMLRecord$$' -fuzztime=$(FUZZ_TIME) ./editor
 
 .PHONY: download verify vet tidy tidy-check fmt fmt-check vulncheck lint lint-fix lint-names align align-fix
 
@@ -148,9 +148,11 @@ generate-check: schema-check lint-check
 
 schema-gen:
 	$(SCHEMADOC) build schemadoc.build.yaml
+	$(GO) test ./schemas -run '^TestSchemaIndex$$' -count=1 -update-schema-index
 
 schema-check:
 	$(SCHEMADOC) build --check schemadoc.build.yaml
+	$(GO) test ./schemas -run '^TestSchemaIndex$$' -count=1
 
 lint-gen:
 	$(LINTKIT) snapshot -f yaml rules.yaml

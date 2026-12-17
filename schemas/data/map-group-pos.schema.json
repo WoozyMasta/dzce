@@ -37,7 +37,7 @@
     },
     "MapGroupPosFile": {
       "additionalProperties": false,
-      "description": "MapGroupPosFile places loot prototypes at world positions for buildings and other terrain objects in `mapgrouppos.xml`.",
+      "description": "MapGroupPosFile places loot prototypes at world positions for buildings and other terrain objects.",
       "properties": {
         "group": {
           "description": "Groups list prototype names and their world positions and rotations.",

@@ -33,7 +33,8 @@ CEProject project file named `<mapname>.xml`.
 
 ## CEProjectConfigFile
 
-CEProjectConfigFile is a CEProject workspace file (`mapname.xml`).
+CEProjectConfigFile stores editor settings, area flag layers and territory data
+for a CE Editor project.
 
 | Attribute | Value |
 | --- | --- |

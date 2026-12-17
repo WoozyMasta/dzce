@@ -3,16 +3,15 @@
 // Source: https://github.com/woozymasta/dzce
 
 /*
-Package schemas provides access to the embedded JSON Schemas
-for DayZ Central Economy configuration models.
+Package schemas provides the JSON Schemas embedded for DayZ Central Economy models.
 
-[Catalog] lists schemas and their descriptions.
-[Resolve] follows a JSON Pointer through arrays and recursive definitions.
-[Lookup] finds an exact field key,
-while [Search] ranks case-insensitive matches and weighted query aliases.
-Literal matches rank above alias matches, followed by subsequence matches.
-Both APIs include only root fields by default;
-[SearchOptions] enables nested fields when needed.
-[Field] exposes modeled JSON Schema constraints and examples as typed values.
+Use them to build forms, field help and searchable references without reading schema files from disk.
+
+Start with [Catalog] to discover schema names and [Read] to get the JSON.
+For an editor, [Resolve] follows a JSON Pointer through arrays and nested definitions.
+The returned [Field] includes constraints, examples and help text.
+
+Use [Lookup] for an exact field key or [Search] for ranked matches.
+Set [SearchOptions.IncludeNested] to include fields below the root.
 */
 package schemas

@@ -24,8 +24,8 @@ Mission file: `cfgenvironment.xml`.
 
 ## EnvironmentFile
 
-EnvironmentFile configures territory profiles, their spawn behaviors, and the
-files that provide their zones in `cfgenvironment.xml`.
+EnvironmentFile configures territory profiles, spawn behavior and the files that
+supply zone locations.
 
 | Attribute | Value |
 | --- | --- |

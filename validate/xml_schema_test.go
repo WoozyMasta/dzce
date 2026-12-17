@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 WoozyMasta
+// Source: https://github.com/woozymasta/dzce
+
+package validate
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/woozymasta/dzce"
+	"github.com/woozymasta/dzce/diagnostic"
+	"github.com/woozymasta/dzce/schemas"
+	"github.com/woozymasta/schemadoc/constraints"
+)
+
+// TestXMLSchemaParity keeps schema checks off the runtime XML path.
+func TestXMLSchemaParity(t *testing.T) {
+	t.Parallel()
+
+	for _, format := range dzce.Formats() {
+		kind := format.Kind
+		if format.Encoding != "xml" {
+			continue
+		}
+
+		name := format.Schema
+		if name == "" {
+			t.Fatalf("missing schema for %s", kind)
+		}
+
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			raw, err := schemas.Read(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			validator, err := constraints.Compile(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			for path, field := range validator.Index(
+				constraints.Only(constraints.Enum, constraints.Minimum),
+			) {
+				if field.Literal(constraints.Enum) == "" &&
+					field.Literal(constraints.Minimum) == "" {
+					continue
+				}
+
+				if kind == dzce.KindWeather && (path == "$.enable" || path == "$.reset") {
+					// The XML codec rejects unsupported switches before projection.
+					continue
+				}
+
+				checkXMLBoundary(t, kind, validator, path, field)
+			}
+		})
+	}
+}
+
+// checkXMLBoundary compares the same field in XML and its decoded JSON representation.
+func checkXMLBoundary(
+	t *testing.T,
+	kind dzce.Kind,
+	validator *constraints.Validator,
+	path string,
+	field constraints.Field,
+) {
+	t.Helper()
+
+	parts := strings.Split(path, ".")
+	name := parts[len(parts)-1]
+	good, bad := "1", "3"
+
+	if field.Literal(constraints.Minimum) != "" {
+		bad = "-1"
+	}
+
+	var pattern string
+
+	switch kind {
+	case dzce.KindMessages:
+		pattern = "<messages><message><" + name + ">%s</" + name + "></message></messages>"
+
+	case dzce.KindTypes:
+		pattern = `<types><type name="A"><flags ` + name + `="%s"/></type></types>`
+
+	case dzce.KindEvents:
+		pattern = `<events><event name="A"><flags ` + name + `="%s"/></event></events>`
+		if name == "active" {
+			pattern = `<events><event name="A"><active>%s</active></event></events>`
+		}
+
+	case dzce.KindSpawnableTypes, dzce.KindRandomPresets:
+		pattern = chanceXMLPattern(kind, parts[1:len(parts)-1])
+
+	case dzce.KindGlobals:
+		pattern = `<variables><var name="A" value="1" type="%s"/></variables>`
+
+	case dzce.KindEconomy:
+		pattern = "<economy><" + parts[1] + " " + name + `="%s"/></economy>`
+
+	case dzce.KindEconomyCore:
+		good, bad = "yes", "bad"
+		if name == "act" {
+			good = "car"
+		}
+
+		pattern = `<economycore><classes><rootclass name="A" ` + name + `="%s"/></classes></economycore>`
+
+	default:
+		t.Fatalf("missing XML boundary case for %s", path)
+	}
+
+	var baseline int
+
+	for i, value := range []string{good, bad} {
+		data := fmt.Appendf(nil, pattern, value)
+
+		decoded, err := kind.Decode(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		raw, err := json.Marshal(decoded)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		violations, err := validator.ValidateJSON(raw, constraints.Only(
+			constraints.Minimum,
+			constraints.Maximum,
+			constraints.Enum,
+			constraints.MinLength,
+			constraints.MaxLength,
+			constraints.MinItems,
+			constraints.MaxItems,
+		))
+		if err != nil ||
+			len(violations) != i ||
+			i == 1 && violations[0].InstancePath.Pattern() != path {
+			t.Fatalf("%s: %v, %v", data, violations, err)
+		}
+
+		ds := Default.Bytes(kind, "input.xml", data).Diagnostics
+		if i == 0 {
+			baseline = len(ds)
+
+			continue
+		}
+
+		found := slices.ContainsFunc(ds, func(d diagnostic.Finding) bool {
+			return string(data[d.Start.Offset:d.End.Offset]) == bad
+		})
+		if len(ds) != baseline+1 || !found {
+			t.Errorf("%s: expected one additional XML diagnostic, got %+v", data, ds)
+		}
+	}
+}
+
+// chanceXMLPattern builds a single branch through recursive cargo and attachments.
+func chanceXMLPattern(kind dzce.Kind, parts []string) string {
+	root := "spawnabletypes"
+	if kind == dzce.KindRandomPresets {
+		root = "randompresets"
+	}
+
+	body := ""
+
+	for i, part := range slices.Backward(parts) {
+		tag := strings.TrimSuffix(part, "[]")
+		attrs := ""
+
+		if i == 0 || tag == "item" {
+			attrs = ` name="A"`
+		}
+
+		if i == len(parts)-1 {
+			attrs += ` chance="%s"`
+		}
+
+		body = "<" + tag + attrs + ">" + body + "</" + tag + ">"
+	}
+
+	return "<" + root + ">" + body + "</" + root + ">"
+}

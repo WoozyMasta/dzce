@@ -21,7 +21,8 @@ Mission file: `db/types.xml`.
 
 ## TypesFile
 
-TypesFile is the Central Economy item catalog in `db/types.xml`.
+TypesFile sets target counts, spawn filters and replenishment rules for each
+item class.
 
 | Attribute | Value |
 | --- | --- |

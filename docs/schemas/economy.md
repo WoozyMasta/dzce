@@ -19,8 +19,8 @@ Mission file: `db/economy.xml`.
 
 ## EconomyFile
 
-EconomyFile controls initialization, persistence, and respawning for Central
-Economy subsystems in `db/economy.xml`.
+EconomyFile controls initialization, persistence and respawning for Central
+Economy subsystems.
 
 | Attribute | Value |
 | --- | --- |

@@ -21,7 +21,8 @@ Mission file: `cfgeventspawns.xml`.
 
 ## EventSpawnsFile
 
-EventSpawnsFile is the root of `cfgeventspawns.xml`.
+EventSpawnsFile lists candidate spawn positions for dynamic events defined in
+`db/events.xml`.
 
 | Attribute | Value |
 | --- | --- |

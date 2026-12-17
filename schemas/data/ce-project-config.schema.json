@@ -93,7 +93,7 @@
     },
     "CEProjectConfigFile": {
       "additionalProperties": false,
-      "description": "CEProjectConfigFile is a CEProject workspace file (`mapname.xml`).",
+      "description": "CEProjectConfigFile stores editor settings, area flag layers and territory data for a CE Editor project.",
       "properties": {
         "areas": {
           "$ref": "#/$defs/CEProjectAreas",

@@ -88,18 +88,18 @@ not always original independent author masks.
 
 ## Restoring from flag dictionaries
 
-Use `CERestoreOptions.LimitsDefinitionPath`
+Use `ceproject.RestoreOptions.LimitsDefinitionPath`
 with the mission's `cfglimitsdefinition.xml`.
 For an already decoded map and limits definition,
 the same operation is available in memory.
 
 ```go
-config, err := dzce.BuildCEProjectConfigFromAreaFlags(file, limits)
+config, err := ceproject.BuildConfig(file, limits)
 if err != nil {
     return err
 }
 
-masks, err := dzce.ExportCEProjectLayerMasksFromAreaFlags(config, file)
+masks, err := ceproject.ExportMasks(config, file)
 if err != nil {
     return err
 }
@@ -113,7 +113,8 @@ Usage layers precede value layers.
 Within each section the layers follow bit order.
 Colors are generated deterministically.
 
-For example, if the usages are Town, Village and Military and Village is unused,
+For example, if the usages are Town,
+Village and Military and Village is unused,
 Military still has mask `4`. Categories,
 tags and aliases from `cfglimitsdefinitionuser.xml` do not allocate bits.
 
@@ -136,9 +137,11 @@ Layers with:
 
 are not encoded into `areaflags.map`.
 
-These layers can hold editor overlays. When restoring with a template,
-`CEPipeline.Restore` reads their existing masks from `LayersDir`
-and preserves the pixel values. A missing mask becomes blank.
+These layers can hold editor overlays.
+When restoring with a template,
+`ceproject.Pipeline.Restore` reads their existing masks from `LayersDir`
+and preserves the pixel values.
+A missing mask becomes blank.
 An unreadable mask or a size mismatch
 stops the restore before output is written.
 
@@ -218,8 +221,8 @@ Exported territory XML omits the territory name,
 visibility and zone stacking order (`d`).
 These values are also absent from `areaflags.map`.
 
-With a project template, `CEPipeline.Restore` keeps the original territories
-when no territory files are supplied.
+With a project template, `ceproject.Pipeline.Restore`
+keeps the original territories when no territory files are supplied.
 Otherwise the supplied files replace the territory list.
 Within each type, an unchanged sequence of territories
 keeps its original metadata by position.

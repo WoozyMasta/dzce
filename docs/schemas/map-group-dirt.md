@@ -20,7 +20,7 @@ Mission file: `mapgroupdirt.xml`.
 ## MapGroupDirtFile
 
 MapGroupDirtFile places dirt and other terrain-specific map groups at world
-positions in `mapgroupdirt.xml`.
+positions.
 
 | Attribute | Value |
 | --- | --- |

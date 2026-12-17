@@ -2,117 +2,120 @@
 // SPDX-FileCopyrightText: 2026 WoozyMasta
 // Source: https://github.com/woozymasta/dzce
 
-package dzce
+package dzce_test
 
 import (
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/woozymasta/dzce"
+	"github.com/woozymasta/dzce/internal/testutil"
 )
 
 // TestFixturesPositive checks that valid documents retain their kind and data after saving.
 func TestFixturesPositive(t *testing.T) {
 	tests := []struct {
 		rel  string
-		kind Kind
+		kind dzce.Kind
 	}{
-		{rel: filepath.Join("positive", "db", "types.xml"), kind: KindTypes},
-		{rel: filepath.Join("positive", "db", "events.xml"), kind: KindEvents},
-		{rel: filepath.Join("positive", "db", "economy.xml"), kind: KindEconomy},
-		{rel: filepath.Join("positive", "db", "globals.xml"), kind: KindGlobals},
-		{rel: filepath.Join("positive", "db", "messages.xml"), kind: KindMessages},
-		{rel: filepath.Join("positive", "cfgspawnabletypes.xml"), kind: KindSpawnableTypes},
-		{rel: filepath.Join("positive", "cfgrandompresets.xml"), kind: KindRandomPresets},
-		{rel: filepath.Join("positive", "cfgeconomycore.xml"), kind: KindEconomyCore},
-		{rel: filepath.Join("positive", "cfgenvironment.xml"), kind: KindEnvironment},
-		{rel: filepath.Join("positive", "cfgeventspawns.xml"), kind: KindEventSpawns},
-		{rel: filepath.Join("positive", "cfgeventgroups.xml"), kind: KindEventGroups},
-		{rel: filepath.Join("positive", "cfgplayerspawnpoints.xml"), kind: KindPlayerSpawnPoints},
-		{rel: filepath.Join("positive", "cfgweather.xml"), kind: KindWeather},
-		{rel: filepath.Join("positive", "cfglimitsdefinition.xml"), kind: KindLimitsDefinition},
-		{rel: filepath.Join("positive", "cfglimitsdefinitionuser.xml"), kind: KindLimitsDefinitionUser},
-		{rel: filepath.Join("positive", "cfgignorelist.xml"), kind: KindIgnoreList},
-		{rel: filepath.Join("positive", "env", "hare_territories.xml"), kind: KindTerritories},
-		{rel: filepath.Join("positive", "cfgundergroundtriggers.json"), kind: KindUndergroundTriggers},
-		{rel: filepath.Join("positive", "cfgeffectarea.json"), kind: KindEffectArea},
-		{rel: filepath.Join("positive", "cfggameplay.json"), kind: KindGameplay},
-		{rel: filepath.Join("positive", "mapgroupproto.xml"), kind: KindMapGroupProto},
-		{rel: filepath.Join("positive", "mapclusterproto.xml"), kind: KindMapClusterProto},
-		{rel: filepath.Join("positive", "mapgrouppos.xml"), kind: KindMapGroupPos},
-		{rel: filepath.Join("positive", "mapgroupdirt.xml"), kind: KindMapGroupDirt},
-		{rel: filepath.Join("positive", "mapgroupcluster.xml"), kind: KindMapGroupCluster},
+		{rel: filepath.Join("positive", "db", "types.xml"), kind: dzce.KindTypes},
+		{rel: filepath.Join("positive", "db", "events.xml"), kind: dzce.KindEvents},
+		{rel: filepath.Join("positive", "db", "economy.xml"), kind: dzce.KindEconomy},
+		{rel: filepath.Join("positive", "db", "globals.xml"), kind: dzce.KindGlobals},
+		{rel: filepath.Join("positive", "db", "messages.xml"), kind: dzce.KindMessages},
+		{rel: filepath.Join("positive", "cfgspawnabletypes.xml"), kind: dzce.KindSpawnableTypes},
+		{rel: filepath.Join("positive", "cfgrandompresets.xml"), kind: dzce.KindRandomPresets},
+		{rel: filepath.Join("positive", "cfgeconomycore.xml"), kind: dzce.KindEconomyCore},
+		{rel: filepath.Join("positive", "cfgenvironment.xml"), kind: dzce.KindEnvironment},
+		{rel: filepath.Join("positive", "cfgeventspawns.xml"), kind: dzce.KindEventSpawns},
+		{rel: filepath.Join("positive", "cfgeventgroups.xml"), kind: dzce.KindEventGroups},
+		{rel: filepath.Join("positive", "cfgplayerspawnpoints.xml"), kind: dzce.KindPlayerSpawnPoints},
+		{rel: filepath.Join("positive", "cfgweather.xml"), kind: dzce.KindWeather},
+		{rel: filepath.Join("positive", "cfglimitsdefinition.xml"), kind: dzce.KindLimitsDefinition},
+		{rel: filepath.Join("positive", "cfglimitsdefinitionuser.xml"), kind: dzce.KindLimitsDefinitionUser},
+		{rel: filepath.Join("positive", "cfgignorelist.xml"), kind: dzce.KindIgnoreList},
+		{rel: filepath.Join("positive", "env", "hare_territories.xml"), kind: dzce.KindTerritories},
+		{rel: filepath.Join("positive", "cfgundergroundtriggers.json"), kind: dzce.KindUndergroundTriggers},
+		{rel: filepath.Join("positive", "cfgeffectarea.json"), kind: dzce.KindEffectArea},
+		{rel: filepath.Join("positive", "cfggameplay.json"), kind: dzce.KindGameplay},
+		{rel: filepath.Join("positive", "mapgroupproto.xml"), kind: dzce.KindMapGroupProto},
+		{rel: filepath.Join("positive", "mapclusterproto.xml"), kind: dzce.KindMapClusterProto},
+		{rel: filepath.Join("positive", "mapgrouppos.xml"), kind: dzce.KindMapGroupPos},
+		{rel: filepath.Join("positive", "mapgroupdirt.xml"), kind: dzce.KindMapGroupDirt},
+		{rel: filepath.Join("positive", "mapgroupcluster.xml"), kind: dzce.KindMapGroupCluster},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.rel, func(t *testing.T) {
-			data := readFixture(t, tc.rel)
+			data := testutil.ReadFixture(t, filepath.Join("testdata", tc.rel))
 			path := filepath.Join("testdata", tc.rel)
 
-			kind := DetectKind(path)
+			kind := dzce.DetectKind(path)
 			if kind != tc.kind {
-				t.Fatalf("DetectKind(%s) = %q, want %q", path, kind, tc.kind)
+				t.Fatalf("dzce.DetectKind(%s) = %q, want %q", path, kind, tc.kind)
 			}
 
 			value, err := kind.Decode(data)
 			if err != nil {
-				t.Fatalf("Decode(%s) error: %v", path, err)
+				t.Fatalf("dzce.Decode(%s) error: %v", path, err)
 			}
 
 			if _, err = kind.Encode(value); err != nil {
-				t.Fatalf("Encode(%s) error: %v", path, err)
+				t.Fatalf("dzce.Encode(%s) error: %v", path, err)
 			}
 
 			outPath := filepath.Join(t.TempDir(), filepath.Base(path))
-			if err = SaveFile(outPath, value); err != nil {
-				t.Fatalf("SaveFile(%s) error: %v", outPath, err)
+			if err = dzce.SaveFile(outPath, value); err != nil {
+				t.Fatalf("dzce.SaveFile(%s) error: %v", outPath, err)
 			}
 
-			reloadedKind, reloadedValue, err := LoadFile(outPath)
+			reloadedKind, reloadedValue, err := dzce.LoadFile(outPath)
 			if err != nil {
-				t.Fatalf("LoadFile(%s) error: %v", outPath, err)
+				t.Fatalf("dzce.LoadFile(%s) error: %v", outPath, err)
 			}
 
 			if reloadedKind != kind {
-				t.Fatalf("LoadFile(%s) kind = %q, want %q", outPath, reloadedKind, kind)
+				t.Fatalf("dzce.LoadFile(%s) kind = %q, want %q", outPath, reloadedKind, kind)
 			}
 
 			if !reflect.DeepEqual(value, reloadedValue) {
-				t.Fatalf("LoadFile(%s) value mismatch after SaveFile", outPath)
+				t.Fatalf("dzce.LoadFile(%s) value mismatch after dzce.SaveFile", outPath)
 			}
 		})
 	}
 }
 
-// TestFixturesNegative checks that both Decode and LoadFile reject malformed samples.
+// TestFixturesNegative checks that both dzce.Decode and dzce.LoadFile reject malformed samples.
 func TestFixturesNegative(t *testing.T) {
 	tests := []struct {
 		rel  string
-		kind Kind
+		kind dzce.Kind
 	}{
-		{rel: filepath.Join("negative", "db", "types.xml"), kind: KindTypes},
-		{rel: filepath.Join("negative", "db", "events.xml"), kind: KindEvents},
-		{rel: filepath.Join("negative", "db", "messages.xml"), kind: KindMessages},
-		{rel: filepath.Join("negative", "cfgenvironment.xml"), kind: KindEnvironment},
-		{rel: filepath.Join("negative", "cfgundergroundtriggers.json"), kind: KindUndergroundTriggers},
-		{rel: filepath.Join("negative", "cfgeffectarea.json"), kind: KindEffectArea},
-		{rel: filepath.Join("negative", "cfggameplay.json"), kind: KindGameplay},
-		{rel: filepath.Join("negative", "mapgroupproto.xml"), kind: KindMapGroupProto},
-		{rel: filepath.Join("negative", "mapgroupcluster.xml"), kind: KindMapGroupCluster},
+		{rel: filepath.Join("negative", "db", "types.xml"), kind: dzce.KindTypes},
+		{rel: filepath.Join("negative", "db", "events.xml"), kind: dzce.KindEvents},
+		{rel: filepath.Join("negative", "db", "messages.xml"), kind: dzce.KindMessages},
+		{rel: filepath.Join("negative", "cfgenvironment.xml"), kind: dzce.KindEnvironment},
+		{rel: filepath.Join("negative", "cfgundergroundtriggers.json"), kind: dzce.KindUndergroundTriggers},
+		{rel: filepath.Join("negative", "cfgeffectarea.json"), kind: dzce.KindEffectArea},
+		{rel: filepath.Join("negative", "cfggameplay.json"), kind: dzce.KindGameplay},
+		{rel: filepath.Join("negative", "mapgroupproto.xml"), kind: dzce.KindMapGroupProto},
+		{rel: filepath.Join("negative", "mapgroupcluster.xml"), kind: dzce.KindMapGroupCluster},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.rel, func(t *testing.T) {
-			data := readFixture(t, tc.rel)
+			data := testutil.ReadFixture(t, filepath.Join("testdata", tc.rel))
 			path := filepath.Join("testdata", tc.rel)
 
-			kind := DetectKind(path)
+			kind := dzce.DetectKind(path)
 			if kind != tc.kind {
-				t.Fatalf("DetectKind(%s) = %q, want %q", path, kind, tc.kind)
+				t.Fatalf("dzce.DetectKind(%s) = %q, want %q", path, kind, tc.kind)
 			}
 
 			if _, err := kind.Decode(data); err == nil {
-				t.Fatalf("Decode(%s) expected error", path)
+				t.Fatalf("dzce.Decode(%s) expected error", path)
 			}
 
 			tmpPath := filepath.Join(t.TempDir(), filepath.Base(path))
@@ -120,23 +123,9 @@ func TestFixturesNegative(t *testing.T) {
 				t.Fatalf("WriteFile(%s) error: %v", tmpPath, err)
 			}
 
-			if _, _, err := LoadFile(tmpPath); err == nil {
-				t.Fatalf("LoadFile(%s) expected decode error", tmpPath)
+			if _, _, err := dzce.LoadFile(tmpPath); err == nil {
+				t.Fatalf("dzce.LoadFile(%s) expected decode error", tmpPath)
 			}
 		})
 	}
-}
-
-// readFixture reads one test fixture file by relative path.
-func readFixture(t *testing.T, rel string) []byte {
-	t.Helper()
-
-	path := filepath.Join("testdata", rel)
-
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("ReadFile(%s) error: %v", path, err)
-	}
-
-	return data
 }

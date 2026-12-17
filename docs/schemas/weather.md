@@ -23,8 +23,8 @@ Mission file: `cfgweather.xml`.
 
 ## WeatherFile
 
-WeatherFile configures global weather simulation and the target ranges and
-transition behavior for each weather channel in `cfgweather.xml`.
+WeatherFile configures weather simulation, target ranges and transitions for
+each weather channel.
 
 | Attribute | Value |
 | --- | --- |

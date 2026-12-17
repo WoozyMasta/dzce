@@ -99,7 +99,7 @@
     },
     "EventGroupsFile": {
       "additionalProperties": false,
-      "description": "EventGroupsFile is the root of `cfgeventgroups.xml`.",
+      "description": "EventGroupsFile defines reusable groups of objects placed together at event spawn positions.",
       "properties": {
         "group": {
           "description": "Groups define reusable compositions referenced by event spawn positions.",

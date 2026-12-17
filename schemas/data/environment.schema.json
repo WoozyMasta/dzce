@@ -37,7 +37,7 @@
     },
     "EnvironmentFile": {
       "additionalProperties": false,
-      "description": "EnvironmentFile configures territory profiles, their spawn behaviors, and the files that provide their zones in `cfgenvironment.xml`.",
+      "description": "EnvironmentFile configures territory profiles, spawn behavior and the files that supply zone locations.",
       "properties": {
         "territories": {
           "$ref": "#/$defs/EnvironmentTerritories",

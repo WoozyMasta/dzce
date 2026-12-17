@@ -2,7 +2,7 @@
   "$defs": {
     "EconomyFile": {
       "additionalProperties": false,
-      "description": "EconomyFile controls initialization, persistence, and respawning for Central Economy subsystems in `db/economy.xml`.",
+      "description": "EconomyFile controls initialization, persistence and respawning for Central Economy subsystems.",
       "properties": {
         "animals": {
           "$ref": "#/$defs/EconomySection",

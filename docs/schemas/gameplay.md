@@ -35,8 +35,8 @@ Mission file: `cfggameplay.json`.
 
 ## GameplayFile
 
-GameplayFile is the root of `cfggameplay.json`, the mission-level file for
-server-side gameplay rules.
+GameplayFile configures mission-level gameplay rules when
+`enableCfgGameplayFile` is enabled in `serverDZ.cfg`.
 
 | Attribute | Value |
 | --- | --- |

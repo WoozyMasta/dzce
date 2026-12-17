@@ -19,7 +19,7 @@ Mission file: `cfgignorelist.xml`.
 
 ## IgnoreListFile
 
-IgnoreListFile is the root of `cfgignorelist.xml`.
+IgnoreListFile lists the game classes that the Central Economy ignores.
 
 | Attribute | Value |
 | --- | --- |

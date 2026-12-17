@@ -111,7 +111,7 @@
     },
     "GameplayFile": {
       "additionalProperties": false,
-      "description": "GameplayFile is the root of `cfggameplay.json`, the mission-level file for server-side gameplay rules.",
+      "description": "GameplayFile configures mission-level gameplay rules when `enableCfgGameplayFile` is enabled in `serverDZ.cfg`.",
       "properties": {
         "BaseBuildingData": {
           "$ref": "#/$defs/GameplayBaseBuildingData",

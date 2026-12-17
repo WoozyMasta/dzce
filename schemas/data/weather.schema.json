@@ -30,7 +30,7 @@
     },
     "WeatherFile": {
       "additionalProperties": false,
-      "description": "WeatherFile configures global weather simulation and the target ranges and transition behavior for each weather channel in `cfgweather.xml`.",
+      "description": "WeatherFile configures weather simulation, target ranges and transitions for each weather channel.",
       "properties": {
         "enable": {
           "description": "Enable determines whether the server applies the weather settings in this file.",

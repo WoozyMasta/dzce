@@ -19,8 +19,8 @@ Mission file: `db/globals.xml`.
 
 ## GlobalsFile
 
-GlobalsFile sets mission-wide Central Economy variables in `db/globals.xml`,
-including spawn limits, cleanup timing, and persistence-related behavior.
+GlobalsFile sets mission-wide spawn limits, cleanup intervals and other Central
+Economy variables.
 
 | Attribute | Value |
 | --- | --- |

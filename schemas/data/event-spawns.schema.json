@@ -114,7 +114,7 @@
     },
     "EventSpawnsFile": {
       "additionalProperties": false,
-      "description": "EventSpawnsFile is the root of `cfgeventspawns.xml`.",
+      "description": "EventSpawnsFile lists candidate spawn positions for dynamic events defined in `db/events.xml`.",
       "properties": {
         "event": {
           "description": "Events list candidate positions for named events from db/events.xml.",

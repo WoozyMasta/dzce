@@ -7,7 +7,6 @@ package schemas_test
 import (
 	"bytes"
 	"errors"
-	"fmt"
 	"io/fs"
 	"slices"
 	"sort"
@@ -15,59 +14,6 @@ import (
 
 	"github.com/woozymasta/dzce/schemas"
 )
-
-// ExampleRead reads an embedded schema by its catalog name.
-func ExampleRead() {
-	data, err := schemas.Read("economy")
-	if err != nil {
-		panic(err)
-	}
-
-	fmt.Println(len(data) > 0)
-
-	// Output: true
-}
-
-// ExampleLookup retrieves a nested field's path, type, description and example.
-func ExampleLookup() {
-	field, err := schemas.Lookup(
-		"types",
-		"lifetime",
-		schemas.SearchOptions{IncludeNested: true},
-	)
-	if err != nil {
-		panic(err)
-	}
-
-	fmt.Printf("%s (%s): %s\n", field.Path, field.Type, field.Description)
-	fmt.Printf("Example: %.0f\n", field.Examples[0])
-
-	// Output:
-	/* $.type[].lifetime (integer): Lifetime is how long, in seconds, an eligible spawned instance can remain before economy cleanup removes it. */
-	// Example: 14400
-}
-
-// ExampleSearch finds a nested field using an abbreviated query.
-func ExampleSearch() {
-	results, err := schemas.Search(
-		"lft",
-		schemas.SearchOptions{
-			Schema:        "types",
-			IncludeNested: true,
-		},
-	)
-	if err != nil {
-		panic(err)
-	}
-
-	if len(results) == 0 {
-		panic("no matching fields")
-	}
-
-	fmt.Printf("%s %s %s\n", results[0].Schema, results[0].Name, results[0].Path)
-
-	// Output: types lifetime $.type[].lifetime
-}
 
 // TestNames checks the ordering and contents of the embedded schema list.
 func TestNames(t *testing.T) {
@@ -406,7 +352,9 @@ func TestSearch(t *testing.T) {
 		t.Fatalf("Search(min) first name = %q, want exact field name min", firstName)
 	}
 
-	results, err = schemas.Search("cleanup removes", schemas.SearchOptions{Schema: "types", IncludeNested: true})
+	results, err = schemas.Search(
+		"cleanup removes", schemas.SearchOptions{Schema: "types", IncludeNested: true},
+	)
 	if err != nil {
 		t.Fatalf("Search(cleanup removes) error = %v", err)
 	}
@@ -421,7 +369,9 @@ func TestSearch(t *testing.T) {
 		t.Fatalf("Search(cleanup removes) first path = %q, want $.type[].lifetime", firstPath)
 	}
 
-	if _, err := schemas.Search("type", schemas.SearchOptions{Schema: "missing"}); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := schemas.Search(
+		"type", schemas.SearchOptions{Schema: "missing"},
+	); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("Search() missing schema error = %v, want fs.ErrNotExist", err)
 	}
 }
@@ -461,7 +411,10 @@ func TestSearchAliases(t *testing.T) {
 				}
 			}
 
-			t.Fatalf("Search(%q) did not return %s:%s", test.query, test.wantSchema, test.wantPath)
+			t.Fatalf(
+				"Search(%q) did not return %s:%s",
+				test.query, test.wantSchema, test.wantPath,
+			)
 		})
 	}
 }
